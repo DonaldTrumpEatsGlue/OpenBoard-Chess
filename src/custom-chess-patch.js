@@ -155,7 +155,10 @@ export function patchChessSource(source) {
   patched = replaceOnce(
     patched,
     '        board[from].type === PAWN &&\n',
-    '        (board[from].type === PAWN || (custom_movements[from] && custom_movements[from].promotion)) &&\n',
+    `        (board[from].type === PAWN || (custom_movements[from] && custom_movements[from].promotion
+          && ((board[from].color === WHITE && rank(to) === RANK_8)
+            || (board[from].color === BLACK && rank(to) === RANK_1)))) &&
+`,
     'custom promotion',
   );
   patched = replaceOnce(
@@ -267,6 +270,13 @@ export function patchChessSource(source) {
       ep_square = EMPTY
       half_moves += 1
       if (turn === WHITE) move_number += 1
+      return turn
+    },
+
+    undoPassTurn: function() {
+      turn = swap_color(turn)
+      half_moves = Math.max(0, half_moves - 1)
+      if (turn === BLACK) move_number = Math.max(1, move_number - 1)
       return turn
     },
 

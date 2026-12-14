@@ -26,7 +26,7 @@
   const royalInput = document.querySelector('#studio-royal');
   const promotionInput = document.querySelector('#studio-promotion');
   const projectileInput = document.querySelector('#studio-projectile');
-  const backwardPromotionInput = document.querySelector('#studio-backward-promotion');
+  const infectionInput = document.querySelector('#studio-infection');
   const imageFileInput = document.querySelector('#studio-image-file');
   const imageUrlInput = document.querySelector('#studio-image-url');
   const imageClearButton = document.querySelector('#studio-image-clear');
@@ -45,10 +45,19 @@
   let blockers = new Map();
   let boardRadius = 4;
 
+  function withoutLegacyRules(piece) {
+    if (!piece || typeof piece !== 'object') return piece;
+    const clean = { ...piece };
+    delete clean.backwardPromotion;
+    return clean;
+  }
+
   function loadPieces() {
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey) || '[]');
-      return Array.isArray(saved) ? saved.filter(isValidDefinition) : [];
+      return Array.isArray(saved)
+        ? saved.map(withoutLegacyRules).filter(isValidDefinition)
+        : [];
     } catch (error) {
       console.error('Could not load custom piece studio library:', error);
       return [];
@@ -61,7 +70,7 @@
       && (piece.symbol === undefined || typeof piece.symbol === 'string')
       && (piece.description === undefined || typeof piece.description === 'string')
       && (piece.captureMode === undefined || ['both', 'move', 'capture', 'attack'].includes(piece.captureMode))
-      && ['mirror', 'jump', 'royal', 'promotion', 'projectile', 'backwardPromotion'].every((property) => piece[property] === undefined || typeof piece[property] === 'boolean')
+      && ['mirror', 'jump', 'royal', 'promotion', 'projectile', 'infection'].every((property) => piece[property] === undefined || typeof piece[property] === 'boolean')
       && (piece.image === undefined || isCustomImageValue(piece.image))
       && Array.isArray(piece.vectors) && piece.vectors.length <= 288
       && piece.vectors.every((vector) => vector && Number.isInteger(vector.dx) && Number.isInteger(vector.dy)
@@ -147,7 +156,7 @@
   }
 
   function loadDefinition(piece, id = null) {
-    definition = structuredClone(piece);
+    definition = withoutLegacyRules(structuredClone(piece));
     selectedId = id;
     definition.id = id ?? definition.id;
     history.length = 0;
@@ -171,7 +180,7 @@
     royalInput.checked = definition.royal === true;
     promotionInput.checked = definition.promotion === true;
     projectileInput.checked = definition.projectile === true;
-    backwardPromotionInput.checked = definition.backwardPromotion === true;
+    infectionInput.checked = definition.infection === true;
     const image = isCustomImageValue(definition.image) ? definition.image : '';
     imageUrlInput.value = /^https?:/i.test(image) ? image : '';
     imagePreview.replaceChildren();
@@ -180,6 +189,9 @@
       const preview = document.createElement('img');
       preview.src = image;
       preview.alt = `${definition.name} custom image preview`;
+      preview.addEventListener('error', () => {
+        imagePreview.replaceChildren(document.createTextNode(definition.symbol || '✦'));
+      }, { once: true });
       imagePreview.append(preview);
     } else {
       imagePreview.textContent = definition.symbol || '✦';
@@ -419,7 +431,7 @@
     definition.royal = royalInput.checked;
     definition.promotion = promotionInput.checked;
     definition.projectile = projectileInput.checked;
-    definition.backwardPromotion = backwardPromotionInput.checked;
+    definition.infection = infectionInput.checked;
     if (!isCustomImageValue(definition.image)) delete definition.image;
   }
 
@@ -545,7 +557,7 @@
       if (!candidates.length || !candidates.every(isValidDefinition)) throw new Error('The JSON does not contain a valid piece definition.');
       for (const candidate of candidates) {
         candidate.id = `piece-${crypto.randomUUID()}`;
-        savedPieces.push(candidate);
+        savedPieces.push(withoutLegacyRules(candidate));
       }
       persistLibrary();
       loadDefinition(candidates[0], candidates[0].id);
@@ -619,7 +631,7 @@
     previewSide = sideInput.value;
     renderBoard();
   });
-  [nameInput, symbolInput, descriptionInput, typeInput, captureInput, rangeInput, mirrorInput, jumpInput, royalInput, promotionInput, projectileInput, backwardPromotionInput]
+  [nameInput, symbolInput, descriptionInput, typeInput, captureInput, rangeInput, mirrorInput, jumpInput, royalInput, promotionInput, projectileInput, infectionInput]
     .forEach((input) => input.addEventListener(input.type === 'text' || input.tagName === 'TEXTAREA' ? 'input' : 'change', () => {
       readControls();
       rangeOutput.value = String(definition.range);

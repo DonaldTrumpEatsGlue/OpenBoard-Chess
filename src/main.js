@@ -308,8 +308,6 @@ try {
 const defaultCustomRules = {
   boardSize: 8,
   noDraws: false,
-  backwardPromotion: false,
-  infections: { enabled: false },
   projectiles: { enabled: false, range: 3 },
   pieceMovements: {
     p: { w: ['p'], b: ['p'] },
@@ -348,8 +346,7 @@ let customMovementBySquare = new Map();
 let customPieceBySquare = new Map();
 let infectedSquares = new Set();
 let fireMode = false;
-let shotUndo = null;
-let customIdentityHistory = [];
+let gameStateHistory = [];
 let gamePositionSnapshots = [];
 let editingCustomPieces = [];
 const legalMoveCache = new Map();
@@ -470,18 +467,81 @@ function recordOfflineMatch(score, termination) {
   }
 }
 
-function snapshotCustomIdentity() {
-  customIdentityHistory.push({
+function captureGameState() {
+  return {
+    fen: game.fen(),
     movements: [...customMovementBySquare],
     pieces: [...customPieceBySquare],
-  });
+    infected: [...infectedSquares],
+  };
 }
 
-function restoreCustomIdentity() {
-  while (customIdentityHistory.length > game.history().length + 1) customIdentityHistory.pop();
-  const snapshot = customIdentityHistory.at(-1);
-  customMovementBySquare = new Map(snapshot?.movements ?? []);
-  customPieceBySquare = new Map(snapshot?.pieces ?? []);
+function pushGameState(action, state = captureGameState()) {
+  gameStateHistory.push({ ...state, action });
+  if (gameStateHistory.length > 200) gameStateHistory.shift();
+}
+
+function boardPiecesFromFen(fen) {
+  const rows = String(fen ?? '').split(' ')[0]?.split('/') ?? [];
+  const pieces = new Map();
+  rows.forEach((row, index) => {
+    const rank = rows.length - index;
+    let file = 0;
+    for (const character of row) {
+      if (/[1-9]/.test(character)) {
+        file += Number(character);
+        continue;
+      }
+      if (!/[pnbrqk]/i.test(character)) return;
+      pieces.set(`${String.fromCharCode(97 + file)}${rank}`, {
+        type: character.toLowerCase(),
+        color: character === character.toUpperCase() ? 'w' : 'b',
+      });
+      file += 1;
+    }
+  });
+  return pieces;
+}
+
+function applyBoardPiecesFromFen(fen) {
+  const pieces = boardPiecesFromFen(fen);
+  const size = game.board().length;
+  for (let rank = 1; rank <= size; rank += 1) {
+    for (let file = 0; file < size; file += 1) {
+      const square = `${String.fromCharCode(97 + file)}${rank}`;
+      const target = pieces.get(square) ?? null;
+      const current = game.get(square) ?? null;
+      const same = Boolean(current && target && current.type === target.type && current.color === target.color);
+      if (!same && current) game.remove(square);
+      if (!same && target) game.put(target, square);
+    }
+  }
+}
+
+function restoreGameState(state) {
+  applyBoardPiecesFromFen(state.fen);
+  customMovementBySquare = new Map(state.movements ?? []);
+  customPieceBySquare = new Map(state.pieces ?? []);
+  infectedSquares = new Set(state.infected ?? []);
+  legalMoveCache.clear();
+}
+
+function replayGameAction(action) {
+  if (!action) return;
+  if (action.shot) {
+    performProjectileShot(action.from, action.to);
+    return;
+  }
+  const quality = analyzeMoveQuality(action);
+  let applied = null;
+  try {
+    applied = makeGameMove({ from: action.from, to: action.to, promotion: action.promotion ?? 'q' });
+  } catch (error) {
+    console.error('Could not redo that move:', error);
+    gameMessage.textContent = 'That move could not be redone.';
+    return;
+  }
+  recordMoveInsight(applied, quality);
 }
 
 function moveIdentity(map, from, to) {
@@ -526,6 +586,7 @@ function makeGameMove(move, prevalidated = false) {
     game.remove(legalMove.from);
     game.put({ type: legalMove.piece, color: movingPiece.color }, legalMove.from);
   }
+  const stateSnapshot = captureGameState();
   let result;
   try {
     result = game.move(legalMove);
@@ -543,6 +604,7 @@ function makeGameMove(move, prevalidated = false) {
     }
     throw new Error('The rules engine rejected the move.');
   }
+  pushGameState({ type: 'move', from: result.from, to: result.to, promotion: result.promotion ?? legalMove.promotion ?? 'q' }, stateSnapshot);
   const capturedSquare = result.flags.includes('e') ? enPassantCapturedSquare(result) : result.to;
   customMovementBySquare.delete(capturedSquare);
   customPieceBySquare.delete(capturedSquare);
@@ -566,9 +628,7 @@ function makeGameMove(move, prevalidated = false) {
     moveIdentity(customPieceBySquare, rookFrom, rookTo);
   }
   infectedSquares = new Set();
-  shotUndo = null;
-  if (customRules.infections?.enabled && result.captured) applyInfections(result.color, result.to);
-  snapshotCustomIdentity();
+  if (result.captured) applyInfections(result.color, result.to);
   gamePositionSnapshots.push({
     fen: game.fen(),
     pieceIds: Object.fromEntries(customPieceBySquare),
@@ -577,23 +637,25 @@ function makeGameMove(move, prevalidated = false) {
 }
 
 function undoGameMove() {
-  if (shotUndo) {
-    const shot = shotUndo;
-    shotUndo = null;
-    if (shot.victim) game.put({ type: shot.victim.type, color: shot.victim.color }, shot.to);
-    customMovementBySquare = new Map(shot.movements);
-    customPieceBySquare = new Map(shot.pieces);
-    infectedSquares = new Set(shot.infected);
-    game.passTurn();
-    return { from: shot.from, to: shot.to, shot: true };
+  const entry = gameStateHistory.pop();
+  if (!entry) return null;
+  fireMode = false;
+  selectedSquare = null;
+  legalTargets = [];
+  if (entry.action?.type === 'shot') {
+    restoreGameState(entry);
+    if (typeof game.undoPassTurn === 'function') game.undoPassTurn();
+    else game.passTurn();
+    return { from: entry.action.from, to: entry.action.to, shot: true };
   }
   const result = game.undo();
-  if (result) {
-    customIdentityHistory.pop();
-    gamePositionSnapshots.pop();
+  if (!result) {
+    gameStateHistory.push(entry);
+    return null;
   }
-  restoreCustomIdentity();
-  return result;
+  restoreGameState(entry);
+  gamePositionSnapshots.pop();
+  return { from: result.from, to: result.to, promotion: result.promotion ?? null, shot: false };
 }
 
 function configureStartingPosition() {
@@ -632,16 +694,13 @@ function configureStartingPosition() {
       }
     }
   }
-  customIdentityHistory = [];
-  snapshotCustomIdentity();
+  gameStateHistory = [];
   gamePositionSnapshots = [{
     fen: game.fen(),
     pieceIds: Object.fromEntries(customPieceBySquare),
   }];
   const customVariant = customRules.customPieces.length
     || customRules.noDraws
-    || customRules.backwardPromotion
-    || customRules.infections?.enabled
     || customRules.projectiles?.enabled
     || customRules.boardSize !== 8
     || JSON.stringify(customRules.pieceMovements) !== JSON.stringify(defaultCustomRules.pieceMovements);
@@ -662,7 +721,7 @@ function customPieceAt(square) {
         symbol: definition.symbol,
         image: definition.image ?? definition.studio?.image,
         projectile: definition.studio?.projectile === true,
-        backwardPromotion: definition.studio?.backwardPromotion === true,
+        infection: definition.studio?.infection === true,
       };
     }
   }
@@ -718,6 +777,9 @@ function createPieceElement(piece, customIdentity = null, className = 'piece') {
     picture.alt = '';
     picture.draggable = false;
     picture.setAttribute('aria-hidden', 'true');
+    picture.addEventListener('error', () => {
+      picture.replaceWith(createPieceElement(piece, { ...customIdentity, image: '' }, className));
+    }, { once: true });
     return picture;
   }
   const asset = pieceAssetFor(piece, customIdentity);
@@ -941,9 +1003,8 @@ function updateCustomRulesSummary() {
   if (customRules.boardSize !== 8) pieces.push(`${customRules.boardSize}×${customRules.boardSize}`);
   if (!pieces.length) pieces.push('Standard chess');
   pieces.push(customRules.noDraws ? 'no draws' : 'draws allowed');
-  if (customRules.backwardPromotion) pieces.push('backward promotion');
-  if (customRules.infections?.enabled) pieces.push('infections');
   if (customRules.projectiles?.enabled) pieces.push('projectiles');
+  if (hasInfectionPiece()) pieces.push('infections');
   const summary = `${pieces.join(' · ')} ↗`;
   document.querySelector('#custom-rules-summary').textContent = summary;
   document.querySelector('#online-custom-rules-summary').textContent = summary;
@@ -954,8 +1015,6 @@ function updateCustomRulesSummary() {
 function populateCustomRulesForm() {
   document.querySelector('#board-size').value = String(customRules.boardSize);
   document.querySelector('#no-draws').checked = customRules.noDraws;
-  document.querySelector('#backward-promotion').checked = customRules.backwardPromotion === true;
-  document.querySelector('#infections-enabled').checked = customRules.infections?.enabled === true;
   document.querySelector('#projectiles-enabled').checked = customRules.projectiles?.enabled === true;
   document.querySelector('#projectiles-range').value = String(
     [2, 3, 4, 5, 6, 8].includes(Number(customRules.projectiles?.range))
@@ -1060,7 +1119,15 @@ function renderCustomPieceEditor() {
     identity.className = 'custom-piece-identity';
     const symbol = document.createElement('span');
     symbol.className = 'custom-piece-symbol';
-    symbol.textContent = piece.symbol;
+    if (isPieceImageValue(piece.image)) {
+      const thumbnail = document.createElement('img');
+      thumbnail.className = 'custom-piece-image-thumb';
+      thumbnail.src = piece.image;
+      thumbnail.alt = '';
+      symbol.append(thumbnail);
+    } else {
+      symbol.textContent = piece.symbol;
+    }
     const name = document.createElement('strong');
     name.textContent = piece.name;
     const source = document.createElement('small');
@@ -1103,12 +1170,24 @@ function renderCustomPieceEditor() {
   });
 }
 
+function withoutLegacyPieceRules(piece) {
+  if (!piece || typeof piece !== 'object') return piece;
+  const clean = { ...piece };
+  delete clean.backwardPromotion;
+  if (clean.studio && typeof clean.studio === 'object') {
+    clean.studio = { ...clean.studio };
+    delete clean.studio.backwardPromotion;
+  }
+  return clean;
+}
+
 function getSavedStudioPieces() {
   try {
     const saved = JSON.parse(localStorage.getItem('openboard-piece-studio-v1') || '[]');
     return Array.isArray(saved)
       ? saved.filter((piece) => piece && typeof piece.id === 'string' && typeof piece.name === 'string'
         && typeof piece.symbol === 'string' && Array.isArray(piece.vectors))
+        .map(withoutLegacyPieceRules)
       : [];
   } catch (error) {
     console.error('Could not read the Custom Piece Studio library:', error);
@@ -1140,7 +1219,7 @@ function studioMovementPatterns(piece) {
     jump: piece.jump === true,
     promotion: piece.promotion === true,
     projectile: piece.projectile === true,
-    backwardPromotion: piece.backwardPromotion === true,
+    infection: piece.infection === true,
   };
 }
 
@@ -1199,8 +1278,6 @@ function readCustomRulesForm() {
       ? Number(document.querySelector('#board-size').value)
       : 8,
     noDraws: document.querySelector('#no-draws').checked,
-    backwardPromotion: document.querySelector('#backward-promotion').checked,
-    infections: { enabled: document.querySelector('#infections-enabled').checked },
     projectiles: {
       enabled: document.querySelector('#projectiles-enabled').checked,
       range: [2, 3, 4, 5, 6, 8].includes(Number(document.querySelector('#projectiles-range').value))
@@ -1371,12 +1448,10 @@ function renderCapturedPieces() {
   }
 }
 
-function isPromotionSquare(square, color, definition = null) {
+function isPromotionSquare(square, color) {
   const rank = Number(square.slice(square.match(/[0-9]/).index));
   const size = game.board().length;
-  if (rank === (color === 'w' ? size : 1)) return true;
-  return rank === (color === 'w' ? 1 : size)
-    && (definition?.backwardPromotion === true || customRules.backwardPromotion === true);
+  return rank === (color === 'w' ? size : 1);
 }
 
 function promotionDefinitionAt(square) {
@@ -1414,8 +1489,17 @@ function adjacentSquares(square) {
   return squares;
 }
 
+function pieceHasInfection(square) {
+  const definition = customRules.customPieces.find((candidate) => candidate.id === customPieceBySquare.get(square));
+  return definition?.studio?.infection === true;
+}
+
+function hasInfectionPiece() {
+  return customRules.customPieces.some((candidate) => candidate.studio?.infection === true);
+}
+
 function applyInfections(capturingColor, square) {
-  if (!customRules.infections?.enabled) return [];
+  if (!pieceHasInfection(square)) return [];
   const converted = [];
   for (const neighbor of adjacentSquares(square)) {
     const target = game.get(neighbor);
@@ -1491,31 +1575,32 @@ function anyOwnProjectilePiece() {
   });
 }
 
-function fireProjectile(from, to) {
-  if (onlineSpectating || gameResult || shotUndo) return false;
-  if (onlineMode && (!onlineReady || onlineSocket?.readyState !== WebSocket.OPEN || game.turn() !== playerColor)) return false;
-  if (!pieceHasProjectile(from)) return false;
-  if (!projectileTargetSquares(from).has(to)) return false;
-  const shooterColor = game.turn();
+function performProjectileShot(from, to) {
   const victim = game.get(to);
-  if (!victim || victim.color === shooterColor) return false;
-  shotUndo = {
-    from,
-    to,
-    victim: { type: victim.type, color: victim.color },
-    movements: [...customMovementBySquare],
-    pieces: [...customPieceBySquare],
-    infected: [...infectedSquares],
-  };
+  if (!victim || victim.color === game.turn()) return false;
+  pushGameState({ type: 'shot', from, to });
   game.remove(to);
   customMovementBySquare.delete(to);
   customPieceBySquare.delete(to);
   infectedSquares = new Set();
   game.passTurn();
+  legalMoveCache.clear();
+  return true;
+}
+
+function fireProjectile(from, to) {
+  if (onlineSpectating || gameResult) return false;
+  if (onlineMode && (!onlineReady || onlineSocket?.readyState !== WebSocket.OPEN || game.turn() !== playerColor)) return false;
+  if (!pieceHasProjectile(from)) return false;
+  if (!projectileTargetSquares(from).has(to)) return false;
+  const victim = game.get(to);
+  if (!victim) return false;
+  const victimColor = victim.color;
+  if (!performProjectileShot(from, to)) return false;
   fireMode = false;
   selectedSquare = null;
   legalTargets = [];
-  gameMessage.textContent = `Projectile fired at ${to}. The ${victim.color === 'w' ? 'white' : 'black'} piece was removed.`;
+  gameMessage.textContent = `Projectile fired at ${to}. The ${victimColor === 'w' ? 'white' : 'black'} piece was removed.`;
   if (onlineMode) onlineSocket.send(JSON.stringify({ type: 'shot', from, to }));
   playSound('capture');
   updateGameState();
@@ -1652,6 +1737,14 @@ function onSquareClick(square) {
   if (fireMode) {
     const shooter = selectedSquare;
     if (!shooter) {
+      const selection = game.get(square);
+      if (selection?.color === game.turn() && pieceHasProjectile(square)) {
+        selectedSquare = square;
+        legalTargets = [...projectileTargetSquares(square)];
+        gameMessage.textContent = 'Choose a highlighted enemy piece to fire at, or click the piece again to cancel.';
+        renderBoard();
+        return;
+      }
       fireMode = false;
       gameMessage.textContent = 'Fire mode off.';
       renderBoard();
@@ -4781,7 +4874,7 @@ document.addEventListener('keydown', (event) => {
 function isCustomVariantActive() {
   return hasMultipleKings()
     || customRules.boardSize !== 8 || customRules.noDraws || customRules.customPieces.length > 0
-    || customRules.backwardPromotion === true || customRules.infections?.enabled === true
+    || hasInfectionPiece()
     || customRules.projectiles?.enabled === true
     || Object.entries(customRules.pieceMovements).some(([piece, sides]) => ['w', 'b'].some((color) => {
       const movements = Array.isArray(sides) ? sides : sides?.[color] ?? [piece];
@@ -4981,7 +5074,7 @@ function applyOnlineMove(message) {
   }
   if (onlineDrawOfferDialog.open) onlineDrawOfferDialog.close();
   if (message.fen && game.fen() !== message.fen) {
-    if (customRules.infections?.enabled || customRules.projectiles?.enabled) {
+    if (hasInfectionPiece() || customRules.projectiles?.enabled) {
       if (!game.load(message.fen)) {
         updateOnlineStatus('The server position could not be loaded. Disconnect and rejoin this room.');
         return;
@@ -5085,6 +5178,7 @@ function normalizeOnlineVariant(value) {
         color: piece.color,
         movements: [piece.replaces],
         ...(piece.directOnly ? { directOnly: true } : {}),
+        ...(isPieceImageValue(piece.image) ? { image: piece.image } : {}),
         studio,
       });
       continue;
@@ -5105,8 +5199,6 @@ function normalizeOnlineVariant(value) {
   return {
     boardSize: 8,
     noDraws: value.noDraws,
-    ...(value.backwardPromotion === true ? { backwardPromotion: true } : {}),
-    ...(value.infections?.enabled === true ? { infections: { enabled: true } } : {}),
     ...(value.projectiles?.enabled === true ? {
       projectiles: {
         enabled: true,
@@ -5153,7 +5245,7 @@ function restoreOnlinePosition(message) {
     }
     if (!Array.isArray(message.moves)) configureStartingPosition();
     if (message.fen && game.fen() !== message.fen) {
-      if (!(customRules.projectiles?.enabled || customRules.infections?.enabled)
+      if (!(customRules.projectiles?.enabled || hasInfectionPiece())
         || !game.load(message.fen)) {
         throw new Error('The restored game does not match the room server position.');
       }
@@ -5968,9 +6060,9 @@ function startNewGame() {
     legalTargets = [];
     aiThinking = false;
     redoMoves = [];
+    gameStateHistory = [];
     infectedSquares = new Set();
     fireMode = false;
-    shotUndo = null;
     updateGameState();
     renderBoard();
     return;
@@ -6305,11 +6397,11 @@ document.querySelector('#new-game').addEventListener('click', () => {
   updatePracticeCoach('start');
 });
 document.querySelector('#undo').addEventListener('click', () => {
-  if (aiThinking || !game.history().length) return;
-  const botMove = undoGameMove();
-  if (botMove && !botMove.shot) redoMoves.push(botMove);
-  const humanMove = undoGameMove();
-  if (humanMove && !humanMove.shot) redoMoves.push(humanMove);
+  if (aiThinking || !gameStateHistory.length) return;
+  for (let count = 0; count < 2 && gameStateHistory.length; count += 1) {
+    const undone = undoGameMove();
+    if (undone) redoMoves.push(undone);
+  }
   moveInsights.length = game.history().length;
   gameResult = false;
   suggestedMove = null;
@@ -6319,21 +6411,11 @@ document.querySelector('#undo').addEventListener('click', () => {
   renderBoard();
 });
 document.querySelector('#redo').addEventListener('click', () => {
-  if (aiThinking || gameResult || redoMoves.length === 0) return;
-  redoMoves = redoMoves.filter((move) => !move.shot);
-  if (!redoMoves.length) return;
-  const humanMove = redoMoves.pop();
-  if (humanMove) {
-    const quality = analyzeMoveQuality(humanMove);
-    const appliedMove = makeGameMove({ from: humanMove.from, to: humanMove.to, promotion: humanMove.promotion });
-    recordMoveInsight(appliedMove, quality);
+  if (aiThinking || redoMoves.length === 0) return;
+  for (let count = 0; count < 2 && redoMoves.length; count += 1) {
+    replayGameAction(redoMoves.pop());
   }
-  const botMove = redoMoves.pop();
-  if (botMove) {
-    const quality = analyzeMoveQuality(botMove);
-    const appliedMove = makeGameMove({ from: botMove.from, to: botMove.to, promotion: botMove.promotion });
-    recordMoveInsight(appliedMove, quality);
-  }
+  gameResult = false;
   suggestedMove = null;
   updateGameState();
   renderBoard();
@@ -7250,11 +7332,28 @@ function renderPositionEditor() {
       button.classList.toggle('selected', positionEditorSource === square);
       button.draggable = Boolean(piece);
       if (piece) {
-        const symbol = document.createElement('span');
-        symbol.className = piece.color === 'w' ? 'white-piece' : 'black-piece';
-        symbol.style.fontFamily = pieceTheme.fontFamily;
-        symbol.textContent = customDefinition?.symbol ?? symbols[piece.color][piece.type];
-        button.append(symbol);
+        const image = customDefinition?.image;
+        if (isPieceImageValue(image)) {
+          const picture = document.createElement('img');
+          picture.className = `position-piece-image piece-image ${piece.color === 'w' ? 'white-piece' : 'black-piece'}`;
+          picture.src = image;
+          picture.alt = '';
+          picture.draggable = false;
+          picture.addEventListener('error', () => {
+            const symbol = document.createElement('span');
+            symbol.className = piece.color === 'w' ? 'white-piece' : 'black-piece';
+            symbol.style.fontFamily = pieceTheme.fontFamily;
+            symbol.textContent = customDefinition?.symbol ?? symbols[piece.color][piece.type];
+            picture.replaceWith(symbol);
+          }, { once: true });
+          button.append(picture);
+        } else {
+          const symbol = document.createElement('span');
+          symbol.className = piece.color === 'w' ? 'white-piece' : 'black-piece';
+          symbol.style.fontFamily = pieceTheme.fontFamily;
+          symbol.textContent = customDefinition?.symbol ?? symbols[piece.color][piece.type];
+          button.append(symbol);
+        }
       }
       button.addEventListener('click', () => handlePositionEditorSquare(square));
       button.addEventListener('dragstart', (event) => {
@@ -7388,8 +7487,16 @@ function renderPositionEditorPalette() {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'position-piece-option position-custom-piece-option';
-      button.textContent = definition.symbol;
-      button.style.fontFamily = pieceTheme.fontFamily;
+      if (isPieceImageValue(definition.image)) {
+        const thumbnail = document.createElement('img');
+        thumbnail.className = 'position-piece-image';
+        thumbnail.src = definition.image;
+        thumbnail.alt = '';
+        button.append(thumbnail);
+      } else {
+        button.textContent = definition.symbol;
+        button.style.fontFamily = pieceTheme.fontFamily;
+      }
       button.title = `${color === 'w' ? 'White' : 'Black'} ${definition.name}`;
       button.setAttribute('aria-label', button.title);
       button.setAttribute('aria-pressed', String(positionEditorTool?.customId === definition.id
@@ -7417,8 +7524,16 @@ function renderPositionEditorPalette() {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'position-piece-option position-custom-piece-option';
-      button.textContent = [...piece.symbol.trim()][0] || '✦';
-      button.style.fontFamily = pieceTheme.fontFamily;
+      if (isPieceImageValue(piece.image)) {
+        const thumbnail = document.createElement('img');
+        thumbnail.className = 'position-piece-image';
+        thumbnail.src = piece.image;
+        thumbnail.alt = '';
+        button.append(thumbnail);
+      } else {
+        button.textContent = [...piece.symbol.trim()][0] || '✦';
+        button.style.fontFamily = pieceTheme.fontFamily;
+      }
       button.title = `${color === 'w' ? 'White' : 'Black'} ${piece.name}`;
       button.setAttribute('aria-label', button.title);
       const selectedId = positionEditorTool?.customId;
@@ -7438,6 +7553,7 @@ function renderPositionEditorPalette() {
           color: 'both',
           movements: ['n'],
           directOnly: true,
+          ...(isPieceImageValue(piece.image) ? { image: piece.image } : {}),
           studio,
         };
         if (!definition) {
@@ -7562,6 +7678,7 @@ function normalizePositionVariant(value) {
         color: piece.color,
         movements: [piece.replaces],
         ...(piece.directOnly ? { directOnly: true } : {}),
+        ...(isPieceImageValue(piece.image) ? { image: piece.image } : {}),
         studio,
       });
     } else {
@@ -7582,8 +7699,6 @@ function normalizePositionVariant(value) {
   return {
     boardSize: 8,
     noDraws: value.noDraws,
-    ...(value.backwardPromotion === true ? { backwardPromotion: true } : {}),
-    ...(value.infections?.enabled === true ? { infections: { enabled: true } } : {}),
     ...(value.projectiles?.enabled === true ? {
       projectiles: {
         enabled: true,
@@ -7754,6 +7869,7 @@ function loadPreferences() {
             ? { directOnly: true }
             : {}),
           ...(studio ? { studio } : {}),
+          ...(isPieceImageValue(piece.image) ? { image: piece.image } : {}),
         };
       })
       .filter((piece, index, pieces) => !pieces.slice(0, index).some((other) =>
@@ -7765,6 +7881,12 @@ function loadPreferences() {
         ? Number(saved.customRules.boardSize)
         : 8,
       noDraws: saved.customRules.noDraws === true,
+      projectiles: {
+        enabled: saved.customRules.projectiles?.enabled === true,
+        range: [2, 3, 4, 5, 6, 8].includes(Number(saved.customRules.projectiles?.range))
+          ? Number(saved.customRules.projectiles.range)
+          : 3,
+      },
       pieceMovements,
       customPieces,
     };
@@ -8191,8 +8313,7 @@ function startPuzzle(requestedIndex) {
   moveInsights = [];
   customMovementBySquare = new Map();
   customPieceBySquare = new Map();
-  customIdentityHistory = [];
-  snapshotCustomIdentity();
+  gameStateHistory = [];
   playerColor = 'w';
   playColorSelect.value = 'w';
   flipped = false;

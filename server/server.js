@@ -78,7 +78,7 @@ function normalizeStudioMovement(value) {
     jump: value.jump === true,
     promotion: value.promotion === true,
     projectile: value.projectile === true,
-    backwardPromotion: value.backwardPromotion === true,
+    infection: value.infection === true,
   };
 }
 
@@ -155,8 +155,6 @@ function normalizeOnlineVariant(value) {
     }
   }
   const chaosRules = {
-    ...(value.backwardPromotion === true ? { backwardPromotion: true } : {}),
-    ...(value.infections?.enabled === true ? { infections: { enabled: true } } : {}),
     ...(value.projectiles?.enabled === true ? {
       projectiles: {
         enabled: true,
@@ -259,8 +257,7 @@ function publicRoomVariantLabel(variant, initialFen = standardStartingFen) {
     ))
   )).length;
   const hasCustomRules = variant.noDraws || changedMovements > 0 || variant.customPieces.length > 0
-    || variant.infections?.enabled === true || variant.projectiles?.enabled === true
-    || variant.backwardPromotion === true;
+    || variant.projectiles?.enabled === true;
   const details = [];
   if (pieceNames.length) {
     const visibleNames = pieceNames.slice(0, 3);
@@ -272,9 +269,8 @@ function publicRoomVariantLabel(variant, initialFen = standardStartingFen) {
   if (pieceNames.length && hasCustomRules) details.push('custom rules');
   if (changedMovements) details.push(`${changedMovements} movement rule${changedMovements === 1 ? '' : 's'} changed`);
   if (variant.noDraws) details.push('no draws');
-  if (variant.infections?.enabled) details.push('infections');
+  if (variant.customPieces.some((piece) => piece.studio?.infection === true)) details.push('infections');
   if (variant.projectiles?.enabled) details.push('projectiles');
-  if (variant.backwardPromotion) details.push('backward promotion');
   if (initialFen !== standardStartingFen) details.push('custom starting position');
   return details.join(' · ');
 }
@@ -354,8 +350,8 @@ function roomPassTurn(room) {
   roomReapplyStudioMovements(room);
 }
 
-function roomApplyInfections(room, color, square) {
-  if (room.variant.infections?.enabled !== true) return;
+function roomApplyInfections(room, color, square, definition = null) {
+  if (definition?.studio?.infection !== true) return;
   for (const neighbor of roomAdjacentSquares(square)) {
     const target = room.chess.get(neighbor);
     if (!target || target.color === color || target.type === 'k') continue;
@@ -467,7 +463,7 @@ function roomIsInCheck(room, color) {
   ));
 }
 
-function makeRoomMove(room, from, to, promotion) {
+function makeRoomMove(room, from, to, promotion, simulate = false) {
   const piece = room.chess.get(from);
   if (!piece || room.chess.get(to)?.type === 'k') return null;
   const movementSnapshot = new Map(room.customMovementBySquare);
@@ -515,10 +511,7 @@ function makeRoomMove(room, from, to, promotion) {
   if (movingCustomId) room.customPieceBySquare.set(to, movingCustomId);
 
   const destinationRank = Number(to.slice(to.match(/[0-9]/).index));
-  const allowsBackwardPromotion = room.variant.backwardPromotion === true
-    || customDefinition?.studio?.backwardPromotion === true;
-  const reachesPromotionRank = destinationRank === (piece.color === 'w' ? 8 : 1)
-    || (allowsBackwardPromotion && destinationRank === (piece.color === 'w' ? 1 : 8));
+  const reachesPromotionRank = destinationRank === (piece.color === 'w' ? 8 : 1);
   if (pawnIdentity && reachesPromotionRank && !move.promotion) {
     const promotedType = promotion || 'q';
     room.chess.remove(to);
@@ -545,7 +538,7 @@ function makeRoomMove(room, from, to, promotion) {
     return null;
   }
   room.infectedSquares = new Set();
-  if (move.captured) roomApplyInfections(room, piece.color, move.to);
+  if (move.captured && !simulate) roomApplyInfections(room, piece.color, move.to, customDefinition);
   return move;
 }
 
@@ -589,7 +582,7 @@ function roomHasLegalMove(room) {
           if (room.chess.get(candidate.to)?.type === 'k') continue;
           const movementSnapshot = new Map(room.customMovementBySquare);
           const pieceSnapshot = new Map(room.customPieceBySquare);
-          const played = makeRoomMove(room, candidate.from, candidate.to, candidate.promotion);
+          const played = makeRoomMove(room, candidate.from, candidate.to, candidate.promotion, true);
           if (!played) continue;
           room.chess.undo();
           room.customMovementBySquare = movementSnapshot;

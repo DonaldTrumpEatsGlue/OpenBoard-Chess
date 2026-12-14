@@ -665,11 +665,9 @@
         <p>Changes apply to a new game and are saved on this device. Bots use the selected movement rules too.</p>
         <label class="rule-field board-size-field"><span>Playable board size</span><select id="board-size" aria-label="Playable board size"><option value="8">8×8 · Vanilla chess</option><option value="10">10×10</option><option value="12">12×12</option><option value="14">14×14</option><option value="16">16×16</option><option value="18">18×18</option><option value="20">20×20</option></select><small>On larger boards, extra back-rank slots are filled symmetrically with knights, bishops, rooks, then queens; every file gets a pawn.</small></label>
         <label class="rule-toggle"><input id="no-draws" type="checkbox" /><span><strong>No draws</strong><small>Threefold repetition, the fifty-move rule, insufficient-material draws, and draw offers are disabled. Stalemate counts as a loss.</small></span></label>
-        <p class="rules-subheading">Chaos rules</p>
-        <label class="rule-toggle"><input id="infections-enabled" type="checkbox" /><span><strong>Infections</strong><small>When a piece captures, every enemy piece next to the capturing piece joins the capturing side. Kings never change sides.</small></span></label>
+        <p class="rules-subheading">Projectile rules</p>
         <label class="rule-toggle"><input id="projectiles-enabled" type="checkbox" /><span><strong>Projectiles</strong><small>Studio pieces marked “Can fire projectiles” remove an enemy piece along an attack line without moving. Firing ends your turn.</small></span></label>
         <label class="rule-field"><span>Projectile range</span><select id="projectiles-range" aria-label="Projectile range"><option value="2">2 squares</option><option value="3" selected>3 squares</option><option value="4">4 squares</option><option value="5">5 squares</option><option value="6">6 squares</option><option value="8">8 squares</option></select><small>The first piece on the line blocks the shot. You can only hit an enemy piece.</small></label>
-        <label class="rule-toggle"><input id="backward-promotion" type="checkbox" /><span><strong>Backward promotion</strong><small>Pieces that are eligible for promotion can also promote on their own home rank.</small></span></label>
         <p class="rules-subheading">Piece movement</p>
         <p class="editor-note">Select one or more patterns to combine. For example, rook + knight makes a compound mover.</p>
         <div class="piece-movement-grid">
@@ -916,8 +914,8 @@
             <label class="studio-toggle"><input id="studio-jump" type="checkbox" /><span>Can jump over blockers</span></label>
             <label class="studio-toggle"><input id="studio-royal" type="checkbox" /><span>Royal (king-safety rules)</span></label>
             <label class="studio-toggle"><input id="studio-promotion" type="checkbox" /><span>Eligible for promotion</span></label>
-            <label class="studio-toggle"><input id="studio-backward-promotion" type="checkbox" /><span>Can promote on its home rank (backward)</span></label>
             <label class="studio-toggle"><input id="studio-projectile" type="checkbox" /><span>Can fire projectiles</span></label>
+            <label class="studio-toggle"><input id="studio-infection" type="checkbox" /><span>Infects adjacent enemy pieces when it captures</span></label>
           </details>
           <button class="primary-button studio-save" id="studio-save" type="button">Save piece</button>
         </aside>
@@ -943,12 +941,12 @@
     <script defer src="./src/game-insights.js"></script>
     <script defer src="./vendor/chess.js"></script>
     <script defer src="./src/large-board-chess.js"></script>
-    <script defer src="./src/piece-studio.js"></script>
+    <script defer src="./src/piece-studio.js?v=2"></script>
     <script defer src="./src/learning-content.js?v=49"></script>
     <script defer src="./src/academy-content.js?v=1"></script>
     <script defer src="./src/profile-utils.js?v=1"></script>
     <script defer src="./src/position-setup.js?v=1"></script>
     <script defer src="./src/premove-moves.js?v=2"></script>
-    <script defer src="./src/main.js?v=87"></script>
+    <script defer src="./src/main.js?v=88"></script>
   </body>
 </html>

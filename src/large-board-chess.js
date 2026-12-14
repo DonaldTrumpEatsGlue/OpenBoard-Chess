@@ -100,6 +100,13 @@
       return this.turnColor;
     }
 
+    undoPassTurn() {
+      this.turnColor = this.turnColor === 'w' ? 'b' : 'w';
+      this.halfmoveClock = Math.max(0, this.halfmoveClock - 1);
+      if (this.turnColor === 'b') this.fullmoveNumber = Math.max(1, this.fullmoveNumber - 1);
+      return this.turnColor;
+    }
+
     clearCustomMovements() {
       this.customMovements.clear();
     }
