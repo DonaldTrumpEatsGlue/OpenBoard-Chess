@@ -92,6 +92,14 @@
       return this.turnColor;
     }
 
+    passTurn() {
+      this.turnColor = this.turnColor === 'w' ? 'b' : 'w';
+      this.enPassantSquare = null;
+      this.halfmoveClock += 1;
+      if (this.turnColor === 'w') this.fullmoveNumber += 1;
+      return this.turnColor;
+    }
+
     clearCustomMovements() {
       this.customMovements.clear();
     }

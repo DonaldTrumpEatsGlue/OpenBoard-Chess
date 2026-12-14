@@ -77,6 +77,8 @@ function normalizeStudioMovement(value) {
     mirror: value.mirror === true,
     jump: value.jump === true,
     promotion: value.promotion === true,
+    projectile: value.projectile === true,
+    backwardPromotion: value.backwardPromotion === true,
   };
 }
 
@@ -152,7 +154,25 @@ function normalizeOnlineVariant(value) {
       });
     }
   }
-  return { boardSize: 8, noDraws: value.noDraws, pieceMovements, customPieces };
+  const chaosRules = {
+    ...(value.backwardPromotion === true ? { backwardPromotion: true } : {}),
+    ...(value.infections?.enabled === true ? { infections: { enabled: true } } : {}),
+    ...(value.projectiles?.enabled === true ? {
+      projectiles: {
+        enabled: true,
+        range: [2, 3, 4, 5, 6, 8].includes(Number(value.projectiles?.range))
+          ? Number(value.projectiles.range)
+          : 3,
+      },
+    } : {}),
+  };
+  return {
+    boardSize: 8,
+    noDraws: value.noDraws,
+    ...chaosRules,
+    pieceMovements,
+    customPieces,
+  };
 }
 
 function normalizeStartingFen(value) {
@@ -238,7 +258,9 @@ function publicRoomVariantLabel(variant, initialFen = standardStartingFen) {
       JSON.stringify(variant.pieceMovements[piece][color]) !== JSON.stringify(standardSides[color])
     ))
   )).length;
-  const hasCustomRules = variant.noDraws || changedMovements > 0 || variant.customPieces.length > 0;
+  const hasCustomRules = variant.noDraws || changedMovements > 0 || variant.customPieces.length > 0
+    || variant.infections?.enabled === true || variant.projectiles?.enabled === true
+    || variant.backwardPromotion === true;
   const details = [];
   if (pieceNames.length) {
     const visibleNames = pieceNames.slice(0, 3);
@@ -250,6 +272,9 @@ function publicRoomVariantLabel(variant, initialFen = standardStartingFen) {
   if (pieceNames.length && hasCustomRules) details.push('custom rules');
   if (changedMovements) details.push(`${changedMovements} movement rule${changedMovements === 1 ? '' : 's'} changed`);
   if (variant.noDraws) details.push('no draws');
+  if (variant.infections?.enabled) details.push('infections');
+  if (variant.projectiles?.enabled) details.push('projectiles');
+  if (variant.backwardPromotion) details.push('backward promotion');
   if (initialFen !== standardStartingFen) details.push('custom starting position');
   return details.join(' · ');
 }
@@ -257,6 +282,7 @@ function publicRoomVariantLabel(variant, initialFen = standardStartingFen) {
 function configureRoomChess(room) {
   room.chess = new Chess(room.initialFen);
   room.drawOfferBy = null;
+  room.infectedSquares = new Set();
   room.customMovementBySquare = new Map();
   room.customPieceBySquare = new Map();
   room.chess.clearCustomMovements();
@@ -291,6 +317,91 @@ function configureRoomChess(room) {
       }
     }
   }
+}
+
+function roomSquareName(file, rank) {
+  if (file < 0 || rank < 1 || file > 7 || rank > 8) return '';
+  return `${String.fromCharCode(97 + file)}${rank}`;
+}
+
+function roomAdjacentSquares(square) {
+  const file = square.charCodeAt(0) - 97;
+  const rank = Number(square[1]);
+  const squares = [];
+  for (const dx of [-1, 0, 1]) {
+    for (const dy of [-1, 0, 1]) {
+      if (dx === 0 && dy === 0) continue;
+      const neighbor = roomSquareName(file + dx, rank + dy);
+      if (neighbor) squares.push(neighbor);
+    }
+  }
+  return squares;
+}
+
+function roomReapplyStudioMovements(room) {
+  room.chess.clearCustomMovements();
+  for (const [square, id] of room.customPieceBySquare) {
+    const definition = room.variant.customPieces.find((candidate) => candidate.id === id);
+    if (definition?.studio) room.chess.setCustomMovement(square, definition.studio);
+  }
+}
+
+function roomPassTurn(room) {
+  const parts = room.chess.fen().split(' ');
+  parts[1] = parts[1] === 'w' ? 'b' : 'w';
+  parts[3] = '-';
+  room.chess.load(parts.join(' '));
+  roomReapplyStudioMovements(room);
+}
+
+function roomApplyInfections(room, color, square) {
+  if (room.variant.infections?.enabled !== true) return;
+  for (const neighbor of roomAdjacentSquares(square)) {
+    const target = room.chess.get(neighbor);
+    if (!target || target.color === color || target.type === 'k') continue;
+    room.chess.remove(neighbor);
+    room.chess.put({ type: target.type, color }, neighbor);
+    room.infectedSquares.add(neighbor);
+  }
+}
+
+function roomProjectileTargets(room, square) {
+  const targets = new Set();
+  const piece = room.chess.get(square);
+  const definition = room.variant.customPieces.find((candidate) => candidate.id === room.customPieceBySquare.get(square));
+  const studio = definition?.studio;
+  if (!piece || !studio || studio.projectile !== true) return targets;
+  const range = Math.max(1, Number(room.variant.projectiles?.range) || 3);
+  const file = square.charCodeAt(0) - 97;
+  const rank = Number(square[1]);
+  const seen = new Set();
+  for (const vector of studio.vectors) {
+    const mode = vector.mode ?? studio.captureMode ?? 'both';
+    if (mode === 'move') continue;
+    let stepFile = vector.dx;
+    let stepRank = vector.dy * (studio.mirror && piece.color === 'b' ? -1 : 1);
+    if (studio.movementType === 'slide') {
+      let a = Math.abs(stepFile);
+      let b = Math.abs(stepRank);
+      while (b) [a, b] = [b, a % b];
+      const divisor = a || 1;
+      stepFile /= divisor;
+      stepRank /= divisor;
+    }
+    const directionKey = `${stepFile},${stepRank}`;
+    if (seen.has(directionKey)) continue;
+    seen.add(directionKey);
+    const limit = studio.movementType === 'slide' ? range : 1;
+    for (let distance = 1; distance <= limit; distance += 1) {
+      const target = roomSquareName(file + stepFile * distance, rank + stepRank * distance);
+      if (!target) break;
+      const occupant = room.chess.get(target);
+      if (!occupant) continue;
+      if (occupant.color !== piece.color && occupant.type !== 'k') targets.add(target);
+      break;
+    }
+  }
+  return targets;
 }
 
 function roomPatternAttacks(room, from, to, color, pattern) {
@@ -404,7 +515,10 @@ function makeRoomMove(room, from, to, promotion) {
   if (movingCustomId) room.customPieceBySquare.set(to, movingCustomId);
 
   const destinationRank = Number(to.slice(to.match(/[0-9]/).index));
-  const reachesPromotionRank = destinationRank === (piece.color === 'w' ? 8 : 1);
+  const allowsBackwardPromotion = room.variant.backwardPromotion === true
+    || customDefinition?.studio?.backwardPromotion === true;
+  const reachesPromotionRank = destinationRank === (piece.color === 'w' ? 8 : 1)
+    || (allowsBackwardPromotion && destinationRank === (piece.color === 'w' ? 1 : 8));
   if (pawnIdentity && reachesPromotionRank && !move.promotion) {
     const promotedType = promotion || 'q';
     room.chess.remove(to);
@@ -430,6 +544,8 @@ function makeRoomMove(room, from, to, promotion) {
     room.customPieceBySquare = pieceSnapshot;
     return null;
   }
+  room.infectedSquares = new Set();
+  if (move.captured) roomApplyInfections(room, piece.color, move.to);
   return move;
 }
 
@@ -533,6 +649,7 @@ function roomPosition(room) {
     initialFen: room.initialFen,
     initialPieceIds: room.initialPieceIds,
     fen: room.chess.fen(),
+    infected: [...(room.infectedSquares ?? [])],
     pgn: room.chess.pgn(),
     moves: room.chess.history({ verbose: true }).map(({ from, to, promotion }) => ({
       from,
@@ -1860,6 +1977,67 @@ async function handleMessage(socket, player, rawMessage) {
         color,
         rematch: true,
       });
+    }
+    return;
+  }
+
+  if (message.type === 'shot') {
+    if (room.gameEnded) {
+      send(socket, { type: 'error', message: 'This game has already ended.' });
+      return;
+    }
+    if (room.variant.projectiles?.enabled !== true) {
+      send(socket, { type: 'error', message: 'Projectiles are not enabled in this room.' });
+      return;
+    }
+    if (player.color !== room.chess.turn()) {
+      send(socket, { type: 'error', message: 'It is not your turn.' });
+      return;
+    }
+    const from = message.from;
+    const to = message.to;
+    if (!/^[a-h][1-8]$/.test(from || '') || !/^[a-h][1-8]$/.test(to || '')) {
+      send(socket, { type: 'error', message: 'Invalid projectile coordinates.' });
+      return;
+    }
+    if (!roomProjectileTargets(room, from).has(to)) {
+      send(socket, { type: 'error', message: 'The server rejected that projectile shot.' });
+      return;
+    }
+    const victim = room.chess.get(to);
+    if (!victim || victim.color === player.color) {
+      send(socket, { type: 'error', message: 'The server rejected that projectile shot.' });
+      return;
+    }
+    room.chess.remove(to);
+    room.customMovementBySquare.delete(to);
+    room.customPieceBySquare.delete(to);
+    room.infectedSquares = new Set();
+    roomPassTurn(room);
+    room.expiresAt = Date.now() + roomLifetimeMs;
+    broadcast(room, {
+      type: 'shot',
+      color: player.color,
+      from,
+      to,
+      ...roomPosition(room),
+      turn: room.chess.turn(),
+      gameOver: isRoomGameOver(room),
+    });
+    if (isRoomGameOver(room)) {
+      room.gameEnded = true;
+      room.termination = roomTermination(room);
+      const whiteScore = roomIsCheckmate(room) || (roomIsStalemate(room) && room.variant.noDraws)
+        ? room.chess.turn() === 'w' ? 0 : 1
+        : 0.5;
+      room.resultWhiteScore = whiteScore;
+      broadcast(room, {
+        type: 'game-ended',
+        gameId: room.gameId,
+        termination: room.termination,
+        whiteScore,
+      });
+      await recordOnlineResult(room, whiteScore, room.termination);
     }
     return;
   }

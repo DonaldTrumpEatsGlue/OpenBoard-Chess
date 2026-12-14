@@ -308,6 +308,9 @@ try {
 const defaultCustomRules = {
   boardSize: 8,
   noDraws: false,
+  backwardPromotion: false,
+  infections: { enabled: false },
+  projectiles: { enabled: false, range: 3 },
   pieceMovements: {
     p: { w: ['p'], b: ['p'] },
     n: { w: ['n'], b: ['n'] },
@@ -343,6 +346,9 @@ let positionEditorLastValidation = null;
 let editingPieceMovements = JSON.parse(JSON.stringify(defaultCustomRules.pieceMovements));
 let customMovementBySquare = new Map();
 let customPieceBySquare = new Map();
+let infectedSquares = new Set();
+let fireMode = false;
+let shotUndo = null;
 let customIdentityHistory = [];
 let gamePositionSnapshots = [];
 let editingCustomPieces = [];
@@ -543,7 +549,7 @@ function makeGameMove(move, prevalidated = false) {
   moveIdentity(customMovementBySquare, result.from, result.to);
   moveIdentity(customPieceBySquare, result.from, result.to);
   if ((movingIdentity?.original === 'p' || (!movingCustomPiece?.studio && movingCustomPiece?.replaces === 'p'))
-    && isPromotionSquare(result.to, result.color)) {
+    && isPromotionSquare(result.to, result.color, movingCustomPiece?.studio ?? movingCustomPiece ?? null)) {
     const promotedType = move.promotion || 'q';
     game.remove(result.to);
     game.put({ type: promotedType, color: result.color }, result.to);
@@ -559,6 +565,9 @@ function makeGameMove(move, prevalidated = false) {
     moveIdentity(customMovementBySquare, rookFrom, rookTo);
     moveIdentity(customPieceBySquare, rookFrom, rookTo);
   }
+  infectedSquares = new Set();
+  shotUndo = null;
+  if (customRules.infections?.enabled && result.captured) applyInfections(result.color, result.to);
   snapshotCustomIdentity();
   gamePositionSnapshots.push({
     fen: game.fen(),
@@ -568,6 +577,16 @@ function makeGameMove(move, prevalidated = false) {
 }
 
 function undoGameMove() {
+  if (shotUndo) {
+    const shot = shotUndo;
+    shotUndo = null;
+    if (shot.victim) game.put({ type: shot.victim.type, color: shot.victim.color }, shot.to);
+    customMovementBySquare = new Map(shot.movements);
+    customPieceBySquare = new Map(shot.pieces);
+    infectedSquares = new Set(shot.infected);
+    game.passTurn();
+    return { from: shot.from, to: shot.to, shot: true };
+  }
   const result = game.undo();
   if (result) {
     customIdentityHistory.pop();
@@ -621,6 +640,9 @@ function configureStartingPosition() {
   }];
   const customVariant = customRules.customPieces.length
     || customRules.noDraws
+    || customRules.backwardPromotion
+    || customRules.infections?.enabled
+    || customRules.projectiles?.enabled
     || customRules.boardSize !== 8
     || JSON.stringify(customRules.pieceMovements) !== JSON.stringify(defaultCustomRules.pieceMovements);
   if (customVariant || Object.keys(activeInitialPieceIds ?? {}).length) {
@@ -633,7 +655,16 @@ function customPieceAt(square) {
   const customId = customPieceBySquare.get(square);
   if (customId) {
     const definition = customRules.customPieces.find((candidate) => candidate.id === customId);
-    if (definition) return { id: definition.id, name: definition.name, symbol: definition.symbol };
+    if (definition) {
+      return {
+        id: definition.id,
+        name: definition.name,
+        symbol: definition.symbol,
+        image: definition.image ?? definition.studio?.image,
+        projectile: definition.studio?.projectile === true,
+        backwardPromotion: definition.studio?.backwardPromotion === true,
+      };
+    }
   }
   const movement = customMovementBySquare.get(square);
   if (movement) {
@@ -672,8 +703,23 @@ function pieceAssetFor(piece, customIdentity) {
   return ({ k: 'king', q: 'queen', r: 'rook', b: 'bishop', n: 'knight', p: 'pawn' })[piece.type] ?? null;
 }
 
+function isPieceImageValue(value) {
+  if (typeof value !== 'string' || !value || value.length > 200000) return false;
+  return /^data:image\/(png|jpeg|webp|svg\+xml);base64,[a-z0-9+/=]+$/i.test(value)
+    || /^https?:\/\/[^\s]+$/i.test(value);
+}
+
 function createPieceElement(piece, customIdentity = null, className = 'piece') {
   const colorName = piece.color === 'w' ? 'white-piece' : 'black-piece';
+  if (isPieceImageValue(customIdentity?.image)) {
+    const picture = document.createElement('img');
+    picture.className = `${className} ${colorName} piece-image custom-piece-image`;
+    picture.src = customIdentity.image;
+    picture.alt = '';
+    picture.draggable = false;
+    picture.setAttribute('aria-hidden', 'true');
+    return picture;
+  }
   const asset = pieceAssetFor(piece, customIdentity);
   if (asset) {
     const image = document.createElement('img');
@@ -895,6 +941,9 @@ function updateCustomRulesSummary() {
   if (customRules.boardSize !== 8) pieces.push(`${customRules.boardSize}×${customRules.boardSize}`);
   if (!pieces.length) pieces.push('Standard chess');
   pieces.push(customRules.noDraws ? 'no draws' : 'draws allowed');
+  if (customRules.backwardPromotion) pieces.push('backward promotion');
+  if (customRules.infections?.enabled) pieces.push('infections');
+  if (customRules.projectiles?.enabled) pieces.push('projectiles');
   const summary = `${pieces.join(' · ')} ↗`;
   document.querySelector('#custom-rules-summary').textContent = summary;
   document.querySelector('#online-custom-rules-summary').textContent = summary;
@@ -905,6 +954,14 @@ function updateCustomRulesSummary() {
 function populateCustomRulesForm() {
   document.querySelector('#board-size').value = String(customRules.boardSize);
   document.querySelector('#no-draws').checked = customRules.noDraws;
+  document.querySelector('#backward-promotion').checked = customRules.backwardPromotion === true;
+  document.querySelector('#infections-enabled').checked = customRules.infections?.enabled === true;
+  document.querySelector('#projectiles-enabled').checked = customRules.projectiles?.enabled === true;
+  document.querySelector('#projectiles-range').value = String(
+    [2, 3, 4, 5, 6, 8].includes(Number(customRules.projectiles?.range))
+      ? Number(customRules.projectiles.range)
+      : 3,
+  );
   refreshStudioGamePieceChoices();
   editingPieceMovements = JSON.parse(JSON.stringify(customRules.pieceMovements));
   document.querySelectorAll('.movement-preset-group[data-piece-movement]').forEach((group) => {
@@ -995,6 +1052,7 @@ function renderCustomPieceEditor() {
     row.dataset.customSymbol = piece.symbol;
     row.dataset.customMovements = JSON.stringify(piece.movements);
     row.dataset.customStudio = piece.studio ? JSON.stringify(piece.studio) : '';
+    row.dataset.customImage = typeof piece.image === 'string' ? piece.image : '';
     row.dataset.customReplaces = piece.replaces;
     row.dataset.customColor = piece.color ?? 'both';
     row.dataset.customDirectOnly = String(piece.directOnly === true);
@@ -1081,6 +1139,8 @@ function studioMovementPatterns(piece) {
     mirror: piece.mirror === true,
     jump: piece.jump === true,
     promotion: piece.promotion === true,
+    projectile: piece.projectile === true,
+    backwardPromotion: piece.backwardPromotion === true,
   };
 }
 
@@ -1113,6 +1173,7 @@ function readCustomPieceRows() {
     color: row.querySelector('[data-custom-color]')?.value ?? row.dataset.customColor,
     ...(row.dataset.customDirectOnly === 'true' ? { directOnly: true } : {}),
     ...(row.dataset.customStudio ? { studio: JSON.parse(row.dataset.customStudio) } : {}),
+    ...(row.dataset.customImage ? { image: row.dataset.customImage } : {}),
   }));
 }
 
@@ -1138,6 +1199,14 @@ function readCustomRulesForm() {
       ? Number(document.querySelector('#board-size').value)
       : 8,
     noDraws: document.querySelector('#no-draws').checked,
+    backwardPromotion: document.querySelector('#backward-promotion').checked,
+    infections: { enabled: document.querySelector('#infections-enabled').checked },
+    projectiles: {
+      enabled: document.querySelector('#projectiles-enabled').checked,
+      range: [2, 3, 4, 5, 6, 8].includes(Number(document.querySelector('#projectiles-range').value))
+        ? Number(document.querySelector('#projectiles-range').value)
+        : 3,
+    },
     pieceMovements,
     customPieces,
   };
@@ -1206,6 +1275,10 @@ function renderBoard() {
       }
       if (lastMoveTo === square) button.classList.add('last-move');
       if (selectedSquare === square) button.classList.add('selected');
+      if (!tutorialDemoGame && infectedSquares.has(square)) button.classList.add('infected');
+      if (!tutorialDemoGame && fireMode && selectedSquare === square) button.classList.add('fire-source');
+      if (!tutorialDemoGame && fireMode && selectedSquare
+        && projectileTargetSquares(selectedSquare).has(square)) button.classList.add('projectile-target');
       if (pendingPremove?.from === square) button.classList.add('premove-from');
       if (pendingPremove?.to === square) button.classList.add('premove-to');
       if (currentCheck && checkedKingSquares.includes(square)) button.classList.add('in-check');
@@ -1216,6 +1289,13 @@ function renderBoard() {
       }
       if (piece) {
         button.append(createPieceElement(piece, customIdentity));
+        if (!tutorialDemoGame && infectedSquares.has(square)) {
+          const infectionBadge = document.createElement('span');
+          infectionBadge.className = 'infection-badge';
+          infectionBadge.setAttribute('aria-hidden', 'true');
+          infectionBadge.textContent = '☣';
+          button.append(infectionBadge);
+        }
       }
       if (isTutorialDestination) {
         const destination = document.createElement('span');
@@ -1241,7 +1321,7 @@ function renderBoard() {
         const candidate = (premoving ? getPremoveMoves(from) : getLegalMoves({ square: from }))
           .find((move) => move.to === square);
         if (!candidate) return;
-        if (isPawnIdentity(from) && isPromotionSquare(square, game.get(from)?.color)) askPromotion(from, square);
+        if (isPawnIdentity(from) && isPromotionSquare(square, game.get(from)?.color, promotionDefinitionAt(from))) askPromotion(from, square);
         else if (premoving) queuePremove(from, square);
         else playMove(from, square);
       });
@@ -1254,6 +1334,11 @@ function renderBoard() {
   if (!tutorialDemoGame) {
     renderMoves();
     renderCapturedPieces();
+    const fireButton = document.querySelector('#fire-projectile');
+    fireButton.hidden = customRules.projectiles?.enabled !== true;
+    fireButton.setAttribute('aria-pressed', String(fireMode));
+    fireButton.disabled = Boolean(gameOver || gameResult || (onlineMode && game.turn() !== playerColor)
+      || !anyOwnProjectilePiece());
   }
 }
 
@@ -1286,9 +1371,156 @@ function renderCapturedPieces() {
   }
 }
 
-function isPromotionSquare(square, color) {
+function isPromotionSquare(square, color, definition = null) {
   const rank = Number(square.slice(square.match(/[0-9]/).index));
-  return rank === (color === 'w' ? game.board().length : 1);
+  const size = game.board().length;
+  if (rank === (color === 'w' ? size : 1)) return true;
+  return rank === (color === 'w' ? 1 : size)
+    && (definition?.backwardPromotion === true || customRules.backwardPromotion === true);
+}
+
+function promotionDefinitionAt(square) {
+  const definition = customRules.customPieces.find((candidate) => candidate.id === customPieceBySquare.get(square));
+  return definition?.studio ?? definition ?? null;
+}
+
+function fileIndexOf(square) {
+  let index = 0;
+  for (const character of String(square).match(/^[a-z]+/)?.[0] ?? '') {
+    index = index * 26 + character.charCodeAt(0) - 96;
+  }
+  return index - 1;
+}
+
+function squareCoordinates(square) {
+  return { file: fileIndexOf(square), rank: Number(String(square).slice(String(square).match(/[0-9]/)?.index ?? 0)) };
+}
+
+function squareForCoordinates(file, rank, size = game.board().length) {
+  if (file < 0 || rank < 1 || file >= size || rank > size) return '';
+  return `${String.fromCharCode(97 + file)}${rank}`;
+}
+
+function adjacentSquares(square) {
+  const { file, rank } = squareCoordinates(square);
+  const squares = [];
+  for (const dx of [-1, 0, 1]) {
+    for (const dy of [-1, 0, 1]) {
+      if (dx === 0 && dy === 0) continue;
+      const neighbor = squareForCoordinates(file + dx, rank + dy);
+      if (neighbor) squares.push(neighbor);
+    }
+  }
+  return squares;
+}
+
+function applyInfections(capturingColor, square) {
+  if (!customRules.infections?.enabled) return [];
+  const converted = [];
+  for (const neighbor of adjacentSquares(square)) {
+    const target = game.get(neighbor);
+    if (!target || target.color === capturingColor || target.type === 'k') continue;
+    game.remove(neighbor);
+    game.put({ type: target.type, color: capturingColor }, neighbor);
+    infectedSquares.add(neighbor);
+    converted.push(neighbor);
+  }
+  return converted;
+}
+
+function restoreStudioMovements() {
+  game.clearCustomMovements();
+  for (const [square, id] of customPieceBySquare) {
+    const definition = customRules.customPieces.find((candidate) => candidate.id === id);
+    if (definition?.studio) game.setCustomMovement(square, definition.studio);
+  }
+}
+
+function pieceProjectileStudio(square) {
+  const definition = customRules.customPieces.find((candidate) => candidate.id === customPieceBySquare.get(square));
+  return definition?.studio ?? null;
+}
+
+function pieceHasProjectile(square) {
+  return customRules.projectiles?.enabled === true && pieceProjectileStudio(square)?.projectile === true;
+}
+
+function projectileTargetSquares(square) {
+  const targets = new Set();
+  const piece = game.get(square);
+  const studio = pieceProjectileStudio(square);
+  if (!piece || !studio || !pieceHasProjectile(square)) return targets;
+  const range = Math.max(1, Number(customRules.projectiles.range) || 3);
+  const size = game.board().length;
+  const { file, rank } = squareCoordinates(square);
+  const seen = new Set();
+  for (const vector of studio.vectors) {
+    const mode = vector.mode ?? studio.captureMode ?? 'both';
+    if (mode === 'move') continue;
+    let stepFile = vector.dx;
+    let stepRank = vector.dy * (studio.mirror && piece.color === 'b' ? -1 : 1);
+    if (studio.movementType === 'slide') {
+      let a = Math.abs(stepFile);
+      let b = Math.abs(stepRank);
+      while (b) [a, b] = [b, a % b];
+      const divisor = a || 1;
+      stepFile /= divisor;
+      stepRank /= divisor;
+    }
+    const directionKey = `${stepFile},${stepRank}`;
+    if (seen.has(directionKey)) continue;
+    seen.add(directionKey);
+    const limit = studio.movementType === 'slide' ? range : 1;
+    for (let distance = 1; distance <= limit; distance += 1) {
+      const target = squareForCoordinates(file + stepFile * distance, rank + stepRank * distance, size);
+      if (!target) break;
+      const occupant = game.get(target);
+      if (!occupant) continue;
+      if (occupant.color !== piece.color && occupant.type !== 'k') targets.add(target);
+      break;
+    }
+  }
+  return targets;
+}
+
+function anyOwnProjectilePiece() {
+  const abilityColor = onlineMode ? playerColor : game.turn();
+  return [...customPieceBySquare.keys()].some((square) => {
+    const piece = game.get(square);
+    return piece?.color === abilityColor && pieceHasProjectile(square);
+  });
+}
+
+function fireProjectile(from, to) {
+  if (onlineSpectating || gameResult || shotUndo) return false;
+  if (onlineMode && (!onlineReady || onlineSocket?.readyState !== WebSocket.OPEN || game.turn() !== playerColor)) return false;
+  if (!pieceHasProjectile(from)) return false;
+  if (!projectileTargetSquares(from).has(to)) return false;
+  const shooterColor = game.turn();
+  const victim = game.get(to);
+  if (!victim || victim.color === shooterColor) return false;
+  shotUndo = {
+    from,
+    to,
+    victim: { type: victim.type, color: victim.color },
+    movements: [...customMovementBySquare],
+    pieces: [...customPieceBySquare],
+    infected: [...infectedSquares],
+  };
+  game.remove(to);
+  customMovementBySquare.delete(to);
+  customPieceBySquare.delete(to);
+  infectedSquares = new Set();
+  game.passTurn();
+  fireMode = false;
+  selectedSquare = null;
+  legalTargets = [];
+  gameMessage.textContent = `Projectile fired at ${to}. The ${victim.color === 'w' ? 'white' : 'black'} piece was removed.`;
+  if (onlineMode) onlineSocket.send(JSON.stringify({ type: 'shot', from, to }));
+  playSound('capture');
+  updateGameState();
+  renderBoard();
+  return true;
 }
 
 function renderMoves() {
@@ -1417,6 +1649,37 @@ function onSquareClick(square) {
   if ((aiThinking && !premoving) || gameResult || isGameOver()
     || (onlineMode && (!onlineReady || onlineSocket?.readyState !== WebSocket.OPEN))
     || (!analysisMode && !puzzleMode && game.turn() !== playerColor && !premoving)) return;
+  if (fireMode) {
+    const shooter = selectedSquare;
+    if (!shooter) {
+      fireMode = false;
+      gameMessage.textContent = 'Fire mode off.';
+      renderBoard();
+      return;
+    }
+    if (square === shooter) {
+      fireMode = false;
+      selectedSquare = null;
+      legalTargets = [];
+      gameMessage.textContent = 'Fire canceled.';
+      renderBoard();
+      return;
+    }
+    if (projectileTargetSquares(shooter).has(square)) {
+      fireProjectile(shooter, square);
+      return;
+    }
+    const candidate = game.get(square);
+    if (candidate?.color === game.turn() && pieceHasProjectile(square)) {
+      selectedSquare = square;
+      legalTargets = [...projectileTargetSquares(square)];
+      gameMessage.textContent = 'Choose a highlighted enemy piece to fire at, or click the piece again to cancel.';
+      renderBoard();
+      return;
+    }
+    gameMessage.textContent = 'That square is not a valid projectile target. Choose a highlighted enemy piece.';
+    return;
+  }
   const clickedPiece = game.get(square);
   if (premoving) {
     if (pendingPremove && (square === pendingPremove.from || square === pendingPremove.to)) {
@@ -1428,7 +1691,7 @@ function onSquareClick(square) {
       return;
     }
     if (selectedSquare && legalTargets.includes(square)) {
-      if (isPawnIdentity(selectedSquare) && isPromotionSquare(square, game.get(selectedSquare)?.color)) {
+      if (isPawnIdentity(selectedSquare) && isPromotionSquare(square, game.get(selectedSquare)?.color, promotionDefinitionAt(selectedSquare))) {
         askPromotion(selectedSquare, square);
         return;
       }
@@ -1448,7 +1711,7 @@ function onSquareClick(square) {
     return;
   }
   if (selectedSquare && legalTargets.includes(square)) {
-    if (isPawnIdentity(selectedSquare) && isPromotionSquare(square, game.get(selectedSquare)?.color)) {
+    if (isPawnIdentity(selectedSquare) && isPromotionSquare(square, game.get(selectedSquare)?.color, promotionDefinitionAt(selectedSquare))) {
       askPromotion(selectedSquare, square);
       return;
     }
@@ -4518,6 +4781,8 @@ document.addEventListener('keydown', (event) => {
 function isCustomVariantActive() {
   return hasMultipleKings()
     || customRules.boardSize !== 8 || customRules.noDraws || customRules.customPieces.length > 0
+    || customRules.backwardPromotion === true || customRules.infections?.enabled === true
+    || customRules.projectiles?.enabled === true
     || Object.entries(customRules.pieceMovements).some(([piece, sides]) => ['w', 'b'].some((color) => {
       const movements = Array.isArray(sides) ? sides : sides?.[color] ?? [piece];
       return movements.length !== 1 || movements[0] !== piece;
@@ -4716,10 +4981,19 @@ function applyOnlineMove(message) {
   }
   if (onlineDrawOfferDialog.open) onlineDrawOfferDialog.close();
   if (message.fen && game.fen() !== message.fen) {
-    console.error('Online board state did not match the server position.');
-    updateOnlineStatus('Board state mismatch. Disconnect and create a new room.');
-    return;
+    if (customRules.infections?.enabled || customRules.projectiles?.enabled) {
+      if (!game.load(message.fen)) {
+        updateOnlineStatus('The server position could not be loaded. Disconnect and rejoin this room.');
+        return;
+      }
+      restoreStudioMovements();
+    } else {
+      console.error('Online board state did not match the server position.');
+      updateOnlineStatus('Board state mismatch. Disconnect and create a new room.');
+      return;
+    }
   }
+  infectedSquares = new Set(Array.isArray(message.infected) ? message.infected : []);
   recordMoveInsight(appliedMove, quality);
   registerClockMove();
   playMoveSound(appliedMove, 'opponent');
@@ -4731,6 +5005,38 @@ function applyOnlineMove(message) {
     ? `${message.san} played by ${message.color === 'w' ? 'White' : 'Black'}.`
     : `${message.san} played by your opponent.`);
   if (!onlineSpectating) playPendingPremove();
+}
+
+function applyOnlineShot(message) {
+  if (!onlineReady) return;
+  if (!onlineSpectating && message.color === playerColor) return;
+  if (customRules.projectiles?.enabled !== true) return;
+  if (message.color !== game.turn() || !/^[a-h][1-8]$/.test(message.from || '')
+    || !/^[a-h][1-8]$/.test(message.to || '')) {
+    updateOnlineStatus('A projectile update did not match this board. Disconnect and rejoin the room.');
+    return;
+  }
+  const victim = game.get(message.to);
+  if (!victim || victim.color === message.color) return;
+  game.remove(message.to);
+  customMovementBySquare.delete(message.to);
+  customPieceBySquare.delete(message.to);
+  game.passTurn();
+  if (message.fen && game.fen() !== message.fen) {
+    if (!game.load(message.fen)) {
+      updateOnlineStatus('The projectile update could not be loaded. Disconnect and rejoin the room.');
+      return;
+    }
+    restoreStudioMovements();
+  }
+  infectedSquares = new Set(Array.isArray(message.infected) ? message.infected : []);
+  selectedSquare = null;
+  legalTargets = [];
+  fireMode = false;
+  gameMessage.textContent = `Your opponent fired a projectile at ${message.to}.`;
+  playSound('capture');
+  updateGameState();
+  renderBoard();
 }
 
 function normalizeOnlineVariant(value) {
@@ -4796,7 +5102,22 @@ function normalizeOnlineVariant(value) {
       movements: [...piece.movements],
     });
   }
-  return { boardSize: 8, noDraws: value.noDraws, pieceMovements, customPieces };
+  return {
+    boardSize: 8,
+    noDraws: value.noDraws,
+    ...(value.backwardPromotion === true ? { backwardPromotion: true } : {}),
+    ...(value.infections?.enabled === true ? { infections: { enabled: true } } : {}),
+    ...(value.projectiles?.enabled === true ? {
+      projectiles: {
+        enabled: true,
+        range: [2, 3, 4, 5, 6, 8].includes(Number(value.projectiles?.range))
+          ? Number(value.projectiles.range)
+          : 3,
+      },
+    } : {}),
+    pieceMovements,
+    customPieces,
+  };
 }
 
 function applyOnlineVariant(value) {
@@ -4832,7 +5153,11 @@ function restoreOnlinePosition(message) {
     }
     if (!Array.isArray(message.moves)) configureStartingPosition();
     if (message.fen && game.fen() !== message.fen) {
-      throw new Error('The restored game does not match the room server position.');
+      if (!(customRules.projectiles?.enabled || customRules.infections?.enabled)
+        || !game.load(message.fen)) {
+        throw new Error('The restored game does not match the room server position.');
+      }
+      restoreStudioMovements();
     }
     updateGameState();
     renderBoard();
@@ -5248,6 +5573,10 @@ function handleOnlineMessage(socket, message) {
     applyOnlineMove(message);
     return;
   }
+  if (message.type === 'shot') {
+    applyOnlineShot(message);
+    return;
+  }
   if (message.type === 'opponent-left') {
     const departureMessage = onlineSpectating
       ? 'A player disconnected. They can reconnect, or another player can take their seat and start a new game.'
@@ -5639,6 +5968,9 @@ function startNewGame() {
     legalTargets = [];
     aiThinking = false;
     redoMoves = [];
+    infectedSquares = new Set();
+    fireMode = false;
+    shotUndo = null;
     updateGameState();
     renderBoard();
     return;
@@ -5945,6 +6277,7 @@ document.querySelector('#studio-game-import').addEventListener('click', () => {
     movements: [choice.replaces],
     replaces: choice.replaces,
     color: choice.color,
+    ...(piece.image ? { image: piece.image } : {}),
     studio,
   });
   renderCustomPieceEditor();
@@ -5974,9 +6307,9 @@ document.querySelector('#new-game').addEventListener('click', () => {
 document.querySelector('#undo').addEventListener('click', () => {
   if (aiThinking || !game.history().length) return;
   const botMove = undoGameMove();
-  if (botMove) redoMoves.push(botMove);
+  if (botMove && !botMove.shot) redoMoves.push(botMove);
   const humanMove = undoGameMove();
-  if (humanMove) redoMoves.push(humanMove);
+  if (humanMove && !humanMove.shot) redoMoves.push(humanMove);
   moveInsights.length = game.history().length;
   gameResult = false;
   suggestedMove = null;
@@ -5987,6 +6320,8 @@ document.querySelector('#undo').addEventListener('click', () => {
 });
 document.querySelector('#redo').addEventListener('click', () => {
   if (aiThinking || gameResult || redoMoves.length === 0) return;
+  redoMoves = redoMoves.filter((move) => !move.shot);
+  if (!redoMoves.length) return;
   const humanMove = redoMoves.pop();
   if (humanMove) {
     const quality = analyzeMoveQuality(humanMove);
@@ -6005,6 +6340,16 @@ document.querySelector('#redo').addEventListener('click', () => {
 });
 document.querySelector('#flip').addEventListener('click', () => {
   flipped = !flipped;
+  renderBoard();
+});
+ddocument.querySelector('#fire-projectile').addEventListener('click', () => {
+  if (customRules.projectiles?.enabled !== true) return;
+  fireMode = !fireMode;
+  selectedSquare = null;
+  legalTargets = [];
+  gameMessage.textContent = fireMode
+    ? 'Fire mode. Choose a piece that can fire, then choose an enemy target.'
+    : 'Fire mode off.';
   renderBoard();
 });
 difficultySelect.addEventListener('change', () => {
@@ -7234,7 +7579,22 @@ function normalizePositionVariant(value) {
       });
     }
   }
-  return { boardSize: 8, noDraws: value.noDraws, pieceMovements, customPieces };
+  return {
+    boardSize: 8,
+    noDraws: value.noDraws,
+    ...(value.backwardPromotion === true ? { backwardPromotion: true } : {}),
+    ...(value.infections?.enabled === true ? { infections: { enabled: true } } : {}),
+    ...(value.projectiles?.enabled === true ? {
+      projectiles: {
+        enabled: true,
+        range: [2, 3, 4, 5, 6, 8].includes(Number(value.projectiles?.range))
+          ? Number(value.projectiles.range)
+          : 3,
+      },
+    } : {}),
+    pieceMovements,
+    customPieces,
+  };
 }
 
 function openPositionEditor(context = 'game') {

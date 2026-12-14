@@ -139,6 +139,13 @@ h1 { margin-bottom: 0; font-family: Manrope, sans-serif; font-size: clamp(25px, 
 .square.premove-to::after { position: absolute; z-index: 3; inset: 7%; border: 3px dashed #ffd37b; border-radius: 5px; background: #e5a84b24; content: ''; pointer-events: none; }
 .piece { position: relative; z-index: 2; display: block; width: 100%; height: 100%; overflow: visible; user-select: none; transition: transform .12s ease; }
 .piece-image { object-fit: contain; padding: 4%; pointer-events: none; }
+.custom-piece-image { object-fit: contain; padding: 3%; }
+.custom-piece-image.black-piece { filter: drop-shadow(0 1px 2px #fff6); }
+.custom-piece-image.white-piece { filter: drop-shadow(0 2px 2px #1d281d80); }
+.square.infected::before { position: absolute; inset: 0; z-index: 1; content: ''; background: radial-gradient(circle, #b4457a66 0%, #7d2c5566 100%); }
+.square.infected .infection-badge { position: absolute; top: 1px; right: 1px; z-index: 4; display: grid; width: 15px; height: 15px; place-items: center; border-radius: 50%; color: #ffe6f2; background: #b4457a; font-size: 9px; line-height: 1; pointer-events: none; }
+.square.fire-source { box-shadow: inset 0 0 0 3px #ffb347; }
+.square.projectile-target::after { position: absolute; z-index: 3; inset: 12%; border: 3px dashed #ffb347; border-radius: 50%; background: #ffb34724; content: ''; pointer-events: none; }
 .square:not(:disabled):hover .piece { transform: scale(1.08); }
 .white-piece { color: #fffdf2; filter: drop-shadow(0 2px 1px #1d281d70); }
 .black-piece { color: #27322c; filter: drop-shadow(0 1px 1px #fff5); }
@@ -150,6 +157,12 @@ h1 { margin-bottom: 0; font-family: Manrope, sans-serif; font-size: clamp(25px, 
 .on-dark { color: var(--light-square); }
 .move-target { position: absolute; z-index: 1; width: 25%; height: 25%; border-radius: 50%; background: #24352e63; pointer-events: none; }
 .capture-target { width: 86%; height: 86%; border: 5px solid #27352a70; background: transparent; }
+.studio-image-row { display: flex; align-items: center; gap: 10px; margin: 2px 0 10px; }
+.studio-image-preview { display: grid; width: 44px; height: 44px; flex: 0 0 44px; place-items: center; border: 1px solid #ffffff1f; border-radius: 8px; background: #ffffff08; font-size: 22px; }
+.studio-image-preview img { width: 100%; height: 100%; border-radius: 7px; object-fit: contain; }
+.studio-library-image { width: 100%; height: 100%; object-fit: contain; }
+.studio-piece-image { width: 84%; height: 84%; object-fit: contain; pointer-events: none; }
+.square.projectile-target { cursor: crosshair; }
 .tutorial-legal-destination { position: absolute; z-index: 4; width: 25%; height: 25%; border: 2px solid #f5f8ee; border-radius: 50%; background: #24352eaf; box-shadow: 0 0 0 2px #17231f66; pointer-events: none; }
 .tutorial-capture-destination { width: 88%; height: 88%; border: 4px solid #b52e28; background: #e85c4e38; box-shadow: 0 0 0 2px #fff9; }
 .game-message { min-height: 18px; margin: 8px 4px 0; color: #c8d6bf; font-size: 11px; }

@@ -25,6 +25,12 @@
   const jumpInput = document.querySelector('#studio-jump');
   const royalInput = document.querySelector('#studio-royal');
   const promotionInput = document.querySelector('#studio-promotion');
+  const projectileInput = document.querySelector('#studio-projectile');
+  const backwardPromotionInput = document.querySelector('#studio-backward-promotion');
+  const imageFileInput = document.querySelector('#studio-image-file');
+  const imageUrlInput = document.querySelector('#studio-image-url');
+  const imageClearButton = document.querySelector('#studio-image-clear');
+  const imagePreview = document.querySelector('#studio-image-preview');
   const jsonInput = document.querySelector('#studio-json');
   const status = document.querySelector('#studio-status');
   const history = [];
@@ -55,7 +61,8 @@
       && (piece.symbol === undefined || typeof piece.symbol === 'string')
       && (piece.description === undefined || typeof piece.description === 'string')
       && (piece.captureMode === undefined || ['both', 'move', 'capture', 'attack'].includes(piece.captureMode))
-      && ['mirror', 'jump', 'royal', 'promotion'].every((property) => piece[property] === undefined || typeof piece[property] === 'boolean')
+      && ['mirror', 'jump', 'royal', 'promotion', 'projectile', 'backwardPromotion'].every((property) => piece[property] === undefined || typeof piece[property] === 'boolean')
+      && (piece.image === undefined || isCustomImageValue(piece.image))
       && Array.isArray(piece.vectors) && piece.vectors.length <= 288
       && piece.vectors.every((vector) => vector && Number.isInteger(vector.dx) && Number.isInteger(vector.dy)
         && Math.abs(vector.dx) <= 8 && Math.abs(vector.dy) <= 8
@@ -65,8 +72,54 @@
       && Number.isInteger(piece.range) && piece.range >= 1 && piece.range <= 8);
   }
 
+  function isCustomImageValue(value) {
+    if (typeof value !== 'string' || !value || value.length > 200000) return false;
+    return /^data:image\/(png|jpeg|webp|svg\+xml);base64,[a-z0-9+/=]+$/i.test(value)
+      || /^https?:\/\/[^\s]+$/i.test(value);
+  }
+
   function cloneDefinition() {
     return structuredClone(definition);
+  }
+
+  function loadImage(dataUrl) {
+    return new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error('That image could not be read.'));
+      image.src = dataUrl;
+    });
+  }
+
+  async function imageFileToDataUrl(file) {
+    if (!file || !/^image\//i.test(file.type)) {
+      throw new Error('Choose a PNG, JPEG, WebP, or SVG image.');
+    }
+    if (file.size > 2 * 1024 * 1024) throw new Error('Choose an image smaller than 2 MB.');
+    const source = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('Could not read that image file.'));
+      reader.readAsDataURL(file);
+    });
+    if (/^data:image\/svg\+xml/i.test(source)) {
+      if (source.length > 120000) throw new Error('That SVG file is too large. Use a smaller file or a link.');
+      return source;
+    }
+    const image = await loadImage(source);
+    const size = 128;
+    const scale = Math.min(size / (image.width || size), size / (image.height || size));
+    const width = Math.max(1, Math.round((image.width || size) * scale));
+    const height = Math.max(1, Math.round((image.height || size) * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('This browser cannot resize images.');
+    context.drawImage(image, (size - width) / 2, (size - height) / 2, width, height);
+    const dataUrl = canvas.toDataURL('image/webp', 0.92);
+    if (dataUrl.length > 120000) throw new Error('The resized image is still too large. Use a simpler image.');
+    return dataUrl;
   }
 
   function saveState() {
@@ -117,6 +170,21 @@
     jumpInput.checked = definition.jump === true;
     royalInput.checked = definition.royal === true;
     promotionInput.checked = definition.promotion === true;
+    projectileInput.checked = definition.projectile === true;
+    backwardPromotionInput.checked = definition.backwardPromotion === true;
+    const image = isCustomImageValue(definition.image) ? definition.image : '';
+    imageUrlInput.value = /^https?:/i.test(image) ? image : '';
+    imagePreview.replaceChildren();
+    imagePreview.dataset.empty = image ? 'false' : 'true';
+    if (image) {
+      const preview = document.createElement('img');
+      preview.src = image;
+      preview.alt = `${definition.name} custom image preview`;
+      imagePreview.append(preview);
+    } else {
+      imagePreview.textContent = definition.symbol || '✦';
+    }
+    imageClearButton.disabled = !image;
   }
 
   function getVectors() {
@@ -208,7 +276,7 @@
         const key = `${x},${y}`;
         if (x === piecePosition.x && y === piecePosition.y) {
           square.classList.add('studio-piece-square');
-          square.textContent = definition.symbol || '✦';
+          renderPiecePreview(square, isCustomImageValue(definition.image) ? definition.image : '');
           square.setAttribute('aria-label', `${definition.name} at relative ${x}, ${y}`);
         } else if (blockers.has(key)) {
           square.textContent = blockers.get(key) === 'enemy' ? '●' : '○';
@@ -284,7 +352,15 @@
       button.className = `studio-piece-entry${selectedId === id ? ' active' : ''}`;
       const symbol = document.createElement('span');
       symbol.className = 'studio-library-symbol';
-      symbol.textContent = piece.symbol || '✦';
+      if (isCustomImageValue(piece.image)) {
+        const thumbnail = document.createElement('img');
+        thumbnail.className = 'studio-library-image';
+        thumbnail.src = piece.image;
+        thumbnail.alt = '';
+        symbol.append(thumbnail);
+      } else {
+        symbol.textContent = piece.symbol || '✦';
+      }
       const title = document.createElement('span');
       title.className = 'studio-library-copy';
       const name = document.createElement('strong');
@@ -342,6 +418,62 @@
     definition.jump = jumpInput.checked;
     definition.royal = royalInput.checked;
     definition.promotion = promotionInput.checked;
+    definition.projectile = projectileInput.checked;
+    definition.backwardPromotion = backwardPromotionInput.checked;
+    if (!isCustomImageValue(definition.image)) delete definition.image;
+  }
+
+  function setImage(image) {
+    readControls();
+    if (image) definition.image = image;
+    else delete definition.image;
+    syncControls();
+    renderBoard();
+  }
+
+  imageFileInput.addEventListener('change', async () => {
+    const [file] = imageFileInput.files || [];
+    if (!file) return;
+    try {
+      setImage(await imageFileToDataUrl(file));
+      status.textContent = 'Custom image added. It is scaled to fit each board square.';
+    } catch (error) {
+      console.error('Could not use that piece image:', error);
+      status.textContent = error.message;
+    } finally {
+      imageFileInput.value = '';
+    }
+  });
+  imageUrlInput.addEventListener('change', () => {
+    const value = imageUrlInput.value.trim();
+    if (!value) {
+      setImage('');
+      return;
+    }
+    if (!/^https?:\/\/[^\s]+$/i.test(value)) {
+      status.textContent = 'Image links must start with http:// or https://.';
+      imageUrlInput.value = '';
+      return;
+    }
+    setImage(value);
+    status.textContent = 'Image link added. Save the piece to keep it.';
+  });
+  imageClearButton.addEventListener('click', () => {
+    imageFileInput.value = '';
+    imageUrlInput.value = '';
+    setImage('');
+    status.textContent = 'Custom image removed. The symbol is used again.';
+  });
+  function renderPiecePreview(square, image) {
+    if (image) {
+      const picture = document.createElement('img');
+      picture.className = 'studio-piece-image';
+      picture.src = image;
+      picture.alt = '';
+      square.append(picture);
+      return;
+    }
+    square.textContent = definition.symbol || '✦';
   }
 
   document.querySelector('#studio-create').addEventListener('click', () => {
@@ -487,7 +619,7 @@
     previewSide = sideInput.value;
     renderBoard();
   });
-  [nameInput, symbolInput, descriptionInput, typeInput, captureInput, rangeInput, mirrorInput, jumpInput, royalInput, promotionInput]
+  [nameInput, symbolInput, descriptionInput, typeInput, captureInput, rangeInput, mirrorInput, jumpInput, royalInput, promotionInput, projectileInput, backwardPromotionInput]
     .forEach((input) => input.addEventListener(input.type === 'text' || input.tagName === 'TEXTAREA' ? 'input' : 'change', () => {
       readControls();
       rangeOutput.value = String(definition.range);

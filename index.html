@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#17231f" />
     <meta name="description" content="A free, original chess game with a built-in local AI opponent." />
     <title>Openboard — Play Chess</title>
-    <link rel="stylesheet" href="./src/style.css?v=61" />
+    <link rel="stylesheet" href="./src/style.css?v=62" />
   </head>
   <body>
     <div id="app">
@@ -158,6 +158,7 @@
             <button class="icon-button" id="undo" aria-label="Take back last move" title="Take back last move">↶</button>
             <button class="icon-button" id="redo" aria-label="Redo move" title="Redo move">↷</button>
             <button class="icon-button" id="flip" aria-label="Flip board" title="Flip board">⇅</button>
+            <button class="icon-button" id="fire-projectile" aria-label="Fire a projectile" title="Fire a projectile" aria-pressed="false" hidden>◎</button>
           </div>
           <div class="secondary-actions"><button id="offer-draw">Offer draw</button><button id="resign">Resign</button><button id="export-pgn">Copy PGN</button></div>
           <p class="puzzle-progress" id="puzzle-progress" aria-live="polite">0 puzzles solved · 13 mate-in-one puzzles</p>
@@ -664,6 +665,11 @@
         <p>Changes apply to a new game and are saved on this device. Bots use the selected movement rules too.</p>
         <label class="rule-field board-size-field"><span>Playable board size</span><select id="board-size" aria-label="Playable board size"><option value="8">8×8 · Vanilla chess</option><option value="10">10×10</option><option value="12">12×12</option><option value="14">14×14</option><option value="16">16×16</option><option value="18">18×18</option><option value="20">20×20</option></select><small>On larger boards, extra back-rank slots are filled symmetrically with knights, bishops, rooks, then queens; every file gets a pawn.</small></label>
         <label class="rule-toggle"><input id="no-draws" type="checkbox" /><span><strong>No draws</strong><small>Threefold repetition, the fifty-move rule, insufficient-material draws, and draw offers are disabled. Stalemate counts as a loss.</small></span></label>
+        <p class="rules-subheading">Chaos rules</p>
+        <label class="rule-toggle"><input id="infections-enabled" type="checkbox" /><span><strong>Infections</strong><small>When a piece captures, every enemy piece next to the capturing piece joins the capturing side. Kings never change sides.</small></span></label>
+        <label class="rule-toggle"><input id="projectiles-enabled" type="checkbox" /><span><strong>Projectiles</strong><small>Studio pieces marked “Can fire projectiles” remove an enemy piece along an attack line without moving. Firing ends your turn.</small></span></label>
+        <label class="rule-field"><span>Projectile range</span><select id="projectiles-range" aria-label="Projectile range"><option value="2">2 squares</option><option value="3" selected>3 squares</option><option value="4">4 squares</option><option value="5">5 squares</option><option value="6">6 squares</option><option value="8">8 squares</option></select><small>The first piece on the line blocks the shot. You can only hit an enemy piece.</small></label>
+        <label class="rule-toggle"><input id="backward-promotion" type="checkbox" /><span><strong>Backward promotion</strong><small>Pieces that are eligible for promotion can also promote on their own home rank.</small></span></label>
         <p class="rules-subheading">Piece movement</p>
         <p class="editor-note">Select one or more patterns to combine. For example, rook + knight makes a compound mover.</p>
         <div class="piece-movement-grid">
@@ -896,6 +902,9 @@
           <h3>Piece properties</h3>
           <label class="studio-field"><span>Name</span><input id="studio-name" maxlength="24" value="Pawn" /></label>
           <label class="studio-field"><span>Symbol</span><input id="studio-symbol" maxlength="4" value="♙" /></label>
+          <label class="studio-field"><span>Custom image (PNG, SVG, WebP, or JPEG)</span><input id="studio-image-file" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" /></label>
+          <label class="studio-field"><span>Or image link</span><input id="studio-image-url" type="url" maxlength="2048" placeholder="https://example.com/piece.png" /></label>
+          <div class="studio-image-row"><span class="studio-image-preview" id="studio-image-preview" aria-live="polite">♙</span><button class="secondary-button" id="studio-image-clear" type="button">Remove image</button></div>
           <label class="studio-field"><span>Description</span><textarea id="studio-description" rows="2" maxlength="160"></textarea></label>
           <label class="studio-field"><span>Movement behavior</span><select id="studio-movement-type"><option value="step">Step to selected squares</option><option value="slide">Slide along selected directions</option><option value="leap">Leap to selected squares</option></select></label>
           <label class="studio-field"><span>Behavior for new vectors</span><select id="studio-capture-mode"><option value="both">Move and capture</option><option value="move">Move only</option><option value="capture">Capture only</option><option value="attack">Attack only</option></select></label>
@@ -907,6 +916,8 @@
             <label class="studio-toggle"><input id="studio-jump" type="checkbox" /><span>Can jump over blockers</span></label>
             <label class="studio-toggle"><input id="studio-royal" type="checkbox" /><span>Royal (king-safety rules)</span></label>
             <label class="studio-toggle"><input id="studio-promotion" type="checkbox" /><span>Eligible for promotion</span></label>
+            <label class="studio-toggle"><input id="studio-backward-promotion" type="checkbox" /><span>Can promote on its home rank (backward)</span></label>
+            <label class="studio-toggle"><input id="studio-projectile" type="checkbox" /><span>Can fire projectiles</span></label>
           </details>
           <button class="primary-button studio-save" id="studio-save" type="button">Save piece</button>
         </aside>
@@ -938,6 +949,6 @@
     <script defer src="./src/profile-utils.js?v=1"></script>
     <script defer src="./src/position-setup.js?v=1"></script>
     <script defer src="./src/premove-moves.js?v=2"></script>
-    <script defer src="./src/main.js?v=85"></script>
+    <script defer src="./src/main.js?v=86"></script>
   </body>
 </html>

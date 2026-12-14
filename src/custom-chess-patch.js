@@ -262,6 +262,14 @@ export function patchChessSource(source) {
       custom_movements = {}
     },
 
+    passTurn: function() {
+      turn = swap_color(turn)
+      ep_square = EMPTY
+      half_moves += 1
+      if (turn === WHITE) move_number += 1
+      return turn
+    },
+
     is_attacked: function(square, color) {
       if (!(square in SQUARES) || (color !== WHITE && color !== BLACK)) {
         throw new Error('Invalid square or color for attack detection.')
