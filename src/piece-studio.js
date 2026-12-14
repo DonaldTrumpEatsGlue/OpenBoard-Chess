@@ -1,5 +1,7 @@
 (() => {
   const storageKey = 'openboard-piece-studio-v1';
+  const projectileTypes = ['arrow', 'bolt', 'cannonball', 'stone', 'flame', 'magic', 'arcane'];
+  const projectileDirectionModes = ['all', 'straight', 'diagonal', 'move', 'vectors'];
   const builtInPieces = [
     { id: 'standard-pawn', name: 'Pawn', symbol: '♙', description: 'Forward step; add diagonal capture vectors.', vectors: [{ dx: 0, dy: 1, mode: 'move' }, { dx: -1, dy: 1, mode: 'capture' }, { dx: 1, dy: 1, mode: 'capture' }], movementType: 'step', captureMode: 'both', range: 1, mirror: true, jump: false, royal: false, promotion: true },
     { id: 'standard-rook', name: 'Rook', symbol: '♖', description: 'Slides along ranks and files.', vectors: [{ dx: 1, dy: 0, mode: 'both' }, { dx: -1, dy: 0, mode: 'both' }, { dx: 0, dy: 1, mode: 'both' }, { dx: 0, dy: -1, mode: 'both' }], movementType: 'slide', captureMode: 'both', range: 8, mirror: false, jump: false, royal: false, promotion: false },
@@ -27,6 +29,24 @@
   const promotionInput = document.querySelector('#studio-promotion');
   const projectileInput = document.querySelector('#studio-projectile');
   const infectionInput = document.querySelector('#studio-infection');
+  const projectileSettings = document.querySelector('#studio-projectile-settings');
+  const projectileFields = {
+    type: document.querySelector('#studio-projectile-type'),
+    range: document.querySelector('#studio-projectile-range'),
+    directions: document.querySelector('#studio-projectile-directions'),
+    blocked: document.querySelector('#studio-projectile-blocked'),
+    targets: document.querySelector('#studio-projectile-targets'),
+  };
+  const partRow = document.querySelector('#studio-part-row');
+  const partSelect = document.querySelector('#studio-part-select');
+  const partTypeInput = document.querySelector('#studio-part-type');
+  const partRangeInput = document.querySelector('#studio-part-range');
+  const partAddButton = document.querySelector('#studio-part-add');
+  const partRemoveButton = document.querySelector('#studio-part-remove');
+  const presetList = document.querySelector('#studio-preset-list');
+  const presetDetails = document.querySelector('#studio-preset-details');
+  const presetSearch = document.querySelector('#studio-preset-search');
+  const presetCount = document.querySelector('#studio-preset-count');
   const imageFileInput = document.querySelector('#studio-image-file');
   const imageUrlInput = document.querySelector('#studio-image-url');
   const imageClearButton = document.querySelector('#studio-image-clear');
@@ -44,6 +64,8 @@
   let piecePosition = { x: 0, y: 0 };
   let blockers = new Map();
   let boardRadius = 4;
+  let compoundPartIndex = 0;
+  let selectedPresetId = null;
 
   function withoutLegacyRules(piece) {
     if (!piece || typeof piece !== 'object') return piece;
@@ -64,27 +86,101 @@
     }
   }
 
+  function isCompound(piece) {
+    return piece?.movementType === 'compound';
+  }
+
+  function validVectorList(vectors) {
+    return Array.isArray(vectors) && vectors.length <= 288
+      && vectors.every((vector) => vector && Number.isInteger(vector.dx) && Number.isInteger(vector.dy)
+        && Math.abs(vector.dx) <= 8 && Math.abs(vector.dy) <= 8
+        && (vector.dx !== 0 || vector.dy !== 0)
+        && (vector.mode === undefined || ['both', 'move', 'capture', 'attack'].includes(vector.mode)));
+  }
+
+  function validParts(parts) {
+    return Array.isArray(parts) && parts.length >= 1 && parts.length <= 4
+      && parts.every((part) => part && ['step', 'slide', 'leap'].includes(part.movementType)
+        && Number.isInteger(part.range) && part.range >= 1 && part.range <= 8
+        && validVectorList(part.vectors));
+  }
+
+  function normalizeStudioProjectile(value) {
+    if (value === true) {
+      return { enabled: true, type: 'bolt', range: 3, directions: 'move', vectors: [], blocked: true, targets: 'any' };
+    }
+    if (!value || typeof value !== 'object' || value.enabled !== true) return null;
+    return {
+      enabled: true,
+      type: projectileTypes.includes(value.type) ? value.type : 'bolt',
+      range: Number.isInteger(value.range) && value.range >= 1 && value.range <= 8 ? value.range : 3,
+      directions: projectileDirectionModes.includes(value.directions) ? value.directions : 'move',
+      vectors: Array.isArray(value.vectors)
+        ? value.vectors
+          .filter((vector) => vector && Number.isInteger(vector.dx) && Number.isInteger(vector.dy)
+            && Math.abs(vector.dx) <= 8 && Math.abs(vector.dy) <= 8 && (vector.dx !== 0 || vector.dy !== 0))
+          .slice(0, 16)
+          .map((vector) => ({ dx: vector.dx, dy: vector.dy }))
+        : [],
+      blocked: value.blocked !== false,
+      targets: value.targets === 'any' || ['p', 'n', 'b', 'r', 'q'].includes(value.targets) ? value.targets : 'any',
+    };
+  }
+
   function isValidDefinition(piece) {
     return Boolean(piece && (piece.id === undefined || typeof piece.id === 'string')
       && typeof piece.name === 'string' && piece.name.trim().length > 0
       && (piece.symbol === undefined || typeof piece.symbol === 'string')
       && (piece.description === undefined || typeof piece.description === 'string')
       && (piece.captureMode === undefined || ['both', 'move', 'capture', 'attack'].includes(piece.captureMode))
-      && ['mirror', 'jump', 'royal', 'promotion', 'projectile', 'infection'].every((property) => piece[property] === undefined || typeof piece[property] === 'boolean')
+      && ['mirror', 'jump', 'royal', 'promotion', 'infection', 'preset'].every((property) => piece[property] === undefined || typeof piece[property] === 'boolean')
+      && (piece.projectile === undefined || typeof piece.projectile === 'boolean' || normalizeStudioProjectile(piece.projectile) !== null)
       && (piece.image === undefined || isCustomImageValue(piece.image))
-      && Array.isArray(piece.vectors) && piece.vectors.length <= 288
-      && piece.vectors.every((vector) => vector && Number.isInteger(vector.dx) && Number.isInteger(vector.dy)
-        && Math.abs(vector.dx) <= 8 && Math.abs(vector.dy) <= 8
-        && (vector.dx !== 0 || vector.dy !== 0)
-        && (vector.mode === undefined || ['both', 'move', 'capture', 'attack'].includes(vector.mode)))
-      && ['step', 'slide', 'leap'].includes(piece.movementType)
-      && Number.isInteger(piece.range) && piece.range >= 1 && piece.range <= 8);
+      && (piece.images === undefined || Boolean(piece.images && typeof piece.images === 'object'
+        && isCustomImageValue(piece.images.w) && isCustomImageValue(piece.images.b)))
+      && validVectorList(piece.vectors)
+      && (isCompound(piece) ? validParts(piece.parts)
+        : ['step', 'slide', 'leap'].includes(piece.movementType)
+          && Number.isInteger(piece.range) && piece.range >= 1 && piece.range <= 8));
   }
 
   function isCustomImageValue(value) {
     if (typeof value !== 'string' || !value || value.length > 200000) return false;
     return /^data:image\/(png|jpeg|webp|svg\+xml);base64,[a-z0-9+/=]+$/i.test(value)
-      || /^https?:\/\/[^\s]+$/i.test(value);
+      || /^https?:\/\/[^\s]+$/i.test(value)
+      || /^\.?\/?(pieces\/presets\/)[a-z0-9_-]+\.png$/i.test(value);
+  }
+
+  function activePart() {
+    if (!isCompound(definition) || !Array.isArray(definition.parts) || !definition.parts.length) return null;
+    compoundPartIndex = Math.max(0, Math.min(compoundPartIndex, definition.parts.length - 1));
+    return definition.parts[compoundPartIndex];
+  }
+
+  function editVectors() {
+    return activePart()?.vectors ?? definition.vectors;
+  }
+
+  function previewImage() {
+    const pair = definition.images;
+    if (pair && isCustomImageValue(pair[previewSide])) return pair[previewSide];
+    return isCustomImageValue(definition.image) ? definition.image : '';
+  }
+
+  function previewParts() {
+    const parts = isCompound(definition)
+      ? (Array.isArray(definition.parts) ? definition.parts : [])
+      : [{ movementType: definition.movementType, range: definition.range, vectors: definition.vectors }];
+    return parts.map((part) => ({
+      movementType: part.movementType,
+      range: part.range,
+      jump: part.jump === true || definition.jump === true,
+      vectors: (part.vectors ?? []).map((vector) => ({
+        ...vector,
+        dy: definition.mirror && previewSide === 'b' ? -vector.dy : vector.dy,
+        mode: vector.mode ?? definition.captureMode ?? 'both',
+      })),
+    }));
   }
 
   function cloneDefinition() {
@@ -132,8 +228,11 @@
   }
 
   function saveState() {
+    const snapshot = cloneDefinition();
     history.push({
-      vectors: cloneDefinition().vectors,
+      vectors: snapshot.vectors,
+      parts: snapshot.parts ?? null,
+      compoundPartIndex,
       piecePosition: { ...piecePosition },
       blockers: [...blockers],
       testMode,
@@ -144,6 +243,8 @@
 
   function restoreState(state) {
     definition.vectors = structuredClone(state.vectors);
+    if (state.parts) definition.parts = structuredClone(state.parts);
+    compoundPartIndex = Number.isInteger(state.compoundPartIndex) ? state.compoundPartIndex : 0;
     piecePosition = { ...state.piecePosition };
     blockers = new Map(state.blockers);
     testMode = state.testMode;
@@ -161,8 +262,10 @@
     definition.id = id ?? definition.id;
     history.length = 0;
     future.length = 0;
-    testMode = false;
+        testMode = false;
+    compoundPartIndex = 0;
     resetTestPosition();
+
     syncControls();
     render();
   }
@@ -171,17 +274,46 @@
     nameInput.value = definition.name;
     symbolInput.value = definition.symbol ?? '✦';
     descriptionInput.value = definition.description ?? '';
-    typeInput.value = definition.movementType;
+    const compound = isCompound(definition);
+    const part = activePart();
+    typeInput.value = compound ? 'compound' : definition.movementType;
+    typeInput.disabled = compound;
+    rangeInput.disabled = compound;
     captureInput.value = definition.captureMode ?? 'both';
-    rangeInput.value = String(definition.range);
-    rangeOutput.value = String(definition.range);
+    const activeRange = compound ? (part?.range ?? 1) : definition.range;
+    rangeInput.value = String(activeRange);
+    rangeOutput.value = String(activeRange);
+    partRow.hidden = !compound;
+    if (compound) {
+      const parts = Array.isArray(definition.parts) ? definition.parts : [];
+      partSelect.replaceChildren(...parts.map((entry, index) => new Option(
+        `Part ${index + 1}: ${entry.movementType}${entry.movementType === 'slide' ? ` (${entry.range})` : ''}`,
+        String(index),
+      )));
+      partSelect.value = String(compoundPartIndex);
+      partTypeInput.value = part?.movementType ?? 'step';
+      partRangeInput.value = String(part?.range ?? 1);
+      partAddButton.disabled = parts.length >= 4;
+      partRemoveButton.disabled = parts.length <= 1;
+    }
     mirrorInput.checked = definition.mirror === true;
     jumpInput.checked = definition.jump === true;
     royalInput.checked = definition.royal === true;
     promotionInput.checked = definition.promotion === true;
-    projectileInput.checked = definition.projectile === true;
+    const projectileConfig = normalizeStudioProjectile(definition.projectile);
+    projectileInput.checked = Boolean(projectileConfig);
+    projectileSettings.hidden = !projectileConfig;
+    projectileFields.directions.querySelector('option[value="vectors"]').disabled =
+      projectileDirectionVectors(definition).length === 0;
+    if (projectileConfig) {
+      projectileFields.type.value = projectileConfig.type;
+      projectileFields.range.value = String(projectileConfig.range);
+      projectileFields.directions.value = projectileConfig.directions;
+      projectileFields.blocked.checked = projectileConfig.blocked;
+      projectileFields.targets.value = projectileConfig.targets;
+    }
     infectionInput.checked = definition.infection === true;
-    const image = isCustomImageValue(definition.image) ? definition.image : '';
+    const image = previewImage();
     imageUrlInput.value = /^https?:/i.test(image) ? image : '';
     imagePreview.replaceChildren();
     imagePreview.dataset.empty = image ? 'false' : 'true';
@@ -199,42 +331,35 @@
     imageClearButton.disabled = !image;
   }
 
-  function getVectors() {
-    return definition.vectors.map((vector) => ({
-      ...vector,
-      dy: definition.mirror && previewSide === 'b' ? -vector.dy : vector.dy,
-      mode: vector.mode ?? definition.captureMode ?? 'both',
-    }));
-  }
-
   function moveDestinations() {
     const destinations = new Map();
-    const vectors = getVectors();
-    for (const vector of vectors) {
-      if (vector.mode === 'attack') continue;
-      const dx = vector.dx;
-      const dy = vector.dy;
-      let stepX = dx;
-      let stepY = dy;
-      if (definition.movementType === 'slide') {
-        const divisor = greatestCommonDivisor(Math.abs(dx), Math.abs(dy)) || 1;
-        stepX = dx / divisor;
-        stepY = dy / divisor;
-      }
-      const limit = definition.movementType === 'slide' ? definition.range : 1;
-      for (let distance = 1; distance <= limit; distance += 1) {
-        const x = piecePosition.x + stepX * distance;
-        const y = piecePosition.y + stepY * distance;
-        if (!insideBoard(x, y)) break;
-        const key = `${x},${y}`;
-        const blocker = blockers.get(key);
-        if (!blocker) {
-          if (vector.mode === 'both' || vector.mode === 'move') destinations.set(key, 'move');
-        } else {
-          if (blocker === 'enemy' && (vector.mode === 'both' || vector.mode === 'capture')) destinations.set(key, 'capture');
-          if (definition.movementType !== 'leap' && !definition.jump) break;
+    for (const part of previewParts()) {
+      for (const vector of part.vectors) {
+        if (vector.mode === 'attack') continue;
+        const dx = vector.dx;
+        const dy = vector.dy;
+        let stepX = dx;
+        let stepY = dy;
+        if (part.movementType === 'slide') {
+          const divisor = greatestCommonDivisor(Math.abs(dx), Math.abs(dy)) || 1;
+          stepX = dx / divisor;
+          stepY = dy / divisor;
         }
-        if (definition.movementType !== 'slide') break;
+        const limit = part.movementType === 'slide' ? part.range : 1;
+        for (let distance = 1; distance <= limit; distance += 1) {
+          const x = piecePosition.x + stepX * distance;
+          const y = piecePosition.y + stepY * distance;
+          if (!insideBoard(x, y)) break;
+          const key = `${x},${y}`;
+          const blocker = blockers.get(key);
+          if (!blocker) {
+            if (vector.mode === 'both' || vector.mode === 'move') destinations.set(key, 'move');
+          } else {
+            if (blocker === 'enemy' && (vector.mode === 'both' || vector.mode === 'capture')) destinations.set(key, 'capture');
+            if (part.movementType !== 'leap' && !part.jump) break;
+          }
+          if (part.movementType !== 'slide') break;
+        }
       }
     }
     return destinations;
@@ -242,20 +367,22 @@
 
   function attackDestinations() {
     const destinations = new Set();
-    for (const vector of getVectors()) {
-      if (vector.mode !== 'attack' && vector.mode !== 'both' && vector.mode !== 'capture') continue;
-      const divisor = definition.movementType === 'slide'
-        ? greatestCommonDivisor(Math.abs(vector.dx), Math.abs(vector.dy)) || 1
-        : 1;
-      const stepX = vector.dx / divisor;
-      const stepY = vector.dy / divisor;
-      const limit = definition.movementType === 'slide' ? definition.range : 1;
-      for (let distance = 1; distance <= limit; distance += 1) {
-        const x = piecePosition.x + stepX * distance;
-        const y = piecePosition.y + stepY * distance;
-        if (!insideBoard(x, y)) break;
-        destinations.add(`${x},${y}`);
-        if (blockers.has(`${x},${y}`) && !definition.jump && definition.movementType !== 'leap') break;
+    for (const part of previewParts()) {
+      for (const vector of part.vectors) {
+        if (vector.mode !== 'attack' && vector.mode !== 'both' && vector.mode !== 'capture') continue;
+        const divisor = part.movementType === 'slide'
+          ? greatestCommonDivisor(Math.abs(vector.dx), Math.abs(vector.dy)) || 1
+          : 1;
+        const stepX = vector.dx / divisor;
+        const stepY = vector.dy / divisor;
+        const limit = part.movementType === 'slide' ? part.range : 1;
+        for (let distance = 1; distance <= limit; distance += 1) {
+          const x = piecePosition.x + stepX * distance;
+          const y = piecePosition.y + stepY * distance;
+          if (!insideBoard(x, y)) break;
+          destinations.add(`${x},${y}`);
+          if (blockers.has(`${x},${y}`) && !part.jump && part.movementType !== 'leap') break;
+        }
       }
     }
     return destinations;
@@ -271,7 +398,8 @@
   }
 
   function renderBoard() {
-    boardRadius = Math.max(4, Number(definition.range) || 1);
+    const ranges = previewParts().map((part) => Number(part.range) || 1);
+    boardRadius = Math.max(4, ...(ranges.length ? ranges : [1]));
     const destinations = moveDestinations();
     const attacks = attackDestinations();
     board.style.setProperty('--studio-board-size', boardRadius * 2 + 1);
@@ -288,7 +416,7 @@
         const key = `${x},${y}`;
         if (x === piecePosition.x && y === piecePosition.y) {
           square.classList.add('studio-piece-square');
-          renderPiecePreview(square, isCustomImageValue(definition.image) ? definition.image : '');
+          renderPiecePreview(square, previewImage());
           square.setAttribute('aria-label', `${definition.name} at relative ${x}, ${y}`);
         } else if (blockers.has(key)) {
           square.textContent = blockers.get(key) === 'enemy' ? '●' : '○';
@@ -345,15 +473,176 @@
     if (Math.abs(dx) > 8 || Math.abs(dy) > 8) return;
     saveState();
     const vectorKey = `${dx},${dy}`;
-    const index = definition.vectors.findIndex((vector) => `${vector.dx},${vector.dy}` === vectorKey);
+    const vectors = editVectors();
+    const index = vectors.findIndex((vector) => `${vector.dx},${vector.dy}` === vectorKey);
     if (index >= 0) {
-      definition.vectors.splice(index, 1);
+      vectors.splice(index, 1);
       status.textContent = `Removed movement vector (${dx}, ${dy}).`;
     } else {
-      definition.vectors.push({ dx, dy, mode: captureInput.value });
+      vectors.push({ dx, dy, mode: captureInput.value });
       status.textContent = `Added ${captureInput.options[captureInput.selectedIndex].text.toLowerCase()} vector (${dx}, ${dy}).`;
     }
     renderBoard();
+  }
+
+  function presetPieces() {
+    return Array.isArray(window.OpenboardPresetPieces) ? window.OpenboardPresetPieces : [];
+  }
+
+  function presetThumbnail(piece) {
+    if (piece.images && isCustomImageValue(piece.images.w)) return piece.images.w;
+    return isCustomImageValue(piece.image) ? piece.image : '';
+  }
+
+  function matchesPreset(piece, query) {
+    if (!query) return true;
+    const haystack = `${piece.name} ${piece.description ?? ''} ${piece.movement ?? ''} ${piece.ability ?? ''}`.toLowerCase();
+    return query.toLowerCase().split(/\s+/).filter(Boolean).every((term) => haystack.includes(term));
+  }
+
+  function projectileDirectionVectors(piece) {
+    if (!piece) return [];
+    const partsList = isCompound(piece)
+      ? (Array.isArray(piece.parts) ? piece.parts : [])
+      : [{ movementType: piece.movementType, vectors: Array.isArray(piece.vectors) ? piece.vectors : [] }];
+    const vectors = [];
+    for (const part of partsList) {
+      for (const vector of part.vectors ?? []) {
+        const mode = vector.mode ?? piece.captureMode ?? 'both';
+        if (mode === 'move') continue;
+        let dx = vector.dx;
+        let dy = vector.dy;
+        if (part.movementType === 'slide') {
+          const divisor = greatestCommonDivisor(Math.abs(dx), Math.abs(dy)) || 1;
+          dx /= divisor;
+          dy /= divisor;
+        }
+        if (!vectors.some((entry) => entry.dx === dx && entry.dy === dy)) vectors.push({ dx, dy });
+      }
+    }
+    return vectors.slice(0, 16);
+  }
+
+  function renderPresetLibrary() {
+    const presets = presetPieces();
+    presetCount.textContent = String(presets.length);
+    presetList.replaceChildren();
+    const query = presetSearch.value.trim();
+    const matches = presets.filter((piece) => matchesPreset(piece, query));
+    for (const piece of matches) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = `studio-piece-entry studio-preset-entry${selectedPresetId === piece.id ? ' active' : ''}`;
+      button.dataset.presetId = piece.id;
+      const symbol = document.createElement('span');
+      symbol.className = 'studio-library-symbol';
+      if (presetThumbnail(piece)) {
+        const thumbnail = document.createElement('img');
+        thumbnail.className = 'studio-library-image';
+        thumbnail.src = presetThumbnail(piece);
+        thumbnail.alt = '';
+        symbol.append(thumbnail);
+      } else {
+        symbol.textContent = piece.symbol || '✦';
+      }
+      const title = document.createElement('span');
+      title.className = 'studio-library-copy';
+      const name = document.createElement('strong');
+      name.textContent = piece.name;
+      const kind = document.createElement('small');
+      kind.textContent = piece.movement ?? 'Built-in preset';
+      title.append(name, kind);
+      button.append(symbol, title);
+      button.addEventListener('click', () => {
+        selectedPresetId = piece.id;
+        renderPresetLibrary();
+      });
+      presetList.append(button);
+    }
+    if (!matches.length) {
+      const empty = document.createElement('p');
+      empty.className = 'studio-library-empty';
+      empty.textContent = 'No preset matches that search.';
+      presetList.append(empty);
+    }
+    renderPresetDetails(presets.find((piece) => piece.id === selectedPresetId) ?? null);
+  }
+
+  function renderPresetDetails(piece) {
+    presetDetails.replaceChildren();
+    if (!piece) {
+      presetDetails.hidden = true;
+      return;
+    }
+    presetDetails.hidden = false;
+    const title = document.createElement('h4');
+    title.textContent = `${piece.name} preset`;
+    const art = document.createElement('div');
+    art.className = 'studio-preset-art';
+    for (const [color, label] of [['w', 'White'], ['b', 'Black']]) {
+      const frame = document.createElement('figure');
+      const image = document.createElement('img');
+      image.src = piece.images?.[color] ?? presetThumbnail(piece);
+      image.alt = `${label} ${piece.name} preset`;
+      const caption = document.createElement('figcaption');
+      caption.textContent = label;
+      frame.append(image, caption);
+      art.append(frame);
+    }
+    const description = document.createElement('p');
+    description.textContent = piece.description ?? '';
+    const movement = document.createElement('p');
+    movement.className = 'studio-preset-rule';
+    movement.textContent = `Movement: ${piece.movement ?? 'Custom pattern'}.`;
+    const ability = document.createElement('p');
+    ability.className = 'studio-preset-rule';
+    const projectile = normalizeStudioProjectile(piece.projectile);
+    ability.textContent = `Ability: ${piece.ability ?? 'Standard movement'}${piece.infection ? '. Infection: adjacent enemy pieces change sides when it captures' : ''}${projectile ? `. Projectile: ${projectile.type}, up to ${projectile.range} squares` : ''}.`;
+    const actions = document.createElement('div');
+    actions.className = 'studio-preset-actions';
+    const duplicate = document.createElement('button');
+    duplicate.type = 'button';
+    duplicate.className = 'secondary-button';
+    duplicate.textContent = 'Duplicate';
+    duplicate.addEventListener('click', () => duplicatePreset(piece));
+    const use = document.createElement('button');
+    use.type = 'button';
+    use.className = 'primary-button';
+    use.textContent = 'Use in game';
+    use.addEventListener('click', () => {
+      const bridge = window.OpenboardPieceStudioBridge;
+      if (bridge && bridge.useInGame(piece)) {
+        status.textContent = `${piece.name} was added to the game variant.`;
+        dialog.close();
+      } else {
+        status.textContent = 'The game could not take that preset. Check the variant custom piece limit.';
+      }
+    });
+    const board = document.createElement('button');
+    board.type = 'button';
+    board.className = 'secondary-button';
+    board.textContent = 'Add to board';
+    board.addEventListener('click', () => {
+      const bridge = window.OpenboardPieceStudioBridge;
+      if (bridge && bridge.addToBoard(piece)) {
+        status.textContent = `${piece.name} can now be placed in the board setup.`;
+        dialog.close();
+      } else {
+        status.textContent = 'The board setup could not take that preset.';
+      }
+    });
+    actions.append(duplicate, use, board);
+    presetDetails.append(title, art, description, movement, ability, actions);
+  }
+
+  function duplicatePreset(piece) {
+    const copy = structuredClone(piece);
+    delete copy.preset;
+    delete copy.slug;
+    copy.id = `piece-${crypto.randomUUID()}`;
+    copy.name = `${piece.name} copy`.slice(0, 24);
+    loadDefinition(copy);
+    status.textContent = `${piece.name} copied into your editor. Save it to keep your own version.`;
   }
 
   function renderLibrary() {
@@ -396,6 +685,7 @@
       pieceList.append(savedHeading);
       for (const piece of savedPieces) addRow(piece, true, piece.id);
     }
+    renderPresetLibrary();
   }
 
   function render() {
@@ -407,6 +697,7 @@
   function exportableDefinition() {
     const exported = cloneDefinition();
     delete exported.id;
+    delete exported.preset;
     return exported;
   }
 
@@ -423,14 +714,37 @@
     definition.name = nameInput.value.trim().slice(0, 24) || 'Custom piece';
     definition.symbol = [...symbolInput.value.trim()].slice(0, 4).join('') || '✦';
     definition.description = descriptionInput.value.trim().slice(0, 160);
-    definition.movementType = typeInput.value;
+    if (isCompound(definition)) {
+      const part = activePart();
+      if (part) {
+        if (['step', 'slide', 'leap'].includes(partTypeInput.value)) part.movementType = partTypeInput.value;
+        const partRange = Number(partRangeInput.value);
+        if (Number.isInteger(partRange) && partRange >= 1 && partRange <= 8) part.range = partRange;
+      }
+    } else {
+      definition.movementType = typeInput.value;
+      definition.range = Number(rangeInput.value);
+    }
     definition.captureMode = captureInput.value;
-    definition.range = Number(rangeInput.value);
     definition.mirror = mirrorInput.checked;
     definition.jump = jumpInput.checked;
     definition.royal = royalInput.checked;
     definition.promotion = promotionInput.checked;
-    definition.projectile = projectileInput.checked;
+    if (projectileInput.checked) {
+      definition.projectile = {
+        enabled: true,
+        type: projectileTypes.includes(projectileFields.type.value) ? projectileFields.type.value : 'bolt',
+        range: Math.max(1, Math.min(8, Number(projectileFields.range.value) || 3)),
+        directions: projectileDirectionModes.includes(projectileFields.directions.value)
+          ? projectileFields.directions.value
+          : 'move',
+        vectors: projectileDirectionVectors(definition),
+        blocked: projectileFields.blocked.checked,
+        targets: projectileFields.targets.value,
+      };
+    } else {
+      delete definition.projectile;
+    }
     definition.infection = infectionInput.checked;
     if (!isCustomImageValue(definition.image)) delete definition.image;
   }
@@ -610,12 +924,14 @@
     button.addEventListener('click', () => {
       const turns = Number(button.dataset.studioRotate);
       saveState();
-      const rotated = definition.vectors.map((vector) => {
+      const sourceVectors = editVectors();
+      const rotated = sourceVectors.map((vector) => {
         let { dx, dy } = vector;
         for (let turn = 0; turn < turns; turn += 1) [dx, dy] = [dy, -dx];
         return { ...vector, dx, dy };
       });
-      definition.vectors = [...new Map(rotated.map((vector) => [`${vector.dx},${vector.dy}`, vector])).values()];
+      const unique = [...new Map(rotated.map((vector) => [`${vector.dx},${vector.dy}`, vector])).values()];
+      sourceVectors.splice(0, sourceVectors.length, ...unique);
       status.textContent = `Movement pattern rotated ${turns * 90} degrees.`;
       renderBoard();
     });
@@ -631,12 +947,76 @@
     previewSide = sideInput.value;
     renderBoard();
   });
-  [nameInput, symbolInput, descriptionInput, typeInput, captureInput, rangeInput, mirrorInput, jumpInput, royalInput, promotionInput, projectileInput, infectionInput]
+  [nameInput, symbolInput, descriptionInput, captureInput, rangeInput, mirrorInput, jumpInput, royalInput, promotionInput, projectileInput, infectionInput]
     .forEach((input) => input.addEventListener(input.type === 'text' || input.tagName === 'TEXTAREA' ? 'input' : 'change', () => {
       readControls();
-      rangeOutput.value = String(definition.range);
+      rangeOutput.value = String(isCompound(definition) ? (activePart()?.range ?? 1) : definition.range);
       renderBoard();
     }));
+  typeInput.addEventListener('change', () => {
+    if (typeInput.value === 'compound') {
+      definition.parts = [{
+        movementType: ['step', 'slide', 'leap'].includes(definition.movementType) ? definition.movementType : 'step',
+        range: Number(definition.range) || 1,
+        jump: definition.jump === true,
+        vectors: structuredClone(definition.vectors),
+      }];
+      definition.movementType = 'compound';
+      definition.range = 1;
+      compoundPartIndex = 0;
+      status.textContent = 'Compound movement: the piece combines the moves of every part.';
+    } else if (isCompound(definition)) {
+      const first = definition.parts[0] ?? { movementType: 'step', range: 1, vectors: [] };
+      definition.vectors = structuredClone(first.vectors ?? []);
+      definition.movementType = typeInput.value;
+      definition.range = first.range ?? 1;
+      delete definition.parts;
+      compoundPartIndex = 0;
+      status.textContent = 'Compound movement removed. The first part became the movement pattern.';
+    }
+    syncControls();
+    renderBoard();
+  });
+  partSelect.addEventListener('change', () => {
+    readControls();
+    compoundPartIndex = Number(partSelect.value) || 0;
+    syncControls();
+    renderBoard();
+  });
+  [partTypeInput, partRangeInput].forEach((input) => input.addEventListener('change', () => {
+    readControls();
+    syncControls();
+    renderBoard();
+  }));
+  partAddButton.addEventListener('click', () => {
+    readControls();
+    if (!isCompound(definition) || definition.parts.length >= 4) return;
+    definition.parts.push({ movementType: 'step', range: 1, jump: false, vectors: [] });
+    compoundPartIndex = definition.parts.length - 1;
+    status.textContent = `Part ${definition.parts.length} added. Click squares to give it moves.`;
+    syncControls();
+    renderBoard();
+  });
+  partRemoveButton.addEventListener('click', () => {
+    readControls();
+    if (!isCompound(definition) || definition.parts.length <= 1) return;
+    definition.parts.splice(compoundPartIndex, 1);
+    compoundPartIndex = Math.max(0, compoundPartIndex - 1);
+    status.textContent = 'Compound part removed.';
+    syncControls();
+    renderBoard();
+  });
+  Object.values(projectileFields).forEach((input) => input.addEventListener('change', () => {
+    readControls();
+    syncControls();
+    renderBoard();
+  }));
+  projectileInput.addEventListener('change', () => {
+    readControls();
+    syncControls();
+    renderBoard();
+  });
+  presetSearch.addEventListener('input', () => renderPresetLibrary());
 
   document.querySelector('#piece-studio-open').addEventListener('click', () => {
     render();

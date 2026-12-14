@@ -1302,3 +1302,121 @@ body[data-interface-theme="light"] .academy-move-note { color: #344539 !importan
   .position-editor-square { font-size: clamp(20px, 9vw, 40px); }
   .position-piece-option { font-size: 24px; }
 }
+
+/* Preset pieces, compound parts, and projectile setup */
+.board { position: relative; }
+
+.studio-preset-heading { margin-top: 18px; }
+.studio-preset-count {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--muted, #a5b1aa);
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+.studio-preset-search { margin: 6px 0; }
+.studio-preset-list { max-height: 280px; }
+.studio-preset-entry.active { border-color: #dce66f; background: rgba(220, 230, 111, 0.14); }
+.studio-library-empty { margin: 4px 0; color: var(--muted, #a5b1aa); font-size: 0.75rem; }
+.studio-preset-details {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+}
+.studio-preset-details[hidden] { display: none; }
+.studio-preset-details h4 { margin: 0; font-size: 0.95rem; }
+.studio-preset-details p { margin: 0; font-size: 0.78rem; line-height: 1.45; }
+.studio-preset-rule { color: var(--muted, #a5b1aa); }
+.studio-preset-art { display: flex; gap: 12px; }
+.studio-preset-art figure { display: grid; gap: 4px; justify-items: center; margin: 0; }
+.studio-preset-art img {
+  width: 56px;
+  height: 56px;
+  padding: 4px;
+  border-radius: 8px;
+  background: radial-gradient(circle at 50% 35%, rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0.28));
+  object-fit: contain;
+}
+.studio-preset-art figcaption { color: var(--muted, #a5b1aa); font-size: 0.68rem; }
+.studio-preset-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.studio-projectile-settings,
+.studio-part-row {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+}
+.studio-projectile-settings[hidden],
+.studio-part-row[hidden] { display: none; }
+.studio-projectile-settings legend { padding: 0 4px; font-size: 0.72rem; font-weight: 800; color: var(--muted, #a5b1aa); }
+.studio-part-actions { display: flex; gap: 8px; }
+
+.projectile-shot {
+  position: absolute;
+  z-index: 6;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle, #fff8d0 0%, #f3c246 55%, #b4751a 100%);
+  box-shadow: 0 0 10px 3px rgba(243, 194, 70, 0.53);
+  animation: projectile-flight 0.42s cubic-bezier(0.2, 0.6, 0.3, 1) forwards;
+}
+.projectile-arrow {
+  width: 18px;
+  height: 6px;
+  margin: -3px 0 0 -9px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #d9d2c4, #6c5a3c);
+  box-shadow: none;
+}
+.projectile-bolt { background: radial-gradient(circle, #ffffff 0%, #c9d6ff 50%, #4b63b8 100%); }
+.projectile-cannonball {
+  width: 20px;
+  height: 20px;
+  margin: -10px 0 0 -10px;
+  background: radial-gradient(circle at 35% 30%, #8a8f98, #2a2d33 70%);
+  box-shadow: 0 0 8px 2px rgba(0, 0, 0, 0.53);
+}
+.projectile-stone { background: radial-gradient(circle at 35% 30%, #cfc2a5, #6b5c43 75%); }
+.projectile-flame {
+  background: radial-gradient(circle, #fff3b0 0%, #ff9b3d 45%, #d4311a 100%);
+  box-shadow: 0 0 14px 5px rgba(255, 123, 42, 0.4);
+}
+.projectile-magic {
+  background: radial-gradient(circle, #f4e6ff 0%, #b172ff 55%, #5b21b6 100%);
+  box-shadow: 0 0 14px 4px rgba(177, 114, 255, 0.4);
+}
+.projectile-arcane {
+  background: radial-gradient(circle, #e7fbff 0%, #57d6ff 50%, #1f6fbf 100%);
+  box-shadow: 0 0 14px 4px rgba(87, 214, 255, 0.4);
+}
+.projectile-impact {
+  position: absolute;
+  z-index: 5;
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+  border: 2px solid #ffefb0;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  animation: projectile-burst 0.5s ease-out 0.3s forwards;
+}
+@keyframes projectile-flight {
+  from { opacity: 0.4; transform: translate(0, 0) scale(0.7); }
+  to { opacity: 1; transform: translate(var(--shot-x, 0), var(--shot-y, 0)) scale(1); }
+}
+@keyframes projectile-burst {
+  0% { opacity: 0.9; transform: scale(0.3); }
+  100% { opacity: 0; transform: scale(1.6); }
+}

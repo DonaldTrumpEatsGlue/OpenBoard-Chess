@@ -639,6 +639,7 @@ function makeGameMove(move, prevalidated = false) {
 function undoGameMove() {
   const entry = gameStateHistory.pop();
   if (!entry) return null;
+  clearProjectileAnimation();
   fireMode = false;
   selectedSquare = null;
   legalTargets = [];
@@ -720,7 +721,8 @@ function customPieceAt(square) {
         name: definition.name,
         symbol: definition.symbol,
         image: definition.image ?? definition.studio?.image,
-        projectile: definition.studio?.projectile === true,
+        images: isPieceImages(definition.images) ? definition.images : null,
+        projectile: Boolean(normalizeProjectileConfig(definition.studio?.projectile)),
         infection: definition.studio?.infection === true,
       };
     }
@@ -762,23 +764,43 @@ function pieceAssetFor(piece, customIdentity) {
   return ({ k: 'king', q: 'queen', r: 'rook', b: 'bishop', n: 'knight', p: 'pawn' })[piece.type] ?? null;
 }
 
+const presetImagePattern = /^\.?\/?(pieces\/presets\/)[a-z0-9_-]+\.png$/i;
+
 function isPieceImageValue(value) {
   if (typeof value !== 'string' || !value || value.length > 200000) return false;
   return /^data:image\/(png|jpeg|webp|svg\+xml);base64,[a-z0-9+/=]+$/i.test(value)
-    || /^https?:\/\/[^\s]+$/i.test(value);
+    || /^https?:\/\/[^\s]+$/i.test(value)
+    || presetImagePattern.test(value);
+}
+
+function isPieceImages(value) {
+  return Boolean(value && typeof value === 'object'
+    && isPieceImageValue(value.w) && isPieceImageValue(value.b));
+}
+
+function pieceImageFor(customIdentity, color) {
+  if (!customIdentity) return '';
+  const pair = customIdentity.images;
+  if (isPieceImages(pair) && isPieceImageValue(pair[color])) return pair[color];
+  return isPieceImageValue(customIdentity.image) ? customIdentity.image : '';
 }
 
 function createPieceElement(piece, customIdentity = null, className = 'piece') {
   const colorName = piece.color === 'w' ? 'white-piece' : 'black-piece';
-  if (isPieceImageValue(customIdentity?.image)) {
+  const customImage = pieceImageFor(customIdentity, piece.color);
+  if (customImage) {
     const picture = document.createElement('img');
     picture.className = `${className} ${colorName} piece-image custom-piece-image`;
-    picture.src = customIdentity.image;
+    picture.src = customImage;
     picture.alt = '';
     picture.draggable = false;
     picture.setAttribute('aria-hidden', 'true');
     picture.addEventListener('error', () => {
-      picture.replaceWith(createPieceElement(piece, { ...customIdentity, image: '' }, className));
+      picture.replaceWith(createPieceElement(
+        piece,
+        { ...customIdentity, image: '', images: null },
+        className,
+      ));
     }, { once: true });
     return picture;
   }
@@ -1119,10 +1141,11 @@ function renderCustomPieceEditor() {
     identity.className = 'custom-piece-identity';
     const symbol = document.createElement('span');
     symbol.className = 'custom-piece-symbol';
-    if (isPieceImageValue(piece.image)) {
+    const thumbnailSource = pieceImageFor(piece, 'w');
+    if (thumbnailSource) {
       const thumbnail = document.createElement('img');
       thumbnail.className = 'custom-piece-image-thumb';
-      thumbnail.src = piece.image;
+      thumbnail.src = thumbnailSource;
       thumbnail.alt = '';
       symbol.append(thumbnail);
     } else {
@@ -1181,47 +1204,178 @@ function withoutLegacyPieceRules(piece) {
   return clean;
 }
 
+function getPresetPieces() {
+  return Array.isArray(window.OpenboardPresetPieces) ? window.OpenboardPresetPieces : [];
+}
+
 function getSavedStudioPieces() {
+  let saved = [];
   try {
-    const saved = JSON.parse(localStorage.getItem('openboard-piece-studio-v1') || '[]');
-    return Array.isArray(saved)
-      ? saved.filter((piece) => piece && typeof piece.id === 'string' && typeof piece.name === 'string'
-        && typeof piece.symbol === 'string' && Array.isArray(piece.vectors))
-        .map(withoutLegacyPieceRules)
-      : [];
+    const stored = JSON.parse(localStorage.getItem('openboard-piece-studio-v1') || '[]');
+    if (Array.isArray(stored)) {
+      saved = stored
+        .filter((piece) => piece && typeof piece.id === 'string' && typeof piece.name === 'string'
+          && typeof piece.symbol === 'string' && Array.isArray(piece.vectors))
+        .map(withoutLegacyPieceRules);
+    }
   } catch (error) {
     console.error('Could not read the Custom Piece Studio library:', error);
-    return [];
   }
+  return [...getPresetPieces(), ...saved];
+}
+
+const projectileTypes = ['arrow', 'bolt', 'cannonball', 'stone', 'flame', 'magic', 'arcane'];
+const projectileDirectionModes = ['all', 'straight', 'diagonal', 'move', 'vectors'];
+
+function normalizeProjectileConfig(value) {
+  if (value === true) {
+    return { enabled: true, type: 'bolt', range: 3, directions: 'move', vectors: [], blocked: true, targets: 'any' };
+  }
+  if (!value || typeof value !== 'object' || value.enabled !== true) return null;
+  const vectors = Array.isArray(value.vectors)
+    ? value.vectors
+      .filter((vector) => vector && Number.isInteger(vector.dx) && Number.isInteger(vector.dy)
+        && Math.abs(vector.dx) <= 8 && Math.abs(vector.dy) <= 8
+        && (vector.dx !== 0 || vector.dy !== 0))
+      .slice(0, 16)
+      .map((vector) => ({ dx: vector.dx, dy: vector.dy }))
+    : [];
+  return {
+    enabled: true,
+    type: projectileTypes.includes(value.type) ? value.type : 'bolt',
+    range: Number.isInteger(value.range) && value.range >= 1 && value.range <= 8 ? value.range : 3,
+    directions: projectileDirectionModes.includes(value.directions) ? value.directions : 'move',
+    vectors,
+    blocked: value.blocked !== false,
+    targets: value.targets === 'any' || ['p', 'n', 'b', 'r', 'q'].includes(value.targets) ? value.targets : 'any',
+  };
 }
 
 function studioMovementPatterns(piece) {
-  if (!piece || piece.royal === true || !Array.isArray(piece.vectors)
-    || !['step', 'slide', 'leap'].includes(piece.movementType)
-    || !Number.isInteger(piece.range) || piece.range < 1 || piece.range > 8
-    || !['both', 'move', 'capture', 'attack'].includes(piece.captureMode ?? 'both')
-    || !piece.vectors.every((vector) => vector && Number.isInteger(vector.dx) && Number.isInteger(vector.dy)
+  if (!piece || piece.royal === true) return null;
+  const captureMode = piece.captureMode ?? 'both';
+  if (!['both', 'move', 'capture', 'attack'].includes(captureMode)) return null;
+  const validVectors = (vectors) => Array.isArray(vectors) && vectors.length <= 288
+    && vectors.every((vector) => vector && Number.isInteger(vector.dx) && Number.isInteger(vector.dy)
       && Math.abs(vector.dx) <= 8 && Math.abs(vector.dy) <= 8
       && (vector.dx !== 0 || vector.dy !== 0)
-      && ['both', 'move', 'capture', 'attack'].includes(vector.mode ?? piece.captureMode ?? 'both'))) return null;
-  const vectorKeys = piece.vectors.map((vector) => `${vector.dx},${vector.dy}`);
-  if (new Set(vectorKeys).size !== vectorKeys.length) return null;
+      && ['both', 'move', 'capture', 'attack'].includes(vector.mode ?? captureMode));
+  const vectorKeys = (vectors) => vectors.map((vector) => `${vector.dx},${vector.dy}`);
+  const uniqueVectors = (vectors) => new Set(vectorKeys(vectors)).size === vectorKeys(vectors).length;
+  const isCompound = piece.movementType === 'compound';
+  let parts = null;
+  if (isCompound) {
+    if (!Array.isArray(piece.parts) || piece.parts.length < 1 || piece.parts.length > 4) return null;
+    parts = piece.parts.map((entry) => {
+      if (!entry || !['step', 'slide', 'leap'].includes(entry.movementType)) return null;
+      if (!Number.isInteger(entry.range) || entry.range < 1 || entry.range > 8) return null;
+      if (!validVectors(entry.vectors) || !uniqueVectors(entry.vectors)) return null;
+      return {
+        movementType: entry.movementType,
+        range: entry.range,
+        jump: entry.jump === true,
+        vectors: entry.vectors.map((vector) => ({
+          dx: vector.dx,
+          dy: vector.dy,
+          mode: vector.mode ?? captureMode,
+        })),
+      };
+    });
+    if (parts.some((entry) => !entry)) return null;
+  } else {
+    if (!['step', 'slide', 'leap'].includes(piece.movementType)) return null;
+    if (!Number.isInteger(piece.range) || piece.range < 1 || piece.range > 8) return null;
+    if (!validVectors(piece.vectors) || !uniqueVectors(piece.vectors)) return null;
+  }
   return {
-    vectors: piece.vectors.map((vector) => ({
+    vectors: isCompound ? [] : piece.vectors.map((vector) => ({
       dx: vector.dx,
       dy: vector.dy,
-      mode: vector.mode ?? piece.captureMode ?? 'both',
+      mode: vector.mode ?? captureMode,
     })),
     movementType: piece.movementType,
-    captureMode: piece.captureMode ?? 'both',
-    range: piece.range,
+    ...(isCompound ? { parts } : {}),
+    captureMode,
+    range: isCompound ? 1 : piece.range,
     mirror: piece.mirror === true,
     jump: piece.jump === true,
     promotion: piece.promotion === true,
-    projectile: piece.projectile === true,
+    projectile: normalizeProjectileConfig(piece.projectile) ?? false,
     infection: piece.infection === true,
   };
 }
+
+function presetVariantDefinition(piece, choice) {
+  const studio = studioMovementPatterns(piece);
+  if (!studio) return null;
+  return {
+    id: `piece-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+    name: String(piece.name || 'Custom piece').trim().slice(0, 18) || 'Custom piece',
+    symbol: [...String(piece.symbol || '✦').trim()][0] || '✦',
+    replaces: choice.replaces,
+    color: choice.color,
+    movements: [choice.replaces],
+    ...(choice.directOnly ? { directOnly: true } : {}),
+    ...(isPieceImages(piece.images) ? { images: { ...piece.images } } : {}),
+    ...(isPieceImageValue(piece.image) ? { image: piece.image } : {}),
+    studio,
+  };
+}
+
+function addPieceToVariant(piece, { directOnly = false } = {}) {
+  if (!piece || customRules.customPieces.length >= 10) return null;
+  if (!studioMovementPatterns(piece)) return null;
+  const preferred = ['p', 'n', 'b', 'r', 'q'].includes(piece.replaces) ? piece.replaces : null;
+  const choice = directOnly
+    ? { replaces: 'n', color: 'both', directOnly: true }
+    : nextCustomPieceReplacement(customRules.customPieces, preferred);
+  if (!choice) return null;
+  const definition = presetVariantDefinition(piece, choice);
+  if (!definition) return null;
+  customRules.customPieces.push(definition);
+  updateCustomRulesSummary();
+  savePreferences();
+  return definition;
+}
+
+window.OpenboardPieceStudioBridge = {
+  presets() {
+    return getPresetPieces();
+  },
+  useInGame(piece) {
+    try {
+      if (onlineMode) {
+        showMessage('Custom pieces are locked online', 'Leave the online room before adding a custom piece to a local game.');
+        return false;
+      }
+      const definition = addPieceToVariant(piece);
+      if (!definition) {
+        showMessage('Custom piece limit', 'This variant already has the maximum of 10 custom replacements, or the piece rules are incomplete.');
+        return false;
+      }
+      populateCustomRulesForm();
+      startNewGame();
+      gameMessage.textContent = `${definition.name} is now a custom ${pieceMovementName(definition.replaces).toLowerCase()} in your game.`;
+      return true;
+    } catch (error) {
+      console.error('Could not add the piece to the game:', error);
+      return false;
+    }
+  },
+  addToBoard(piece) {
+    try {
+      if (!addPieceToVariant(piece, { directOnly: true })) {
+        showMessage('Custom piece limit', 'This variant already has the maximum of 10 custom pieces, or the piece rules are incomplete.');
+        return false;
+      }
+      openPositionEditor('game');
+      return true;
+    } catch (error) {
+      console.error('Could not add the piece to the board setup:', error);
+      return false;
+    }
+  },
+};
 
 function refreshStudioGamePieceChoices() {
   const select = document.querySelector('#studio-game-piece');
@@ -1304,6 +1458,7 @@ function renderBoard() {
     cols.reverse();
   }
   boardElement.style.setProperty('--board-size', size);
+  clearProjectileAnimation();
   boardElement.replaceChildren();
   const gameOver = tutorialDemoGame ? displayGame.game_over() : isGameOver();
   const currentCheck = tutorialDemoGame ? displayGame.in_check() : isCheck();
@@ -1412,10 +1567,12 @@ function renderBoard() {
     renderMoves();
     renderCapturedPieces();
     const fireButton = document.querySelector('#fire-projectile');
-    fireButton.hidden = customRules.projectiles?.enabled !== true;
+    const canFireHere = Boolean(selectedSquare && pieceHasProjectile(selectedSquare));
+    fireButton.hidden = customRules.projectiles?.enabled !== true
+      || (!fireMode && !canFireHere && !anyOwnProjectilePiece());
     fireButton.setAttribute('aria-pressed', String(fireMode));
     fireButton.disabled = Boolean(gameOver || gameResult || (onlineMode && game.turn() !== playerColor)
-      || !anyOwnProjectilePiece());
+      || (!canFireHere && !anyOwnProjectilePiece()));
   }
 }
 
@@ -1525,46 +1682,127 @@ function pieceProjectileStudio(square) {
   return definition?.studio ?? null;
 }
 
+function pieceProjectileConfig(square) {
+  return normalizeProjectileConfig(pieceProjectileStudio(square)?.projectile);
+}
+
 function pieceHasProjectile(square) {
-  return customRules.projectiles?.enabled === true && pieceProjectileStudio(square)?.projectile === true;
+  return customRules.projectiles?.enabled === true && Boolean(pieceProjectileConfig(square));
+}
+
+function projectileDirections(square) {
+  const piece = game.get(square);
+  const studio = pieceProjectileStudio(square);
+  const config = pieceProjectileConfig(square);
+  if (!piece || !studio || !config) return [];
+  const directionList = [];
+  const add = (dx, dy) => {
+    const direction = {
+      dx,
+      dy: studio.mirror && piece.color === 'b' ? -dy : dy,
+    };
+    if (!directionList.some((entry) => entry.dx === direction.dx && entry.dy === direction.dy)) {
+      directionList.push(direction);
+    }
+  };
+  const straight = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const diagonal = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
+  if (config.directions === 'straight') straight.forEach(([dx, dy]) => add(dx, dy));
+  else if (config.directions === 'diagonal') diagonal.forEach(([dx, dy]) => add(dx, dy));
+  else if (config.directions === 'all') [...straight, ...diagonal].forEach(([dx, dy]) => add(dx, dy));
+  else if (config.directions === 'vectors') config.vectors.forEach((vector) => add(vector.dx, vector.dy));
+  else {
+    const sources = studio.movementType === 'compound' && Array.isArray(studio.parts)
+      ? studio.parts.flatMap((entry) => entry.vectors.map((vector) => ({ ...vector, slide: entry.movementType === 'slide' })))
+      : studio.vectors.map((vector) => ({ ...vector, slide: studio.movementType === 'slide' }));
+    for (const vector of sources) {
+      const mode = vector.mode ?? studio.captureMode ?? 'both';
+      if (mode === 'move') continue;
+      let dx = vector.dx;
+      let dy = vector.dy;
+      if (vector.slide) {
+        let a = Math.abs(dx);
+        let b = Math.abs(dy);
+        while (b) [a, b] = [b, a % b];
+        const divisor = a || 1;
+        dx /= divisor;
+        dy /= divisor;
+      }
+      add(dx, dy);
+    }
+  }
+  return directionList;
+}
+
+function projectileRangeFor(square) {
+  const config = pieceProjectileConfig(square);
+  if (!config) return 0;
+  const variantRange = Math.max(1, Number(customRules.projectiles?.range) || 3);
+  return Math.max(1, Math.min(config.range, variantRange));
 }
 
 function projectileTargetSquares(square) {
   const targets = new Set();
   const piece = game.get(square);
-  const studio = pieceProjectileStudio(square);
-  if (!piece || !studio || !pieceHasProjectile(square)) return targets;
-  const range = Math.max(1, Number(customRules.projectiles.range) || 3);
+  const config = pieceProjectileConfig(square);
+  if (!piece || !config || !pieceHasProjectile(square)) return targets;
+  const range = projectileRangeFor(square);
   const size = game.board().length;
   const { file, rank } = squareCoordinates(square);
-  const seen = new Set();
-  for (const vector of studio.vectors) {
-    const mode = vector.mode ?? studio.captureMode ?? 'both';
-    if (mode === 'move') continue;
-    let stepFile = vector.dx;
-    let stepRank = vector.dy * (studio.mirror && piece.color === 'b' ? -1 : 1);
-    if (studio.movementType === 'slide') {
-      let a = Math.abs(stepFile);
-      let b = Math.abs(stepRank);
-      while (b) [a, b] = [b, a % b];
-      const divisor = a || 1;
-      stepFile /= divisor;
-      stepRank /= divisor;
-    }
-    const directionKey = `${stepFile},${stepRank}`;
-    if (seen.has(directionKey)) continue;
-    seen.add(directionKey);
-    const limit = studio.movementType === 'slide' ? range : 1;
-    for (let distance = 1; distance <= limit; distance += 1) {
-      const target = squareForCoordinates(file + stepFile * distance, rank + stepRank * distance, size);
+  for (const direction of projectileDirections(square)) {
+    for (let distance = 1; distance <= range; distance += 1) {
+      const target = squareForCoordinates(file + direction.dx * distance, rank + direction.dy * distance, size);
       if (!target) break;
       const occupant = game.get(target);
       if (!occupant) continue;
-      if (occupant.color !== piece.color && occupant.type !== 'k') targets.add(target);
-      break;
+      if (occupant.color === piece.color) {
+        if (config.blocked) break;
+        continue;
+      }
+      if (occupant.type === 'k') break;
+      if (config.targets !== 'any' && occupant.type !== config.targets) {
+        if (config.blocked) break;
+        continue;
+      }
+      targets.add(target);
+      if (config.blocked) break;
     }
   }
   return targets;
+}
+
+let projectileAnimation = null;
+
+function clearProjectileAnimation() {
+  if (!projectileAnimation) return;
+  projectileAnimation.bolt.remove();
+  projectileAnimation.impact.remove();
+  projectileAnimation = null;
+}
+
+function playProjectileAnimation(from, to, type) {
+  clearProjectileAnimation();
+  const source = boardElement.querySelector(`[data-square="${from}"]`);
+  const destination = boardElement.querySelector(`[data-square="${to}"]`);
+  if (!source || !destination) return;
+  const boardRect = boardElement.getBoundingClientRect();
+  const sourceRect = source.getBoundingClientRect();
+  const destinationRect = destination.getBoundingClientRect();
+  const bolt = document.createElement('span');
+  bolt.className = `projectile-shot projectile-${type || 'bolt'}`;
+  bolt.setAttribute('aria-hidden', 'true');
+  bolt.style.left = `${sourceRect.left - boardRect.left + sourceRect.width / 2}px`;
+  bolt.style.top = `${sourceRect.top - boardRect.top + sourceRect.height / 2}px`;
+  bolt.style.setProperty('--shot-x', `${destinationRect.left - sourceRect.left}px`);
+  bolt.style.setProperty('--shot-y', `${destinationRect.top - sourceRect.top}px`);
+  const impact = document.createElement('span');
+  impact.className = `projectile-impact projectile-${type || 'bolt'}`;
+  impact.setAttribute('aria-hidden', 'true');
+  impact.style.left = `${destinationRect.left - boardRect.left + destinationRect.width / 2}px`;
+  impact.style.top = `${destinationRect.top - boardRect.top + destinationRect.height / 2}px`;
+  boardElement.append(bolt, impact);
+  projectileAnimation = { bolt, impact };
+  window.setTimeout(clearProjectileAnimation, 720);
 }
 
 function anyOwnProjectilePiece() {
@@ -1596,6 +1834,7 @@ function fireProjectile(from, to) {
   const victim = game.get(to);
   if (!victim) return false;
   const victimColor = victim.color;
+  const projectileType = pieceProjectileConfig(from)?.type ?? 'bolt';
   if (!performProjectileShot(from, to)) return false;
   fireMode = false;
   selectedSquare = null;
@@ -1605,6 +1844,7 @@ function fireProjectile(from, to) {
   playSound('capture');
   updateGameState();
   renderBoard();
+  playProjectileAnimation(from, to, projectileType);
   return true;
 }
 
@@ -5179,6 +5419,7 @@ function normalizeOnlineVariant(value) {
         movements: [piece.replaces],
         ...(piece.directOnly ? { directOnly: true } : {}),
         ...(isPieceImageValue(piece.image) ? { image: piece.image } : {}),
+        ...(isPieceImages(piece.images) ? { images: piece.images } : {}),
         studio,
       });
       continue;
@@ -6426,6 +6667,15 @@ document.querySelector('#flip').addEventListener('click', () => {
 });
 document.querySelector('#fire-projectile').addEventListener('click', () => {
   if (customRules.projectiles?.enabled !== true) return;
+  if (!fireMode && selectedSquare && pieceHasProjectile(selectedSquare)) {
+    fireMode = true;
+    legalTargets = [...projectileTargetSquares(selectedSquare)];
+    gameMessage.textContent = legalTargets.length
+      ? 'Fire mode. Choose a highlighted enemy piece. Click the shooter again to cancel.'
+      : 'Fire mode. No enemy piece is in range or in a firing line from this square.';
+    renderBoard();
+    return;
+  }
   fireMode = !fireMode;
   selectedSquare = null;
   legalTargets = [];
@@ -7487,10 +7737,11 @@ function renderPositionEditorPalette() {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'position-piece-option position-custom-piece-option';
-      if (isPieceImageValue(definition.image)) {
+      const definitionImage = pieceImageFor(definition, color);
+      if (definitionImage) {
         const thumbnail = document.createElement('img');
         thumbnail.className = 'position-piece-image';
-        thumbnail.src = definition.image;
+        thumbnail.src = definitionImage;
         thumbnail.alt = '';
         button.append(thumbnail);
       } else {
@@ -7524,10 +7775,11 @@ function renderPositionEditorPalette() {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'position-piece-option position-custom-piece-option';
-      if (isPieceImageValue(piece.image)) {
+      const studioImage = pieceImageFor(piece, color);
+      if (studioImage) {
         const thumbnail = document.createElement('img');
         thumbnail.className = 'position-piece-image';
-        thumbnail.src = piece.image;
+        thumbnail.src = studioImage;
         thumbnail.alt = '';
         button.append(thumbnail);
       } else {
@@ -7554,6 +7806,7 @@ function renderPositionEditorPalette() {
           movements: ['n'],
           directOnly: true,
           ...(isPieceImageValue(piece.image) ? { image: piece.image } : {}),
+          ...(isPieceImages(piece.images) ? { images: piece.images } : {}),
           studio,
         };
         if (!definition) {
@@ -7679,6 +7932,7 @@ function normalizePositionVariant(value) {
         movements: [piece.replaces],
         ...(piece.directOnly ? { directOnly: true } : {}),
         ...(isPieceImageValue(piece.image) ? { image: piece.image } : {}),
+        ...(isPieceImages(piece.images) ? { images: piece.images } : {}),
         studio,
       });
     } else {
@@ -7870,6 +8124,7 @@ function loadPreferences() {
             : {}),
           ...(studio ? { studio } : {}),
           ...(isPieceImageValue(piece.image) ? { image: piece.image } : {}),
+          ...(isPieceImages(piece.images) ? { images: piece.images } : {}),
         };
       })
       .filter((piece, index, pieces) => !pieces.slice(0, index).some((other) =>

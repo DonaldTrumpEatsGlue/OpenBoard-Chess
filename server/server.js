@@ -47,37 +47,90 @@ const movementTypes = new Set(['p', 'n', 'b', 'r', 'q']);
 const replacementTypes = new Set(['p', 'n', 'b', 'r', 'q']);
 const customMoveModes = new Set(['both', 'move', 'capture', 'attack']);
 
-function normalizeStudioMovement(value) {
-  if (!value || typeof value !== 'object' || value.royal === true
-    || !['step', 'slide', 'leap'].includes(value.movementType)
-    || !Number.isInteger(value.range) || value.range < 1 || value.range > 8
-    || !Array.isArray(value.vectors) || value.vectors.length < 1 || value.vectors.length > 32
-    || !customMoveModes.has(value.captureMode ?? 'both')) return null;
-  const vectors = [];
-  const seen = new Set();
-  for (const vector of value.vectors) {
-    if (!vector || !Number.isInteger(vector.dx) || !Number.isInteger(vector.dy)
-      || Math.abs(vector.dx) > 8 || Math.abs(vector.dy) > 8
-      || (vector.dx === 0 && vector.dy === 0)
-      || !customMoveModes.has(vector.mode ?? value.captureMode ?? 'both')) return null;
-    const key = `${vector.dx},${vector.dy}`;
-    if (seen.has(key)) return null;
-    seen.add(key);
-    vectors.push({
-      dx: vector.dx,
-      dy: vector.dy,
-      mode: vector.mode ?? value.captureMode ?? 'both',
-    });
+const projectileTypes = new Set(['arrow', 'bolt', 'cannonball', 'stone', 'flame', 'magic', 'arcane']);
+const projectileDirectionModes = new Set(['all', 'straight', 'diagonal', 'move', 'vectors']);
+const serverPieceImagePattern = /^data:image\/(png|jpeg|webp|svg\+xml);base64,[a-z0-9+/=]+$/i;
+const serverPieceImageUrlPattern = /^https?:\/\/[^\s]+$/i;
+const serverPresetImagePattern = /^\.?\/?(pieces\/presets\/)[a-z0-9_-]+\.png$/i;
+
+function isServerPieceImage(value) {
+  if (typeof value !== 'string' || !value || value.length > 200000) return false;
+  return serverPieceImagePattern.test(value) || serverPieceImageUrlPattern.test(value)
+    || serverPresetImagePattern.test(value);
+}
+
+function normalizeProjectileConfig(value) {
+  if (value === true) {
+    return { enabled: true, type: 'bolt', range: 3, directions: 'move', vectors: [], blocked: true, targets: 'any' };
   }
+  if (!value || typeof value !== 'object' || value.enabled !== true) return null;
+  const vectors = Array.isArray(value.vectors)
+    ? value.vectors
+      .filter((vector) => vector && Number.isInteger(vector.dx) && Number.isInteger(vector.dy)
+        && Math.abs(vector.dx) <= 8 && Math.abs(vector.dy) <= 8 && (vector.dx !== 0 || vector.dy !== 0))
+      .slice(0, 16)
+      .map((vector) => ({ dx: vector.dx, dy: vector.dy }))
+    : [];
+  return {
+    enabled: true,
+    type: projectileTypes.has(value.type) ? value.type : 'bolt',
+    range: Number.isInteger(value.range) && value.range >= 1 && value.range <= 8 ? value.range : 3,
+    directions: projectileDirectionModes.has(value.directions) ? value.directions : 'move',
+    vectors,
+    blocked: value.blocked !== false,
+    targets: value.targets === 'any' || ['p', 'n', 'b', 'r', 'q'].includes(value.targets) ? value.targets : 'any',
+  };
+}
+
+function normalizeStudioMovement(value) {
+  if (!value || typeof value !== 'object' || value.royal === true) return null;
+  const captureMode = value.captureMode ?? 'both';
+  if (!customMoveModes.has(captureMode)) return null;
+  const isCompound = value.movementType === 'compound';
+  const normalizeVectors = (vectors) => {
+    if (!Array.isArray(vectors) || vectors.length > 288) return null;
+    if (!isCompound && vectors.length < 1) return null;
+    const normalized = [];
+    const seen = new Set();
+    for (const vector of vectors) {
+      if (!vector || !Number.isInteger(vector.dx) || !Number.isInteger(vector.dy)
+        || Math.abs(vector.dx) > 8 || Math.abs(vector.dy) > 8
+        || (vector.dx === 0 && vector.dy === 0)
+        || !customMoveModes.has(vector.mode ?? captureMode)) return null;
+      const key = `${vector.dx},${vector.dy}`;
+      if (seen.has(key)) return null;
+      seen.add(key);
+      normalized.push({ dx: vector.dx, dy: vector.dy, mode: vector.mode ?? captureMode });
+    }
+    return normalized;
+  };
+  let parts = null;
+  if (isCompound) {
+    if (!Array.isArray(value.parts) || value.parts.length < 1 || value.parts.length > 4) return null;
+    parts = value.parts.map((part) => {
+      if (!part || !['step', 'slide', 'leap'].includes(part.movementType)) return null;
+      if (!Number.isInteger(part.range) || part.range < 1 || part.range > 8) return null;
+      const vectors = normalizeVectors(part.vectors);
+      if (!vectors) return null;
+      return { movementType: part.movementType, range: part.range, jump: part.jump === true, vectors };
+    });
+    if (parts.some((entry) => !entry)) return null;
+  } else {
+    if (!['step', 'slide', 'leap'].includes(value.movementType)) return null;
+    if (!Number.isInteger(value.range) || value.range < 1 || value.range > 8) return null;
+  }
+  const vectors = normalizeVectors(isCompound ? [] : value.vectors);
+  if (!vectors) return null;
   return {
     vectors,
     movementType: value.movementType,
-    captureMode: value.captureMode ?? 'both',
-    range: value.range,
+    ...(isCompound ? { parts } : {}),
+    captureMode,
+    range: isCompound ? 1 : value.range,
     mirror: value.mirror === true,
     jump: value.jump === true,
     promotion: value.promotion === true,
-    projectile: value.projectile === true,
+    projectile: normalizeProjectileConfig(value.projectile) ?? false,
     infection: value.infection === true,
   };
 }
@@ -137,6 +190,11 @@ function normalizeOnlineVariant(value) {
         color: piece.color,
         movements: Array.isArray(piece.movements) ? piece.movements.filter((item) => movementTypes.has(item)) : [piece.replaces],
         ...(piece.directOnly ? { directOnly: true } : {}),
+        ...(isServerPieceImage(piece.image) ? { image: piece.image } : {}),
+        ...(piece.images && typeof piece.images === 'object'
+          && isServerPieceImage(piece.images.w) && isServerPieceImage(piece.images.b)
+          ? { images: { w: piece.images.w, b: piece.images.b } }
+          : {}),
         studio,
       });
     } else {
@@ -151,6 +209,11 @@ function normalizeOnlineVariant(value) {
         replaces: piece.replaces,
         color: piece.color,
         movements: [...piece.movements],
+        ...(isServerPieceImage(piece.image) ? { image: piece.image } : {}),
+        ...(piece.images && typeof piece.images === 'object'
+          && isServerPieceImage(piece.images.w) && isServerPieceImage(piece.images.b)
+          ? { images: { w: piece.images.w, b: piece.images.b } }
+          : {}),
       });
     }
   }
@@ -158,7 +221,7 @@ function normalizeOnlineVariant(value) {
     ...(value.projectiles?.enabled === true ? {
       projectiles: {
         enabled: true,
-        range: [2, 3, 4, 5, 6, 8].includes(Number(value.projectiles?.range))
+        range: [2, 3, 4, 5, 6, 7, 8].includes(Number(value.projectiles?.range))
           ? Number(value.projectiles.range)
           : 3,
       },
@@ -366,35 +429,62 @@ function roomProjectileTargets(room, square) {
   const piece = room.chess.get(square);
   const definition = room.variant.customPieces.find((candidate) => candidate.id === room.customPieceBySquare.get(square));
   const studio = definition?.studio;
-  if (!piece || !studio || studio.projectile !== true) return targets;
-  const range = Math.max(1, Number(room.variant.projectiles?.range) || 3);
+  const config = normalizeProjectileConfig(studio?.projectile);
+  if (!piece || !studio || !config) return targets;
+  const variantRange = Math.max(1, Number(room.variant.projectiles?.range) || 3);
+  const range = Math.max(1, Math.min(config.range, variantRange));
   const file = square.charCodeAt(0) - 97;
   const rank = Number(square[1]);
-  const seen = new Set();
-  for (const vector of studio.vectors) {
-    const mode = vector.mode ?? studio.captureMode ?? 'both';
-    if (mode === 'move') continue;
-    let stepFile = vector.dx;
-    let stepRank = vector.dy * (studio.mirror && piece.color === 'b' ? -1 : 1);
-    if (studio.movementType === 'slide') {
-      let a = Math.abs(stepFile);
-      let b = Math.abs(stepRank);
-      while (b) [a, b] = [b, a % b];
-      const divisor = a || 1;
-      stepFile /= divisor;
-      stepRank /= divisor;
+  const directions = [];
+  const addDirection = (dx, dy) => {
+    const stepRank = studio.mirror && piece.color === 'b' ? -dy : dy;
+    if (!directions.some((entry) => entry.dx === dx && entry.dy === stepRank)) {
+      directions.push({ dx, dy: stepRank });
     }
-    const directionKey = `${stepFile},${stepRank}`;
-    if (seen.has(directionKey)) continue;
-    seen.add(directionKey);
-    const limit = studio.movementType === 'slide' ? range : 1;
-    for (let distance = 1; distance <= limit; distance += 1) {
-      const target = roomSquareName(file + stepFile * distance, rank + stepRank * distance);
+  };
+  const straight = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const diagonal = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
+  if (config.directions === 'straight') straight.forEach(([dx, dy]) => addDirection(dx, dy));
+  else if (config.directions === 'diagonal') diagonal.forEach(([dx, dy]) => addDirection(dx, dy));
+  else if (config.directions === 'all') [...straight, ...diagonal].forEach(([dx, dy]) => addDirection(dx, dy));
+  else if (config.directions === 'vectors') config.vectors.forEach((vector) => addDirection(vector.dx, vector.dy));
+  else {
+    const partsList = studio.movementType === 'compound' && Array.isArray(studio.parts)
+      ? studio.parts.flatMap((part) => part.vectors.map((vector) => ({ ...vector, slide: part.movementType === 'slide' })))
+      : studio.vectors.map((vector) => ({ ...vector, slide: studio.movementType === 'slide' }));
+    for (const vector of partsList) {
+      const mode = vector.mode ?? studio.captureMode ?? 'both';
+      if (mode === 'move') continue;
+      let dx = vector.dx;
+      let dy = vector.dy;
+      if (vector.slide) {
+        let a = Math.abs(dx);
+        let b = Math.abs(dy);
+        while (b) [a, b] = [b, a % b];
+        const divisor = a || 1;
+        dx /= divisor;
+        dy /= divisor;
+      }
+      addDirection(dx, dy);
+    }
+  }
+  for (const direction of directions) {
+    for (let distance = 1; distance <= range; distance += 1) {
+      const target = roomSquareName(file + direction.dx * distance, rank + direction.dy * distance);
       if (!target) break;
       const occupant = room.chess.get(target);
       if (!occupant) continue;
-      if (occupant.color !== piece.color && occupant.type !== 'k') targets.add(target);
-      break;
+      if (occupant.color === piece.color) {
+        if (config.blocked) break;
+        continue;
+      }
+      if (occupant.type === 'k') break;
+      if (config.targets !== 'any' && occupant.type !== config.targets) {
+        if (config.blocked) break;
+        continue;
+      }
+      targets.add(target);
+      if (config.blocked) break;
     }
   }
   return targets;

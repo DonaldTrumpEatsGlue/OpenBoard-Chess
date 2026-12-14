@@ -87,7 +87,37 @@ try {
   assert(promotionGame.move({ from: 'a7', to: 'a8', promotion: 'n' }));
   assert.equal(promotionGame.get('a8').type, 'n');
 
-  console.log('Custom chess movement tests passed: leaps, slides, captures, attacks, mirroring, undo, and promotion.');
+  const compoundGame = new Chess();
+  assert.equal(compoundGame.load('7k/8/8/8/8/8/8/R6K w - - 0 1'), true);
+  compoundGame.setCustomMovement('a1', {
+    vectors: [],
+    parts: [
+      { movementType: 'slide', vectors: [{ dx: 1, dy: 0 }, { dx: 0, dy: 1 }], range: 7 },
+      { movementType: 'leap', vectors: [{ dx: 2, dy: 1 }], range: 1, jump: true },
+    ],
+    movementType: 'compound',
+    captureMode: 'both',
+    range: 1,
+    mirror: false,
+    jump: false,
+    promotion: false,
+  });
+  const compoundMoves = compoundGame.moves({ square: 'a1' });
+  assert(compoundMoves.includes('Rb1'), 'compound slide part must move along ranks');
+  assert(compoundMoves.includes('Ra2'), 'compound slide part must move along files');
+  assert(compoundMoves.includes('Rc2'), 'compound leap part must keep the knight jump');
+
+  const backRankGame = new Chess();
+  assert.equal(backRankGame.load('7k/8/8/8/8/8/1N6/K7 w - - 0 1'), true);
+  backRankGame.setCustomMovement('b2', custom([{ dx: 0, dy: -1 }], { promotion: true }));
+  const backRankMoves = backRankGame.moves({ square: 'b2', verbose: true });
+  assert(backRankMoves.some((move) => move.to === 'b1'), 'a piece may step back to its own back rank');
+  assert.equal(backRankMoves.filter((move) => move.promotion).length, 0,
+    'custom pieces must never promote on their own back rank');
+  assert(backRankGame.move({ from: 'b2', to: 'b1' }));
+  assert.equal(backRankGame.get('b1').type, 'n');
+
+  console.log('Custom chess movement tests passed: leaps, slides, compound moves, captures, attacks, mirroring, undo, and far-rank promotion.');
 } finally {
   await rm(temporaryModule, { force: true });
 }

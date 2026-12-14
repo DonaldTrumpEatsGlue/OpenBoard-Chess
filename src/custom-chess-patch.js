@@ -72,14 +72,48 @@ export function patchChessSource(source) {
   patched = replaceOnce(
     patched,
     '  function generate_moves(options) {\n',
-    `  function custom_vector_mode(definition, vector) {
+    `  function custom_valid_vectors(vectors, captureMode) {
+    return Array.isArray(vectors) && vectors.length <= 288 && vectors.every(function(vector) {
+      return vector && Number.isInteger(vector.dx) && Number.isInteger(vector.dy)
+        && Math.abs(vector.dx) <= 8 && Math.abs(vector.dy) <= 8
+        && (vector.dx !== 0 || vector.dy !== 0)
+        && ['both', 'move', 'capture', 'attack'].indexOf(vector.mode || captureMode || 'both') >= 0
+    })
+  }
+
+  function custom_valid_definition(definition) {
+    if (!definition || typeof definition !== 'object') return false
+    var isCompound = definition.movementType === 'compound'
+    var parts = isCompound ? definition.parts : null
+    if (isCompound && (!Array.isArray(parts) || parts.length < 1 || parts.length > 4)) return false
+    if (isCompound && !parts.every(function(part) {
+      return part && ['step', 'slide', 'leap'].indexOf(part.movementType) >= 0
+        && Number.isInteger(part.range) && part.range >= 1 && part.range <= 8
+        && custom_valid_vectors(part.vectors, definition.captureMode)
+    })) return false
+    if (!isCompound && (!['step', 'slide', 'leap'].includes(definition.movementType)
+      || !Number.isInteger(definition.range) || definition.range < 1 || definition.range > 8)) return false
+    return custom_valid_vectors(definition.vectors || [], definition.captureMode)
+  }
+
+  function custom_definition_parts(definition) {
+    if (definition.parts && definition.parts.length) return definition.parts
+    return [{
+      movementType: definition.movementType,
+      vectors: definition.vectors,
+      range: definition.range,
+      jump: definition.jump
+    }]
+  }
+
+  function custom_vector_mode(definition, vector) {
     return vector.mode || definition.captureMode || 'both'
   }
 
-  function custom_vector_offset(vector, color, definition, distance) {
+  function custom_vector_offset(vector, color, definition, distance, movementType) {
     var dx = vector.dx
     var dy = vector.dy * (definition.mirror && color === BLACK ? -1 : 1)
-    if (definition.movementType === 'slide') {
+    if (movementType === 'slide') {
       var a = Math.abs(dx)
       var b = Math.abs(dy)
       while (b) {
@@ -95,16 +129,20 @@ export function patchChessSource(source) {
   }
 
   function custom_attacks_square(from, to, definition) {
-    for (var i = 0; i < definition.vectors.length; i++) {
-      var vector = definition.vectors[i]
-      var mode = custom_vector_mode(definition, vector)
-      if (mode !== 'attack' && mode !== 'both' && mode !== 'capture') continue
-      var limit = definition.movementType === 'slide' ? definition.range : 1
-      for (var distance = 1; distance <= limit; distance++) {
-        var target = from + custom_vector_offset(vector, board[from].color, definition, distance)
-        if (target & 0x88) break
-        if (target === to) return true
-        if (board[target] != null && !definition.jump && definition.movementType !== 'leap') break
+    var parts = custom_definition_parts(definition)
+    for (var partIndex = 0; partIndex < parts.length; partIndex++) {
+      var part = parts[partIndex]
+      for (var i = 0; i < part.vectors.length; i++) {
+        var vector = part.vectors[i]
+        var mode = custom_vector_mode(definition, vector)
+        if (mode !== 'attack' && mode !== 'both' && mode !== 'capture') continue
+        var limit = part.movementType === 'slide' ? part.range : 1
+        for (var distance = 1; distance <= limit; distance++) {
+          var target = from + custom_vector_offset(vector, board[from].color, definition, distance, part.movementType)
+          if (target & 0x88) break
+          if (target === to) return true
+          if (board[target] != null && !part.jump && !definition.jump && part.movementType !== 'leap') break
+        }
       }
     }
     return false
@@ -120,31 +158,35 @@ export function patchChessSource(source) {
     `      if (custom_movements[i]) {
         var definition = custom_movements[i]
         var destinations = {}
-        for (var vectorIndex = 0; vectorIndex < definition.vectors.length; vectorIndex++) {
-          var vector = definition.vectors[vectorIndex]
-          var mode = custom_vector_mode(definition, vector)
-          if (mode === 'attack') continue
-          var limit = definition.movementType === 'slide' ? definition.range : 1
-          for (var distance = 1; distance <= limit; distance++) {
-            var target = i + custom_vector_offset(vector, us, definition, distance)
-            if (target & 0x88) break
-            var occupant = board[target]
-            if (occupant == null) {
-              if (mode === 'both' || mode === 'move') {
-                if (!destinations[target]) {
-                  add_move(board, moves, i, target, BITS.NORMAL)
+        var customParts = custom_definition_parts(definition)
+        for (var partIndex = 0; partIndex < customParts.length; partIndex++) {
+          var part = customParts[partIndex]
+          for (var vectorIndex = 0; vectorIndex < part.vectors.length; vectorIndex++) {
+            var vector = part.vectors[vectorIndex]
+            var mode = custom_vector_mode(definition, vector)
+            if (mode === 'attack') continue
+            var limit = part.movementType === 'slide' ? part.range : 1
+            for (var distance = 1; distance <= limit; distance++) {
+              var target = i + custom_vector_offset(vector, us, definition, distance, part.movementType)
+              if (target & 0x88) break
+              var occupant = board[target]
+              if (occupant == null) {
+                if (mode === 'both' || mode === 'move') {
+                  if (!destinations[target]) {
+                    add_move(board, moves, i, target, BITS.NORMAL)
+                    destinations[target] = true
+                  }
+                }
+              } else {
+                if (occupant.color === them && (mode === 'both' || mode === 'capture')
+                  && !destinations[target]) {
+                  add_move(board, moves, i, target, BITS.CAPTURE)
                   destinations[target] = true
                 }
+                if (!part.jump && !definition.jump && part.movementType !== 'leap') break
               }
-            } else {
-              if (occupant.color === them && (mode === 'both' || mode === 'capture')
-                && !destinations[target]) {
-                add_move(board, moves, i, target, BITS.CAPTURE)
-                destinations[target] = true
-              }
-              if (!definition.jump && definition.movementType !== 'leap') break
+              if (part.movementType !== 'slide') break
             }
-            if (definition.movementType !== 'slide') break
           }
         }
       } else if (piece.type === PAWN) {
@@ -248,14 +290,7 @@ export function patchChessSource(source) {
         delete custom_movements[SQUARES[square]]
         return
       }
-      if (!Array.isArray(definition.vectors) || !['step', 'slide', 'leap'].includes(definition.movementType)
-        || !Number.isInteger(definition.range) || definition.range < 1 || definition.range > 8
-        || !definition.vectors.every(function(vector) {
-          return vector && Number.isInteger(vector.dx) && Number.isInteger(vector.dy)
-            && Math.abs(vector.dx) <= 8 && Math.abs(vector.dy) <= 8
-            && (vector.dx !== 0 || vector.dy !== 0)
-            && ['both', 'move', 'capture', 'attack'].indexOf(vector.mode || definition.captureMode || 'both') >= 0
-        })) {
+      if (!custom_valid_definition(definition)) {
         throw new Error('Invalid custom movement definition.')
       }
       custom_movements[SQUARES[square]] = definition
