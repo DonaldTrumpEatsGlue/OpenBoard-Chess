@@ -793,6 +793,38 @@ function pieceImageFor(customIdentity, color) {
   return isPieceImageValue(customIdentity.image) ? customIdentity.image : '';
 }
 
+function presetArtworkFor(definition) {
+  if (!definition || typeof definition !== 'object') return null;
+  const presets = getPresetPieces();
+  if (!presets.length) return null;
+  const id = typeof definition.id === 'string' ? definition.id : '';
+  const slug = typeof definition.presetSlug === 'string' && definition.presetSlug
+    ? definition.presetSlug
+    : id.startsWith('chaos-') ? id.slice('chaos-'.length) : '';
+  const bySlug = slug ? presets.find((piece) => piece.slug === slug) : null;
+  if (bySlug) return bySlug;
+  const fromPresetLibrary = id.startsWith('chaos-') || id.startsWith('piece-');
+  const name = String(definition.name || '').trim().toLowerCase();
+  if (!fromPresetLibrary || !name) return null;
+  return presets.find((piece) => piece.name.toLowerCase() === name) ?? null;
+}
+
+// Older saves stored one image only, so both sides showed the white art.
+function refreshPresetArtwork(definition) {
+  if (!definition || typeof definition !== 'object') return definition;
+  if (isPieceImages(definition.images)) return definition;
+  const preset = presetArtworkFor(definition);
+  if (!preset) return definition;
+  if (isPieceImages(preset.images)) definition.images = { ...preset.images };
+  if (isPieceImageValue(preset.image)) definition.image = preset.image;
+  return definition;
+}
+
+function refreshRulesArtwork(rules) {
+  if (Array.isArray(rules?.customPieces)) rules.customPieces.forEach(refreshPresetArtwork);
+  return rules;
+}
+
 function createPieceElement(piece, customIdentity = null, className = 'piece') {
   const colorName = piece.color === 'w' ? 'white-piece' : 'black-piece';
   const customImage = pieceImageFor(customIdentity, piece.color);
@@ -814,12 +846,29 @@ function createPieceElement(piece, customIdentity = null, className = 'piece') {
   }
   const asset = pieceAssetFor(piece, customIdentity);
   if (asset) {
+    const side = piece.color === 'w' ? 'white' : 'black';
+    const presetSlug = ({ archbis: 'archbishop', chancel: 'chancellor', rknight: 'knight', rqueen: 'queen', nrking: 'king' })[asset] ?? asset;
+    const presetSource = new URL(`./pieces/presets/${side}-${presetSlug}.png`, document.baseURI).href;
+    const legacySource = new URL(`./pieces/${side}-${asset}.png`, document.baseURI).href;
     const image = document.createElement('img');
     image.className = `${className} ${colorName} piece-image`;
-    image.src = new URL(`./pieces/${piece.color === 'w' ? 'white' : 'black'}-${asset}.png`, document.baseURI).href;
     image.alt = '';
     image.draggable = false;
     image.setAttribute('aria-hidden', 'true');
+    let fallbackStep = 0;
+    image.addEventListener('error', () => {
+      fallbackStep += 1;
+      if (fallbackStep === 1) {
+        image.src = legacySource;
+        return;
+      }
+      image.replaceWith(createPieceElement(
+        piece,
+        { ...(customIdentity ?? {}), symbol: customIdentity?.symbol ?? pieceTheme.symbols[piece.color][piece.type] },
+        className,
+      ));
+    });
+    image.src = presetSource;
     return image;
   }
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -1333,6 +1382,7 @@ function presetVariantDefinition(piece, choice) {
     color: choice.color,
     movements: [choice.replaces],
     ...(choice.directOnly ? { directOnly: true } : {}),
+    ...(typeof piece.slug === 'string' && piece.slug ? { presetSlug: piece.slug } : {}),
     ...(isPieceImages(piece.images) ? { images: { ...piece.images } } : {}),
     ...(isPieceImageValue(piece.image) ? { image: piece.image } : {}),
     studio,
@@ -8189,6 +8239,7 @@ function loadPreferences() {
         !other.directOnly && !piece.directOnly
         && other.replaces === piece.replaces
         && (other.color === 'both' || piece.color === 'both' || other.color === piece.color)));
+    customPieces.forEach(refreshPresetArtwork);
     customRules = {
       boardSize: playableBoardSizes.includes(Number(saved.customRules.boardSize))
         ? Number(saved.customRules.boardSize)
@@ -8672,7 +8723,7 @@ function chessTypeById(id) {
 
 function chessTypeRules(variant) {
   const stored = getChessTypeState()[variant.id];
-  return cloneRules(stored?.rules ?? variant.rules);
+  return refreshRulesArtwork(cloneRules(stored?.rules ?? variant.rules));
 }
 
 function chessTypeStartingFen(variant, rules) {
