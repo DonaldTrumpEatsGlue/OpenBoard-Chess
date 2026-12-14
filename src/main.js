@@ -6342,7 +6342,7 @@ document.querySelector('#flip').addEventListener('click', () => {
   flipped = !flipped;
   renderBoard();
 });
-ddocument.querySelector('#fire-projectile').addEventListener('click', () => {
+document.querySelector('#fire-projectile').addEventListener('click', () => {
   if (customRules.projectiles?.enabled !== true) return;
   fireMode = !fireMode;
   selectedSquare = null;
