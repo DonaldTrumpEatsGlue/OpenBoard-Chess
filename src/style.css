@@ -229,6 +229,8 @@ h2 { margin: 0; font-family: Manrope, sans-serif; font-size: 19px; letter-spacin
 .empty-moves { padding: 20px 8px; color: #9ba99e; font-size: 11px; text-align: center; }
 .move-row { display: grid; grid-template-columns: 35px 1fr 1fr; min-height: 35px; align-items: center; border-bottom: 1px solid #ffffff09; color: #dfe7df; font-size: 11px; }
 .move-number { color: #8e9c91; }
+.move-row.shot-row { display: flex; gap: 8px; color: #ffb347; font-size: 10.5px; }
+.move-row.shot-row .move-number { color: #ffb347; }
 .latest-move { color: var(--lime); font-weight: 700; }
 .online-chats { display: grid; gap: 10px; margin: 15px 0 2px; }
 .online-chats[hidden] { display: none; }

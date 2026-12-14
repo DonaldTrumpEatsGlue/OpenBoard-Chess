@@ -83,6 +83,137 @@ function variantSquareAttacked(square, attackerColor) {
   return false;
 }
 
+function projectileConfigFor(square) {
+  if (customRules.projectiles?.enabled !== true) return null;
+  const value = customDefinitionAt(square)?.studio?.projectile;
+  if (!value || typeof value !== 'object' || value.enabled !== true) return null;
+  const types = ['arrow', 'bolt', 'cannonball', 'stone', 'flame', 'magic', 'arcane'];
+  const modes = ['all', 'straight', 'diagonal', 'move', 'vectors'];
+  const vectors = Array.isArray(value.vectors)
+    ? value.vectors
+      .filter((vector) => vector && Number.isInteger(vector.dx) && Number.isInteger(vector.dy)
+        && Math.abs(vector.dx) <= 8 && Math.abs(vector.dy) <= 8 && (vector.dx !== 0 || vector.dy !== 0))
+      .slice(0, 16)
+    : [];
+  return {
+    type: types.includes(value.type) ? value.type : 'bolt',
+    range: Number.isInteger(value.range) && value.range >= 0 && value.range <= 20 ? value.range : 3,
+    directions: modes.includes(value.directions) ? value.directions : 'move',
+    vectors,
+    blocked: value.blocked !== false,
+    targets: value.targets === 'any' || ['p', 'n', 'b', 'r', 'q'].includes(value.targets) ? value.targets : 'any',
+  };
+}
+
+function projectileDirections(square) {
+  const piece = game.get(square);
+  const studio = customDefinitionAt(square)?.studio;
+  const config = projectileConfigFor(square);
+  if (!piece || !studio || !config) return [];
+  const directions = [];
+  const add = (dx, dy) => {
+    const direction = { dx, dy: studio.mirror && piece.color === 'b' ? -dy : dy };
+    if (!directions.some((entry) => entry.dx === direction.dx && entry.dy === direction.dy)) {
+      directions.push(direction);
+    }
+  };
+  const straight = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const diagonal = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
+  if (config.directions === 'straight') straight.forEach(([dx, dy]) => add(dx, dy));
+  else if (config.directions === 'diagonal') diagonal.forEach(([dx, dy]) => add(dx, dy));
+  else if (config.directions === 'all') [...straight, ...diagonal].forEach(([dx, dy]) => add(dx, dy));
+  else if (config.directions === 'vectors') config.vectors.forEach((vector) => add(vector.dx, vector.dy));
+  else {
+    const sources = studio.movementType === 'compound' && Array.isArray(studio.parts)
+      ? studio.parts.flatMap((entry) => entry.vectors.map((vector) => ({ ...vector, slide: entry.movementType === 'slide' })))
+      : (studio.vectors ?? []).map((vector) => ({ ...vector, slide: studio.movementType === 'slide' }));
+    for (const vector of sources) {
+      const mode = vector.mode ?? studio.captureMode ?? 'both';
+      if (mode === 'move') continue;
+      let dx = vector.dx;
+      let dy = vector.dy;
+      if (vector.slide) {
+        let a = Math.abs(dx);
+        let b = Math.abs(dy);
+        while (b) [a, b] = [b, a % b];
+        const divisor = a || 1;
+        dx /= divisor;
+        dy /= divisor;
+      }
+      add(dx, dy);
+    }
+  }
+  return directions;
+}
+
+function projectileTargets(square) {
+  const targets = new Set();
+  const piece = game.get(square);
+  const config = projectileConfigFor(square);
+  if (!piece || !config) return targets;
+  const range = config.range === 0 ? 8 : Math.max(1, Math.min(config.range, 8));
+  const file = square.charCodeAt(0) - 97;
+  const rank = Number(square[1]);
+  for (const direction of projectileDirections(square)) {
+    for (let distance = 1; distance <= range; distance += 1) {
+      const targetFile = file + direction.dx * distance;
+      const targetRank = rank + direction.dy * distance;
+      if (targetFile < 0 || targetFile > 7 || targetRank < 1 || targetRank > 8) break;
+      const target = `${String.fromCharCode(97 + targetFile)}${targetRank}`;
+      const occupant = game.get(target);
+      if (!occupant) continue;
+      if (occupant.color === piece.color) {
+        if (config.blocked) break;
+        continue;
+      }
+      if (occupant.type === 'k') break;
+      if (config.targets !== 'any' && occupant.type !== config.targets) {
+        if (config.blocked) break;
+        continue;
+      }
+      targets.add(target);
+      if (config.blocked) break;
+    }
+  }
+  return targets;
+}
+
+function bestProjectileShot() {
+  if (customRules.projectiles?.enabled !== true) return null;
+  let best = null;
+  for (const [square] of customPieceBySquare) {
+    const piece = game.get(square);
+    if (!piece || piece.color !== game.turn() || !projectileConfigFor(square)) continue;
+    for (const target of projectileTargets(square)) {
+      const victim = game.get(target);
+      if (!victim || victim.color === piece.color) continue;
+      const movementSnapshot = new Map(customMovementBySquare);
+      const pieceSnapshot = new Map(customPieceBySquare);
+      game.remove(target);
+      game.setCustomMovement(target, null);
+      customPieceBySquare.delete(target);
+      const safe = !variantIsInCheck(piece.color);
+      let score = null;
+      if (safe) {
+        game.passTurn();
+        score = evaluate(0);
+        if (variantIsInCheck(game.turn())) score += game.moves().length ? 150 : 90000;
+        game.undoPassTurn();
+      }
+      game.put(victim, target);
+      customMovementBySquare = movementSnapshot;
+      customPieceBySquare = pieceSnapshot;
+      if (customDefinitionAt(target)?.studio) game.setCustomMovement(target, customDefinitionAt(target).studio);
+      if (score === null) continue;
+      score += piece.color === 'w' ? 15 : -15;
+      if (!best || (piece.color === 'w' ? score > best.score : score < best.score)) {
+        best = { from: square, to: target, score };
+      }
+    }
+  }
+  return best;
+}
+
 function variantIsInCheck(color) {
   const board = game.board();
   for (let row = 0; row < 8; row += 1) {
@@ -280,6 +411,7 @@ function searchPosition(data) {
   const rootMoves = getLegalMoves();
   if (!rootMoves.length) throw new Error('No legal moves are available for the bot.');
   let bestMove = rootMoves[0];
+  let bestScore = null;
   const bot = data.bot;
   deadline = performance.now() + Math.max(350, Math.min(2500, bot.thinkMs || 450));
   maxNodes = Math.max(1000, Math.min(60000, bot.maxNodes || 30000));
@@ -307,6 +439,7 @@ function searchPosition(data) {
     if (scoredMoves.length) {
       scoredMoves.sort((a, b) => maximizing ? b.score - a.score : a.score - b.score);
       bestMove = scoredMoves[0].move;
+      bestScore = scoredMoves[0].score;
     }
     self.postMessage({
       id: data.id,
@@ -316,6 +449,12 @@ function searchPosition(data) {
       totalNodes: nodes,
       best: uci(bestMove),
     });
+  }
+  const shot = bestProjectileShot();
+  if (shot && (bestScore === null
+    || (game.turn() === 'w' ? shot.score > bestScore : shot.score < bestScore))) {
+    self.postMessage({ id: data.id, type: 'bestmove', move: `${shot.from}${shot.to}`, shot: true });
+    return;
   }
   self.postMessage({ id: data.id, type: 'bestmove', move: uci(bestMove) });
 }

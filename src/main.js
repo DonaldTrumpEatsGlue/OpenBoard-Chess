@@ -348,6 +348,7 @@ let customMovementBySquare = new Map();
 let customPieceBySquare = new Map();
 let infectedSquares = new Set();
 let fireMode = false;
+let shotLog = [];
 let gameStateHistory = [];
 let gamePositionSnapshots = [];
 let editingCustomPieces = [];
@@ -530,13 +531,18 @@ function restoreGameState(state) {
   customMovementBySquare = new Map(state.movements ?? []);
   customPieceBySquare = new Map(state.pieces ?? []);
   infectedSquares = new Set(state.infected ?? []);
+  restoreStudioMovements();
   legalMoveCache.clear();
 }
 
 function replayGameAction(action) {
   if (!action) return;
   if (action.shot) {
-    performProjectileShot(action.from, action.to);
+    const shooter = game.get(action.from);
+    const victim = game.get(action.to);
+    if (performProjectileShot(action.from, action.to)) {
+      recordProjectileShot(action.from, action.to, victim?.type, shooter);
+    }
     return;
   }
   const quality = analyzeMoveQuality(action);
@@ -654,6 +660,7 @@ function undoGameMove() {
     restoreGameState(entry);
     if (typeof game.undoPassTurn === 'function') game.undoPassTurn();
     else game.passTurn();
+    removeShotLogEntry(entry.action.from, entry.action.to);
     return { from: entry.action.from, to: entry.action.to, shot: true };
   }
   const result = game.undo();
@@ -676,12 +683,16 @@ function configureStartingPosition() {
     for (let file = 0; file < size; file += 1) {
       const square = `${String.fromCharCode(97 + file)}${rank}`;
       const piece = game.get(square);
-      if (!piece || piece.type === 'k') continue;
+      if (!piece) continue;
       const explicitDefinition = customRules.customPieces.find((candidate) => (
         candidate.id === activeInitialPieceIds?.[square]
         && (candidate.color === 'both' || candidate.color === piece.color)
         && (candidate.studio || candidate.replaces === piece.type)
       ));
+      if (piece.type === 'k') {
+        if (explicitDefinition) customPieceBySquare.set(square, explicitDefinition.id);
+        continue;
+      }
       const customDefinition = explicitDefinition ?? customRules.customPieces.find((candidate) => !candidate.directOnly
         && candidate.replaces === piece.type
         && (!candidate.color || candidate.color === 'both' || candidate.color === piece.color));
@@ -703,6 +714,7 @@ function configureStartingPosition() {
     }
   }
   gameStateHistory = [];
+  shotLog = [];
   gamePositionSnapshots = [{
     fen: game.fen(),
     pieceIds: Object.fromEntries(customPieceBySquare),
@@ -772,7 +784,7 @@ function pieceAssetFor(piece, customIdentity) {
   return ({ k: 'king', q: 'queen', r: 'rook', b: 'bishop', n: 'knight', p: 'pawn' })[piece.type] ?? null;
 }
 
-const presetImagePattern = /^\.?\/?(pieces\/presets\/)[a-z0-9_-]+\.png$/i;
+const presetImagePattern = /^\.?\/?(pieces\/(?:presets|White|Black)\/)[A-Za-z0-9_-]+\.png$/;
 
 function isPieceImageValue(value) {
   if (typeof value !== 'string' || !value || value.length > 200000) return false;
@@ -847,9 +859,10 @@ function createPieceElement(piece, customIdentity = null, className = 'piece') {
   const asset = pieceAssetFor(piece, customIdentity);
   if (asset) {
     const side = piece.color === 'w' ? 'white' : 'black';
+    const sideFolder = piece.color === 'w' ? 'White' : 'Black';
     const presetSlug = ({ archbis: 'archbishop', chancel: 'chancellor', rknight: 'knight', rqueen: 'queen', nrking: 'king' })[asset] ?? asset;
-    const presetSource = new URL(`./pieces/presets/${side}-${presetSlug}.png`, document.baseURI).href;
-    const legacySource = new URL(`./pieces/${side}-${asset}.png`, document.baseURI).href;
+    const presetSource = new URL(`./pieces/${sideFolder}/${side}-${presetSlug}.png`, document.baseURI).href;
+    const legacySource = new URL(`./pieces/${sideFolder}/${side}-${asset}.png`, document.baseURI).href;
     const image = document.createElement('img');
     image.className = `${className} ${colorName} piece-image`;
     image.alt = '';
@@ -1877,15 +1890,114 @@ function anyOwnProjectilePiece() {
   });
 }
 
+function projectileShotIsSafe(from, to) {
+  const shooter = game.get(from);
+  if (!shooter) return false;
+  const victim = game.remove(to);
+  if (!victim) return false;
+  const safe = !variantIsInCheck(shooter.color);
+  game.put(victim, to);
+  return safe;
+}
+
+function legalProjectileShots(color = game.turn()) {
+  const shots = [];
+  if (customRules.projectiles?.enabled !== true) return shots;
+  for (const square of customPieceBySquare.keys()) {
+    const piece = game.get(square);
+    if (!piece || piece.color !== color || !pieceHasProjectile(square)) continue;
+    for (const target of projectileTargetSquares(square)) {
+      const victim = game.get(target);
+      if (!victim || victim.color === color) continue;
+      shots.push({ from: square, to: target, piece: piece.type, captured: victim.type, shot: true });
+    }
+  }
+  return shots;
+}
+
+function projectileActionScore(shot) {
+  const shooter = game.get(shot.from);
+  const victim = game.get(shot.to);
+  if (!shooter || !victim) return -Infinity;
+  const movementSnapshot = new Map(customMovementBySquare);
+  const pieceSnapshot = new Map(customPieceBySquare);
+  let score = -Infinity;
+  try {
+    game.remove(shot.to);
+    if (typeof game.setCustomMovement === 'function') game.setCustomMovement(shot.to, null);
+    customMovementBySquare.delete(shot.to);
+    customPieceBySquare.delete(shot.to);
+    if (!variantIsInCheck(shooter.color)) {
+      game.passTurn();
+      legalMoveCache.clear();
+      score = evaluateMaterialPosition();
+      if (isCheck()) score += getLegalMoves().length ? 150 : 90000;
+      if (typeof game.undoPassTurn === 'function') game.undoPassTurn();
+      else game.passTurn();
+    }
+  } finally {
+    customMovementBySquare = movementSnapshot;
+    customPieceBySquare = pieceSnapshot;
+    if (game.get(shot.to) !== victim) {
+      game.remove(shot.to);
+      game.put(victim, shot.to);
+    }
+    restoreStudioMovements();
+    legalMoveCache.clear();
+  }
+  return score;
+}
+
+function bestProjectileAction() {
+  if (customRules.projectiles?.enabled !== true) return null;
+  const sign = game.turn() === 'w' ? 1 : -1;
+  let best = null;
+  for (const shot of legalProjectileShots()) {
+    const score = projectileActionScore(shot);
+    if (!Number.isFinite(score)) continue;
+    const weighted = score + (sign * 15);
+    if (!best || sign * weighted > sign * best.score) best = { ...shot, score: weighted };
+  }
+  return best;
+}
+
+function recordProjectileShot(from, to, capturedType, shooter) {
+  const definition = customRules.customPieces.find((piece) => piece.id === customPieceBySquare.get(from));
+  const color = shooter?.color ?? game.turn();
+  const side = color === 'b' ? 'Black' : 'White';
+  shotLog.push({
+    ply: game.history().length,
+    color,
+    from,
+    to,
+    captured: capturedType ?? '',
+    pieceId: definition?.id ?? '',
+    label: `${side} ${definition?.name ?? 'Projectile'} fires ${from} → ${to}${capturedType ? `, removes ${String(capturedType).toUpperCase()}` : ''}`,
+  });
+}
+
+function removeShotLogEntry(from, to) {
+  for (let index = shotLog.length - 1; index >= 0; index -= 1) {
+    if (shotLog[index].from === from && shotLog[index].to === to) {
+      shotLog.splice(index, 1);
+      return;
+    }
+  }
+}
+
 function performProjectileShot(from, to) {
+  const shooter = game.get(from);
   const victim = game.get(to);
-  if (!victim || victim.color === game.turn()) return false;
-  pushGameState({ type: 'shot', from, to });
+  if (!shooter || !victim || victim.color === shooter.color) return false;
+  pushGameState({ type: 'shot', from, to, piece: shooter.type, captured: victim.type });
   game.remove(to);
+  if (typeof game.setCustomMovement === 'function') game.setCustomMovement(to, null);
   customMovementBySquare.delete(to);
   customPieceBySquare.delete(to);
   infectedSquares = new Set();
   game.passTurn();
+  // The turn handoff is also the clock handoff: stop charging the shooter now.
+  lastClockTick = Date.now();
   legalMoveCache.clear();
   return true;
 }
@@ -1896,19 +2008,43 @@ function fireProjectile(from, to) {
   if (!pieceHasProjectile(from)) return false;
   if (!projectileTargetSquares(from).has(to)) return false;
   const victim = game.get(to);
-  if (!victim) return false;
-  const victimColor = victim.color;
+  const shooter = game.get(from);
+  if (!victim || !shooter || victim.color === shooter.color) return false;
   const projectileType = pieceProjectileConfig(from)?.type ?? 'bolt';
   if (!performProjectileShot(from, to)) return false;
+  recordProjectileShot(from, to, victim.type, shooter);
   fireMode = false;
   selectedSquare = null;
   legalTargets = [];
-  gameMessage.textContent = `Projectile fired at ${to}. The ${victimColor === 'w' ? 'white' : 'black'} piece was removed.`;
   if (onlineMode) onlineSocket.send(JSON.stringify({ type: 'shot', from, to }));
   playSound('capture');
   updateGameState();
+  const note = `Projectile fired at ${to}. The ${victim.color === 'w' ? 'white' : 'black'} ${String(victim.type).toUpperCase()} was removed.`;
+  if (!onlineMode && !analysisMode && startBotTurn(note)) {
+    playProjectileAnimation(from, to, projectileType);
+    return true;
+  }
+  gameMessage.textContent = note;
   renderBoard();
   playProjectileAnimation(from, to, projectileType);
+  return true;
+}
+
+function botFireProjectile(action) {
+  if (!action || !pieceHasProjectile(action.from)) return false;
+  if (!projectileTargetSquares(action.from).has(action.to)) return false;
+  const shooter = game.get(action.from);
+  const victim = game.get(action.to);
+  if (!shooter || !victim || victim.color === shooter.color) return false;
+  const projectileType = pieceProjectileConfig(action.from)?.type ?? 'bolt';
+  if (!performProjectileShot(action.from, action.to)) return false;
+  recordProjectileShot(action.from, action.to, victim.type, shooter);
+  fireMode = false;
+  selectedSquare = null;
+  legalTargets = [];
+  playSound('capture');
+  finishBotTurn(`The engine fired a ${projectileType} projectile at ${action.to} and removed your ${String(victim.type).toUpperCase()}.`);
+  playProjectileAnimation(action.from, action.to, projectileType);
   return true;
 }
 
@@ -1917,11 +2053,12 @@ function renderMoves() {
   const verboseHistory = game.history({ verbose: true });
   document.querySelector('#move-count').textContent = `${history.length} ${history.length === 1 ? 'move' : 'moves'}`;
   updateGameInsights(history);
-  if (!history.length) {
+  if (!history.length && !shotLog.length) {
     moveListElement.innerHTML = '<div class="empty-moves">Moves will appear here as you play.</div>';
     return;
   }
   moveListElement.replaceChildren();
+  const timeline = [];
   for (let index = 0; index < history.length; index += 2) {
     const row = document.createElement('div');
     row.className = 'move-row';
@@ -1933,8 +2070,23 @@ function renderMoves() {
     if (index === history.length - 1) white.classList.add('latest-move');
     if (index + 1 === history.length - 1) black.classList.add('latest-move');
     row.append(number, white, black);
-    moveListElement.append(row);
+    timeline.push({ key: index + 0.5, element: row });
   }
+  for (const shot of shotLog) {
+    const row = document.createElement('div');
+    row.className = 'move-row shot-row';
+    const number = document.createElement('span');
+    number.className = 'move-number';
+    number.textContent = '◎';
+    const text = document.createElement('span');
+    text.className = 'shot-text';
+    text.textContent = shot.label;
+    row.append(number, text);
+    timeline.push({ key: shot.ply, element: row });
+  }
+  timeline
+    .sort((left, right) => left.key - right.key)
+    .forEach((entry) => moveListElement.append(entry.element));
   moveListElement.scrollTop = moveListElement.scrollHeight;
 }
 
@@ -2237,19 +2389,35 @@ function playMove(from, to, promotion = 'q') {
   updateGameState();
   if (practiceMode && practiceCoachAuto && practiceMoveNeedsExplanation(appliedMove)) updatePracticeCoach('human');
   else if (practiceMode && practiceCoachAuto && practiceCoachFrequency === 'every') updatePracticeCoach('human');
-  if (!gameResult && !analysisMode && !onlineMode) {
-    aiThinking = true;
-    gameMessage.textContent = 'The engine is thinking…';
-    renderBoard();
-    const token = gameToken;
-    window.setTimeout(() => {
-      if (token !== gameToken || gameResult) return;
-      requestBotMove(bots[difficultySelect.value], token);
-    }, 250 + Math.random() * 450);
-  } else {
-    renderBoard();
-  }
+  if (!startBotTurn()) renderBoard();
   return appliedMove;
+}
+
+function startBotTurn(message = '') {
+  if (gameResult || analysisMode || onlineMode || aiThinking || isGameOver()) return false;
+  aiThinking = true;
+  updateGameState();
+  gameMessage.textContent = message
+    ? `${message} The engine is thinking…`
+    : 'The engine is thinking…';
+  renderBoard();
+  const token = gameToken;
+  window.setTimeout(() => {
+    if (token !== gameToken || gameResult || !aiThinking) return;
+    try {
+      requestBotMove(bots[difficultySelect.value], token);
+    } catch (error) {
+      console.error('The engine turn could not start:', error);
+      releaseBotTurn('The engine could not start its turn. You have control again.');
+    }
+  }, 250 + Math.random() * 450);
+  return true;
+}
+
+function resumeBotTurn() {
+  if (onlineMode || analysisMode || gameResult || aiThinking || isGameOver()) return false;
+  if (game.turn() === playerColor) return false;
+  return startBotTurn();
 }
 
 function evaluateMaterialPosition() {
@@ -2319,14 +2487,27 @@ function findBestMove(bot) {
   const moves = getLegalMoves();
   const scoredMoves = [];
   for (const move of moves) {
-    makeGameMove(move, true);
-    const score = search(bot.depth - 1, -Infinity, Infinity);
-    undoGameMove();
+    try {
+      makeGameMove(move, true);
+    } catch (error) {
+      // One bad candidate must never stop the whole bot turn.
+      console.error('The engine skipped a candidate move:', error);
+      continue;
+    }
+    let score;
+    try {
+      score = search(bot.depth - 1, -Infinity, Infinity);
+    } finally {
+      undoGameMove();
+    }
     scoredMoves.push({ move, score });
   }
   const sign = game.turn() === 'w' ? 1 : -1;
   scoredMoves.sort((a, b) => sign * (b.score - a.score));
-  return scoredMoves[0]?.move ?? moves[0];
+  const bestMove = scoredMoves[0] ?? null;
+  const shot = bestProjectileAction();
+  if (shot && (!bestMove || sign * shot.score > sign * bestMove.score)) return shot;
+  return bestMove?.move ?? moves[0] ?? null;
 }
 
 function reportStockfishFailure(error, bot, token) {
@@ -2348,6 +2529,9 @@ function reportStockfishFailure(error, bot, token) {
     gameMessage.textContent = 'Stockfish failed and no legal fallback move is available. Start a new game.';
     renderBoard();
     return;
+  }
+  if (move.shot) {
+    if (botFireProjectile(move)) return;
   }
   try {
     const quality = analyzeMoveQuality(move);
@@ -2599,6 +2783,11 @@ function applyFallbackMove(bot, token) {
         to: data.move.slice(2, 4),
         ...(data.move.length > 4 ? { promotion: data.move[4] } : {}),
       };
+      if (data.shot === true) {
+        if (botFireProjectile({ from: move.from, to: move.to, shot: true })) return;
+        failWorker(new Error('The local engine chose a projectile that the game rejected.'));
+        return;
+      }
       try {
         const quality = analyzeMoveQuality(move);
         const appliedMove = makeGameMove(move);
@@ -2639,18 +2828,60 @@ function applyFallbackMove(bot, token) {
     return;
   }
 
-  const move = findBestMove({ ...bot, depth: fallbackDepth });
-  if (move) {
-    const quality = analyzeMoveQuality(move);
-    const appliedMove = makeGameMove(move);
-    recordMoveInsight(appliedMove, quality);
-    playMoveSound(appliedMove, 'opponent');
+  const positionSnapshot = captureGameState();
+  const historySnapshot = gameStateHistory.length;
+  let move = null;
+  try {
+    move = findBestMove({ ...bot, depth: fallbackDepth });
+  } catch (error) {
+    console.error('The local engine could not search this position:', error);
+    restoreGameState(positionSnapshot);
+    gameStateHistory.length = historySnapshot;
+    move = null;
   }
-  registerClockMove();
-  finishBotTurn();
+  if (move?.shot && botFireProjectile(move)) return;
+  if (move) {
+    try {
+      const quality = analyzeMoveQuality(move);
+      const appliedMove = makeGameMove(move);
+      recordMoveInsight(appliedMove, quality);
+      playMoveSound(appliedMove, 'opponent');
+      registerClockMove();
+      finishBotTurn();
+      return;
+    } catch (error) {
+      console.error('The engine move could not be applied:', error);
+      restoreGameState(positionSnapshot);
+      gameStateHistory.length = historySnapshot;
+    }
+  }
+  // Never leave the turn stuck and the clock running on a bot that cannot move.
+  const fallbackMoves = getLegalMoves().sort((left, right) => moveOrderScore(right) - moveOrderScore(left));
+  for (const candidate of fallbackMoves) {
+    try {
+      const appliedMove = makeGameMove(candidate, true);
+      recordMoveInsight(appliedMove, analyzeMoveQuality(appliedMove));
+      playMoveSound(appliedMove, 'opponent');
+      registerClockMove();
+      finishBotTurn();
+      return;
+    } catch (error) {
+      console.error('A legal engine move could not be applied:', error);
+    }
+  }
+  releaseBotTurn(isGameOver()
+    ? 'The game is over.'
+    : 'The engine could not produce a move. Start a new game.');
 }
 
-function finishBotTurn() {
+function releaseBotTurn(message = '') {
+  aiThinking = false;
+  updateGameState();
+  if (message) gameMessage.textContent = message;
+  renderBoard();
+}
+
+function finishBotTurn(message = '') {
   aiThinking = false;
   practiceHintMove = null;
   practiceHintStep = 0;
@@ -2659,6 +2890,7 @@ function finishBotTurn() {
     if (latestMove?.color !== playerColor) practiceLastBotMove = latestMove;
   }
   updateGameState();
+  if (message) gameMessage.textContent = message;
   renderBoard();
   if (practiceMode && practiceCoachAuto && practiceMoveNeedsExplanation(game.history({ verbose: true }).at(-1))) {
     updatePracticeCoach('bot');
@@ -5415,10 +5647,13 @@ function applyOnlineShot(message) {
   }
   const victim = game.get(message.to);
   if (!victim || victim.color === message.color) return;
+  const shooter = game.get(message.from);
   game.remove(message.to);
+  if (typeof game.setCustomMovement === 'function') game.setCustomMovement(message.to, null);
   customMovementBySquare.delete(message.to);
   customPieceBySquare.delete(message.to);
   game.passTurn();
+  recordProjectileShot(message.from, message.to, victim.type, shooter);
   if (message.fen && game.fen() !== message.fen) {
     if (!game.load(message.fen)) {
       updateOnlineStatus('The projectile update could not be loaded. Disconnect and rejoin the room.');
@@ -5430,9 +5665,9 @@ function applyOnlineShot(message) {
   selectedSquare = null;
   legalTargets = [];
   fireMode = false;
-  gameMessage.textContent = `Your opponent fired a projectile at ${message.to}.`;
   playSound('capture');
   updateGameState();
+  gameMessage.textContent = `Your opponent fired a projectile at ${message.to}.`;
   renderBoard();
 }
 
@@ -6330,16 +6565,19 @@ function startNewGame() {
   const sizeStartingFen = (fen) => (typeof fen === 'string' && fen.split(' ')[0]?.split('/').length === requestedSize
     ? fen
     : '');
+  const presetArmy = requestedSize === 8 ? null : presetArmyFor(customRules);
   const configuredStartingFen = requestedSize === 8
     ? onlineMode
       ? activeInitialFen || lobbyStartingFen || selectedStartingFen || standardStartingFen
       : selectedStartingFen || standardStartingFen
-    : sizeStartingFen(selectedStartingFen) || standardStartingFen;
+    : presetArmy?.fen || sizeStartingFen(selectedStartingFen) || standardStartingFen;
   const configuredStartingPieceIds = requestedSize === 8
     ? onlineMode
       ? activeInitialPieceIds || lobbyStartingPieceIds || selectedStartingPieceIds
       : selectedStartingPieceIds
-    : configuredStartingFen !== standardStartingFen ? structuredClone(selectedStartingPieceIds) : {};
+    : presetArmy && configuredStartingFen === presetArmy.fen
+      ? structuredClone(presetArmy.pieceIds)
+      : configuredStartingFen !== standardStartingFen ? structuredClone(selectedStartingPieceIds) : {};
   if (requestedSize !== activeBoardSize) {
     game = requestedSize === 8 ? new Chess() : new window.OpenboardLargeChess(requestedSize);
     activeBoardSize = requestedSize;
@@ -6587,14 +6825,7 @@ function playMoveSound(move, side) {
 }
 
 function beginBotTurn() {
-  if (isGameOver() || gameResult) return;
-  aiThinking = true;
-  updateGameState();
-  renderBoard();
-  const token = gameToken;
-  window.setTimeout(() => {
-    if (token === gameToken) requestBotMove(bots[difficultySelect.value], token);
-  }, 300);
+  startBotTurn();
 }
 
 function renderBotDirectory() {
@@ -6710,6 +6941,7 @@ document.querySelector('#undo').addEventListener('click', () => {
   legalTargets = [];
   updateGameState();
   renderBoard();
+  resumeBotTurn();
 });
 document.querySelector('#redo').addEventListener('click', () => {
   if (aiThinking || redoMoves.length === 0) return;
@@ -6720,6 +6952,7 @@ document.querySelector('#redo').addEventListener('click', () => {
   suggestedMove = null;
   updateGameState();
   renderBoard();
+  resumeBotTurn();
 });
 document.querySelector('#flip').addEventListener('click', () => {
   flipped = !flipped;
@@ -8210,6 +8443,7 @@ function loadPreferences() {
       const legacyPawnMovement = normalizeMovements(saved.customRules.pawnMovement, ['p']);
       pieceMovements.p = { w: legacyPawnMovement, b: [...legacyPawnMovement] };
     }
+    const isPresetArmy = Number(saved.customRules.chaosVersion) === chaosArmyVersion;
     const legacyPiece = saved.customRules.customPiece;
     const savedPieces = Array.isArray(saved.customRules.customPieces)
       ? saved.customRules.customPieces
@@ -8235,7 +8469,8 @@ function loadPreferences() {
           ...(isPieceImages(piece.images) ? { images: piece.images } : {}),
         };
       })
-      .filter((piece, index, pieces) => !pieces.slice(0, index).some((other) =>
+      // A preset army keeps every unit; a hand-built army keeps one piece per replacement slot.
+      .filter((piece, index, pieces) => isPresetArmy || !pieces.slice(0, index).some((other) =>
         !other.directOnly && !piece.directOnly
         && other.replaces === piece.replaces
         && (other.color === 'both' || piece.color === 'both' || other.color === piece.color)));
@@ -8250,6 +8485,7 @@ function loadPreferences() {
       },
       pieceMovements,
       customPieces,
+      ...(isPresetArmy ? { chaosVersion: chaosArmyVersion } : {}),
     };
   }
   if (saved.selectedStartingPieceIds && typeof saved.selectedStartingPieceIds === 'object'
@@ -8274,6 +8510,10 @@ function loadPreferences() {
     && (builtInChessTypeIds.includes(saved.chessType)
       || getSavedChessVariants().some((variant) => variant.id === saved.chessType))) {
     currentChessType = saved.chessType;
+  }
+  // A saved Chaos roster from an older build cannot use the expanded army.
+  if (currentChessType === 'chaos-chess' && Number(saved.customRules?.chaosVersion) !== chaosArmyVersion) {
+    customRules = chaosChessRules();
   }
   updatePuzzleProgress();
   playColorSelect.value = playerColor;
@@ -8669,27 +8909,108 @@ function setChessTypeState(state) {
   }
 }
 
-function chaosChessRules() {
+const chaosArmyVersion = 5;
+const chaosArmySize = 20;
+// Rank 1 holds the royal, command, and heavy units, rank 2 the creatures and melee
+// units, and rank 3 the eight ranged, siege, and magical units. The pawn wall is a
+// separate rank in front of them. Every Chaos preset design appears once per side.
+const chaosArmyRanks = [
+  ['knight', 'samurai', 'chariot', 'clocktower', 'clocktower_alt', 'bastion', 'automaton', 'ship', 'ram', 'gargoyle',
+    'king', 'queen', 'noble', 'paladin', 'templar', 'chancellor', 'archbishop', 'valkyrie', 'bishop', 'rook'],
+  ['angel', 'camel', 'centaur', 'elephant', 'griffin', 'grim_reaper', 'hound', 'lion', 'pegasus', 'phoenix',
+    'sea_serpent', 'serpent', 'star', 'jester', 'halberdier', 'monk', 'spearpawn', 'unicorn', 'viking', 'hound'],
+  ['archer', 'witch', 'ballista', 'cannon', 'catapult', 'anvil', 'dragon', 'astral_globe'],
+];
+let chaosArmyCache = null;
+
+function chaosArmySetup() {
+  if (chaosArmyCache) return chaosArmyCache;
   const presets = getPresetPieces();
-  const make = (slug, replaces, name) => {
-    const piece = presets.find((candidate) => candidate.slug === slug);
-    if (!piece) return null;
-    const definition = presetVariantDefinition(piece, { replaces, color: 'both' });
-    return definition ? { ...definition, id: `chaos-${slug}`, name } : null;
+  const presetsBySlug = new Map(presets.map((piece) => [piece.slug, piece]));
+  const definitions = [];
+  const definitionsBySlug = new Map();
+  const definitionFor = (slug) => {
+    if (definitionsBySlug.has(slug)) return definitionsBySlug.get(slug);
+    const preset = presetsBySlug.get(slug);
+    if (!preset) return null;
+    const replaces = slug === 'king' ? 'k' : preset.replaces;
+    const definition = presetVariantDefinition(preset, { replaces, color: 'both' });
+    if (!definition) return null;
+    const chaosDefinition = { ...definition, id: `chaos-${slug}`, name: preset.name };
+    if (slug === 'king') {
+      // The royal king keeps native royal movement; only its name and art change.
+      delete chaosDefinition.studio;
+      chaosDefinition.movements = ['k'];
+    }
+    definitionsBySlug.set(slug, chaosDefinition);
+    definitions.push(chaosDefinition);
+    return chaosDefinition;
   };
-  return {
-    boardSize: 20,
-    noDraws: false,
-    projectiles: { enabled: true },
-    pieceMovements: cloneRules(defaultCustomRules.pieceMovements),
-    customPieces: [
-      make('dragon', 'q', 'Dragon'),
-      make('griffin', 'n', 'Griffin'),
-      make('ballista', 'r', 'Ballista'),
-      make('serpent', 'b', 'Serpent'),
-      make('spearpawn', 'p', 'Spearpawn'),
-    ].filter(Boolean),
+  const cells = Array.from({ length: chaosArmySize }, () => Array(chaosArmySize).fill(null));
+  const placeRow = (slugs, whiteRank) => {
+    const firstColumn = Math.floor((chaosArmySize - slugs.length) / 2);
+    slugs.forEach((slug, index) => {
+      const definition = definitionFor(slug);
+      if (!definition) return;
+      const column = firstColumn + index;
+      cells[chaosArmySize - whiteRank][column] = { type: definition.replaces, color: 'w', id: definition.id };
+      cells[whiteRank - 1][column] = { type: definition.replaces, color: 'b', id: definition.id };
+    });
   };
+  chaosArmyRanks.forEach((slugs, index) => placeRow(slugs, index + 1));
+  placeRow(Array(chaosArmySize).fill('pawn'), chaosArmyRanks.length + 1);
+  const rankRows = cells.map((row) => {
+    let encoded = '';
+    let empty = 0;
+    for (const cell of row) {
+      if (!cell) {
+        empty += 1;
+        continue;
+      }
+      if (empty) encoded += empty;
+      empty = 0;
+      encoded += cell.color === 'w' ? cell.type.toUpperCase() : cell.type;
+    }
+    return encoded + (empty || '');
+  });
+  const pieceIds = {};
+  cells.forEach((row, rowIndex) => row.forEach((cell, column) => {
+    if (cell) pieceIds[`${String.fromCharCode(97 + column)}${chaosArmySize - rowIndex}`] = cell.id;
+  }));
+  chaosArmyCache = {
+    fen: `${rankRows.join('/')} w - - 0 1`,
+    pieceIds,
+    rules: {
+      boardSize: chaosArmySize,
+      noDraws: false,
+      projectiles: { enabled: true },
+      pieceMovements: cloneRules(defaultCustomRules.pieceMovements),
+      customPieces: definitions,
+      chaosVersion: chaosArmyVersion,
+    },
+  };
+  return chaosArmyCache;
+}
+
+function chaosChessRules() {
+  return cloneRules(chaosArmySetup().rules);
+}
+
+// Recognises the built-in Chaos roster so its generated starting position is used
+// even after a reload, and rejects rosters saved before the army was expanded.
+function presetArmyFor(rules) {
+  if (!rules || typeof rules !== 'object' || rules.boardSize !== chaosArmySize
+    || !Array.isArray(rules.customPieces)) return null;
+  const army = chaosArmySetup();
+  const armyIds = army.rules.customPieces.map((piece) => piece.id);
+  if (rules.customPieces.length !== armyIds.length) return null;
+  const ids = new Set(rules.customPieces.map((piece) => (piece && typeof piece.id === 'string' ? piece.id : '')));
+  return armyIds.every((id) => ids.has(id)) ? army : null;
+}
+
+function chaosRulesAreStale(id) {
+  const storedRules = getChessTypeState()[id]?.rules;
+  return Boolean(storedRules) && Number(storedRules.chaosVersion) !== chaosArmyVersion;
 }
 
 function builtInChessType(id) {
@@ -8703,7 +9024,7 @@ function builtInChessType(id) {
   if (id === 'chaos-chess') {
     return {
       id, name: 'Chaos Chess', builtIn: true,
-      description: 'A ready-to-play 20×20 battle. Dragons, griffins, ballistae, witches, and infectious serpents replace the standard army for both sides.',
+      description: 'A ready-to-play 20×20 battle. Three ranks of royal, mechanical, creature, melee, siege, and magical presets stand behind a pawn wall, and all eight projectile presets can fire.',
       rules: chaosChessRules(), startingFen: '', startingPieceIds: {},
     };
   }
@@ -8721,19 +9042,28 @@ function chessTypeById(id) {
   return getSavedChessVariants().find((variant) => variant.id === id) ?? builtInChessType(id);
 }
 
+function chessTypeStoredState(variant) {
+  if (variant.id === 'chaos-chess' && chaosRulesAreStale(variant.id)) return null;
+  return getChessTypeState()[variant.id] ?? null;
+}
+
 function chessTypeRules(variant) {
-  const stored = getChessTypeState()[variant.id];
+  const stored = chessTypeStoredState(variant);
   return refreshRulesArtwork(cloneRules(stored?.rules ?? variant.rules));
 }
 
+// A generated preset army always defines its own starting position, so an older
+// saved formation cannot replace it.
 function chessTypeStartingFen(variant, rules) {
-  const stored = getChessTypeState()[variant.id];
+  if (presetArmyFor(rules)) return '';
+  const stored = chessTypeStoredState(variant);
   const fen = stored?.startingFen ?? variant.startingFen;
   return typeof fen === 'string' && fen.split(' ')[0]?.split('/').length === rules.boardSize ? fen : '';
 }
 
 function chessTypeStartingPieceIds(variant) {
-  const stored = getChessTypeState()[variant.id];
+  if (presetArmyFor(chessTypeRules(variant))) return {};
+  const stored = chessTypeStoredState(variant);
   return structuredClone(stored?.startingPieceIds ?? variant.startingPieceIds ?? {});
 }
 

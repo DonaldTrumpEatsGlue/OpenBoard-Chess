@@ -13,7 +13,7 @@
     vector(1, 3), vector(3, 1), vector(-1, 3), vector(-3, 1),
     vector(1, -3), vector(3, -1), vector(-1, -3), vector(-3, -1),
   ];
-  const image = (side, slug) => `./pieces/presets/${side}-${slug}.png`;
+  const image = (side, slug) => `./pieces/${side === 'white' ? 'White' : 'Black'}/${side}-${slug}.png`;
   const part = (movementType, vectors, range = 1, jump = false) => ({ movementType, vectors, range, jump });
   const shot = (type, range, directions, options = {}) => ({
     enabled: true,
