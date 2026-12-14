@@ -159,6 +159,8 @@ export function patchChessSource(source) {
         var definition = custom_movements[i]
         var destinations = {}
         var customParts = custom_definition_parts(definition)
+        var pawnDoubleStep = definition.pawnStep === true && definition.moved !== true
+          && ((us === WHITE && rank(i) === RANK_2) || (us === BLACK && rank(i) === RANK_7))
         for (var partIndex = 0; partIndex < customParts.length; partIndex++) {
           var part = customParts[partIndex]
           for (var vectorIndex = 0; vectorIndex < part.vectors.length; vectorIndex++) {
@@ -187,6 +189,14 @@ export function patchChessSource(source) {
               }
               if (part.movementType !== 'slide') break
             }
+          }
+        }
+        if (pawnDoubleStep) {
+          var stepOne = i + (us === WHITE ? -16 : 16)
+          var stepTwo = i + (us === WHITE ? -32 : 32)
+          if (!(stepOne & 0x88) && !(stepTwo & 0x88)
+            && board[stepOne] == null && board[stepTwo] == null) {
+            add_move(board, moves, i, stepTwo, BITS.BIG_PAWN)
           }
         }
       } else if (piece.type === PAWN) {
@@ -239,6 +249,8 @@ export function patchChessSource(source) {
     delete custom_movements[move.from]
     delete custom_movements[move.to]
     if (custom_movement && !(move.flags & BITS.PROMOTION)) {
+      custom_movement = Object.assign({}, custom_movement)
+      custom_movement.moved = true
       custom_movements[move.to] = custom_movement
     }
 
@@ -293,7 +305,7 @@ export function patchChessSource(source) {
       if (!custom_valid_definition(definition)) {
         throw new Error('Invalid custom movement definition.')
       }
-      custom_movements[SQUARES[square]] = definition
+      custom_movements[SQUARES[square]] = Object.assign({}, definition)
     },
 
     clearCustomMovements: function() {

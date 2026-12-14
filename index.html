@@ -107,6 +107,7 @@
           <button class="browse-bots-button" id="online-open" type="button"><span>Play online</span><span>Create a lobby or join a public game ↗</span></button>
           <button class="browse-bots-button" id="piece-studio-open" type="button"><span>Custom Piece Studio</span><span>Design, save, and test movement patterns ↗</span></button>
           <button class="browse-bots-button custom-rules-button" id="position-editor-open" type="button"><span>Customize Board</span><span>Build and save a starting position ↗</span></button>
+          <button class="browse-bots-button custom-rules-button" id="game-mode-open" type="button"><span>Chess type / Game mode</span><span id="game-mode-summary">Custom Chess · choose a mode ↗</span></button>
           <button class="browse-bots-button custom-rules-button" id="custom-rules-open" type="button"><span>Custom rules</span><span id="custom-rules-summary">Standard chess · draws allowed ↗</span></button>
 
           <div class="player-row opponent-row">
@@ -656,6 +657,35 @@
       </div>
       <div class="bot-directory-grid" id="bot-directory-grid"></div>
     </dialog>
+    <dialog id="game-mode-dialog" aria-labelledby="game-mode-title">
+      <form class="custom-rules-form" method="dialog">
+        <div class="directory-header">
+          <div><p class="eyebrow">CHOOSE HOW TO PLAY</p><h2 id="game-mode-title">Chess type / Game mode</h2></div>
+          <button class="directory-close" id="game-mode-close" type="button" aria-label="Close chess type selection">×</button>
+        </div>
+        <p>Each chess type keeps its own board, army, movement rules, abilities, and projectile settings. Switching types does not overwrite another type.</p>
+        <label class="rule-field"><span>Chess type</span><select id="game-mode-select" aria-label="Chess type"></select></label>
+        <p class="editor-note" id="game-mode-description"></p>
+        <ul class="game-mode-summary" id="game-mode-summary-list"></ul>
+        <div class="custom-rules-actions">
+          <button class="primary-button" id="game-mode-play" type="button">Play this chess type</button>
+          <button class="secondary-button" id="game-mode-customize" type="button">Customize rules &amp; pieces</button>
+        </div>
+        <p class="rules-subheading">Your variants</p>
+        <p class="editor-note">Save the current board, rules, pieces, and starting position as a reusable variant. Built-in chess types stay protected.</p>
+        <label class="rule-field"><span>Variant name</span><input id="variant-name" maxlength="40" placeholder="My chess variant" /></label>
+        <div class="position-tool-grid">
+          <button class="secondary-button" id="variant-save" type="button">Save current setup</button>
+          <button class="secondary-button" id="variant-duplicate" type="button">Duplicate</button>
+          <button class="secondary-button" id="variant-restore" type="button">Restore built-in defaults</button>
+          <button class="secondary-button" id="variant-delete" type="button">Delete</button>
+          <button class="secondary-button" id="variant-export" type="button">Export JSON</button>
+          <button class="secondary-button" id="variant-import" type="button">Import JSON</button>
+          <input id="variant-import-file" type="file" accept="application/json,.json" hidden />
+        </div>
+        <p class="studio-status" id="game-mode-status" role="status"></p>
+      </form>
+    </dialog>
     <dialog id="custom-rules-dialog" aria-labelledby="custom-rules-title">
       <form class="custom-rules-form" method="dialog">
         <div class="directory-header">
@@ -667,7 +697,7 @@
         <label class="rule-toggle"><input id="no-draws" type="checkbox" /><span><strong>No draws</strong><small>Threefold repetition, the fifty-move rule, insufficient-material draws, and draw offers are disabled. Stalemate counts as a loss.</small></span></label>
         <p class="rules-subheading">Projectile rules</p>
                   <label class="rule-toggle"><input id="projectiles-enabled" type="checkbox" /><span><strong>Projectiles</strong><small>This is the variant master switch. When it is off, no piece can fire. When it is on, only pieces with a projectile ability can fire. A hit removes the target, ends your turn, and can be undone.</small></span></label>
-        <label class="rule-field"><span>Projectile range (variant maximum)</span><select id="projectiles-range" aria-label="Projectile range"><option value="2">2 squares</option><option value="3" selected>3 squares</option><option value="4">4 squares</option><option value="5">5 squares</option><option value="6">6 squares</option><option value="7">7 squares</option><option value="8">8 squares</option></select><small>Each piece keeps its own range, directions, blocker rule, and targets from the Custom Piece Studio. The longer of the two never applies. Kings cannot be shot.</small></label>
+        <p class="editor-note">Each piece sets its own projectile range in the Custom Piece Studio. There is no global range limit. A hit removes the target and ends your turn. Kings cannot be shot.</p>
         <p class="rules-subheading">Piece movement</p>
         <p class="editor-note">Select one or more patterns to combine. For example, rook + knight makes a compound mover.</p>
         <div class="piece-movement-grid">
@@ -929,11 +959,11 @@
             <fieldset class="studio-projectile-settings" id="studio-projectile-settings" hidden>
               <legend>Projectile setup</legend>
               <label class="studio-field"><span>Projectile type</span><select id="studio-projectile-type"><option value="arrow">Arrow</option><option value="bolt">Ballista bolt</option><option value="cannonball">Cannonball</option><option value="stone">Catapult stone</option><option value="flame">Dragon flame</option><option value="magic">Witch magic</option><option value="arcane">Arcane orb</option></select></label>
-              <label class="studio-field"><span>Maximum firing distance</span><select id="studio-projectile-range"><option value="1">1 square</option><option value="2">2 squares</option><option value="3">3 squares</option><option value="4">4 squares</option><option value="5">5 squares</option><option value="6">6 squares</option><option value="7">7 squares</option><option value="8">8 squares</option></select></label>
+              <label class="studio-field"><span>Maximum firing distance</span><select id="studio-projectile-range"><option value="0">Unlimited</option><option value="1">1 square</option><option value="2">2 squares</option><option value="3">3 squares</option><option value="4">4 squares</option><option value="5">5 squares</option><option value="6">6 squares</option><option value="7">7 squares</option><option value="8">8 squares</option><option value="10">10 squares</option><option value="12">12 squares</option><option value="14">14 squares</option><option value="16">16 squares</option><option value="18">18 squares</option><option value="20">20 squares</option></select></label>
               <label class="studio-field"><span>Firing directions</span><select id="studio-projectile-directions"><option value="move">Piece attack lines</option><option value="straight">Straight lines</option><option value="diagonal">Diagonals</option><option value="all">All eight directions</option><option value="vectors">Custom movement vectors</option></select></label>
               <label class="studio-toggle"><input id="studio-projectile-blocked" type="checkbox" checked /><span>Blockers stop the projectile</span></label>
               <label class="studio-field"><span>Can target</span><select id="studio-projectile-targets"><option value="any">Any enemy piece except kings</option><option value="p">Pawns only</option><option value="n">Knights only</option><option value="b">Bishops only</option><option value="r">Rooks only</option><option value="q">Queens only</option></select></label>
-              <p class="editor-note">The Custom rules projectile range caps every shot. A hit removes its target and ends your turn. Kings cannot be shot.</p>
+              <p class="editor-note">This range belongs to this piece only. Unlimited reaches across the whole board. A hit removes its target and ends your turn. Kings cannot be shot.</p>
             </fieldset>
             <label class="studio-toggle"><input id="studio-infection" type="checkbox" /><span>Infects adjacent enemy pieces when it captures</span></label>
           </details>
@@ -962,12 +992,12 @@
     <script defer src="./vendor/chess.js"></script>
     <script defer src="./src/large-board-chess.js"></script>
     <script defer src="./src/preset-pieces.js?v=1"></script>
-    <script defer src="./src/piece-studio.js?v=3"></script>
+    <script defer src="./src/piece-studio.js?v=4"></script>
     <script defer src="./src/learning-content.js?v=49"></script>
     <script defer src="./src/academy-content.js?v=1"></script>
     <script defer src="./src/profile-utils.js?v=1"></script>
     <script defer src="./src/position-setup.js?v=1"></script>
     <script defer src="./src/premove-moves.js?v=2"></script>
-    <script defer src="./src/main.js?v=89"></script>
+    <script defer src="./src/main.js?v=90"></script>
   </body>
 </html>

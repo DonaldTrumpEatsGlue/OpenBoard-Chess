@@ -113,7 +113,7 @@
     return {
       enabled: true,
       type: projectileTypes.includes(value.type) ? value.type : 'bolt',
-      range: Number.isInteger(value.range) && value.range >= 1 && value.range <= 8 ? value.range : 3,
+      range: Number.isInteger(value.range) && value.range >= 0 && value.range <= 20 ? value.range : 3,
       directions: projectileDirectionModes.includes(value.directions) ? value.directions : 'move',
       vectors: Array.isArray(value.vectors)
         ? value.vectors
@@ -597,7 +597,7 @@
     const ability = document.createElement('p');
     ability.className = 'studio-preset-rule';
     const projectile = normalizeStudioProjectile(piece.projectile);
-    ability.textContent = `Ability: ${piece.ability ?? 'Standard movement'}${piece.infection ? '. Infection: adjacent enemy pieces change sides when it captures' : ''}${projectile ? `. Projectile: ${projectile.type}, up to ${projectile.range} squares` : ''}.`;
+    ability.textContent = `Ability: ${piece.ability ?? 'Standard movement'}${piece.infection ? '. Infection: adjacent enemy pieces change sides when it captures' : ''}${projectile ? `. Projectile: ${projectile.type}, ${projectile.range === 0 ? 'unlimited range' : `up to ${projectile.range} squares`}` : ''}.`;
     const actions = document.createElement('div');
     actions.className = 'studio-preset-actions';
     const duplicate = document.createElement('button');

@@ -9,21 +9,30 @@
     const fields = typeof fen === 'string' ? fen.trim().split(/\s+/) : [];
     if (fields.length !== 6) throw new Error('FEN must contain six fields.');
     const ranks = fields[0].split('/');
-    if (ranks.length !== 8 || !['w', 'b'].includes(fields[1])
+    const size = ranks.length;
+    if (size < 8 || size > 20 || !['w', 'b'].includes(fields[1])
       || (fields[2] !== '-' && (!/^[KQkq]+$/.test(fields[2]) || new Set(fields[2]).size !== fields[2].length))
-      || (fields[3] !== '-' && !/^[a-h][36]$/.test(fields[3]))
+      || (fields[3] !== '-' && !/^[a-z]+[1-9]\d*$/.test(fields[3]))
       || !/^\d+$/.test(fields[4]) || !/^[1-9]\d*$/.test(fields[5])) {
       throw new Error('FEN fields are malformed. Check the side to move, castling, en passant, and move counters.');
     }
     const board = ranks.map((rank) => {
       const row = [];
-      for (const token of rank) {
-        if (/^[1-8]$/.test(token)) row.push(...Array(Number(token)).fill(null));
-        else if (/^[pnbrqkPNBRQK]$/.test(token)) {
+      let index = 0;
+      while (index < rank.length) {
+        const emptyMatch = /^[1-9]\d*/.exec(rank.slice(index));
+        if (emptyMatch) {
+          row.push(...Array(Number(emptyMatch[0])).fill(null));
+          index += emptyMatch[0].length;
+          continue;
+        }
+        const token = rank[index];
+        if (/^[pnbrqkPNBRQK]$/.test(token)) {
           row.push({ type: token.toLowerCase(), color: token === token.toUpperCase() ? 'w' : 'b' });
         } else throw new Error('FEN piece placement contains an unknown symbol.');
+        index += 1;
       }
-      if (row.length !== 8) throw new Error('Each FEN rank must describe exactly eight squares.');
+      if (row.length !== size) throw new Error(`Each FEN rank must describe exactly ${size} squares.`);
       return row;
     });
     return {
@@ -45,6 +54,13 @@
   }
 
   function validateFen(Chess, fen) {
+    let decoded;
+    try {
+      decoded = decodeFen(fen);
+    } catch (error) {
+      return [error.message];
+    }
+    if (decoded.board.length !== 8) return validateLargeFen(decoded);
     let position;
     try {
       position = parseFen(Chess, fen);
@@ -106,6 +122,33 @@
       }
     }
     return [...new Set(errors)];
+  }
+
+  function validateLargeFen(decoded) {
+    const size = decoded.board.length;
+    const errors = [];
+    const kings = { w: [], b: [] };
+    decoded.board.forEach((row, rowIndex) => row.forEach((piece, fileIndex) => {
+      if (!piece) return;
+      const square = `${String.fromCharCode(97 + fileIndex)}${size - rowIndex}`;
+      if (piece.type === 'k') kings[piece.color].push(square);
+      if (piece.type === 'p' && (rowIndex === 0 || rowIndex === size - 1)) {
+        errors.push(`Move the ${piece.color === 'w' ? 'White' : 'Black'} pawn on ${square}; pawns cannot start on the first or last rank.`);
+      }
+    }));
+    for (const color of ['w', 'b']) {
+      if (!kings[color].length) errors.push(`Add at least one ${color === 'w' ? 'White' : 'Black'} king.`);
+    }
+    for (const whiteKing of kings.w) {
+      for (const blackKing of kings.b) {
+        const fileDistance = Math.abs(whiteKing.charCodeAt(0) - blackKing.charCodeAt(0));
+        const rankDistance = Math.abs(Number(whiteKing.slice(1)) - Number(blackKing.slice(1)));
+        if (Math.max(fileDistance, rankDistance) <= 1) {
+          errors.push(`The kings on ${whiteKing} and ${blackKing} cannot be adjacent.`);
+        }
+      }
+    }
+    return errors;
   }
 
   function createFen(board, turn, castling, enPassant, halfmove, fullmove) {

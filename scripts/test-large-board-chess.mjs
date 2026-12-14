@@ -21,6 +21,11 @@ for (const size of [10, 12, 14, 16, 18, 20]) {
   assert.equal(game.get(`${lastFile}1`)?.color, 'w');
 }
 
+const roundTrip = new LargeBoardChess(20);
+const reloaded = new LargeBoardChess(20);
+assert.equal(reloaded.load(roundTrip.fen()), true, 'a 20x20 FEN must load back into the large-board engine');
+assert.equal(reloaded.fen(), roundTrip.fen(), 'a 20x20 FEN must round-trip exactly');
+
 const game = new LargeBoardChess(12);
 assert.deepEqual(
   [...game.moves({ square: 'a2', verbose: true }).map((move) => move.to)].sort(),
@@ -45,6 +50,29 @@ game.setCustomMovement('d1', {
   jump: true,
 });
 assert.ok(game.moves({ square: 'd1', verbose: true }).some((move) => move.to === 'g3'));
+
+const customPawnGame = new LargeBoardChess(10);
+for (const row of customPawnGame.squares) row.fill(null);
+customPawnGame.put({ type: 'p', color: 'w' }, 'e2');
+customPawnGame.put({ type: 'k', color: 'w' }, 'a1');
+customPawnGame.put({ type: 'k', color: 'b' }, 'j10');
+customPawnGame.setCustomMovement('e2', {
+  vectors: [{ dx: 0, dy: 1, mode: 'both' }],
+  movementType: 'step',
+  captureMode: 'both',
+  range: 1,
+  mirror: true,
+  promotion: true,
+  pawnStep: true,
+});
+assert(customPawnGame.moves({ square: 'e2', verbose: true }).some((move) => move.to === 'e4'),
+  'a custom pawn on a 10x10 board must double-step from its home rank');
+customPawnGame.move(customPawnGame.moves({ square: 'e2', verbose: true }).find((move) => move.to === 'e4'));
+assert(!customPawnGame.moves({ square: 'e4', verbose: true }).some((move) => move.to === 'e6'),
+  'a custom pawn must lose the double step after moving');
+customPawnGame.undo();
+assert(customPawnGame.moves({ square: 'e2', verbose: true }).some((move) => move.to === 'e4'),
+  'undo must restore the custom pawn double step');
 
 const castleGame = new LargeBoardChess(10);
 for (const row of castleGame.squares) row.fill(null);

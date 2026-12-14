@@ -117,7 +117,36 @@ try {
   assert(backRankGame.move({ from: 'b2', to: 'b1' }));
   assert.equal(backRankGame.get('b1').type, 'n');
 
-  console.log('Custom chess movement tests passed: leaps, slides, compound moves, captures, attacks, mirroring, undo, and far-rank promotion.');
+  const pawnStepGame = new Chess();
+  assert.equal(pawnStepGame.load('7k/8/8/8/8/8/4P3/7K w - - 0 1'), true);
+  pawnStepGame.setCustomMovement('e2', {
+    ...custom([{ dx: 0, dy: 1 }], { promotion: true }),
+    pawnStep: true,
+  });
+  assert(pawnStepGame.moves({ square: 'e2' }).includes('e4'), 'a custom pawn must double-step from its home rank');
+  assert(pawnStepGame.moves({ square: 'e2' }).includes('e3'), 'a custom pawn keeps its single step');
+  assert(pawnStepGame.move({ from: 'e2', to: 'e4' }));
+  assert(!pawnStepGame.moves({ square: 'e4' }).includes('e6'), 'a custom pawn loses the double step after moving');
+  pawnStepGame.undo();
+  assert(pawnStepGame.moves({ square: 'e2' }).includes('e4'), 'undo must restore the double-step eligibility');
+
+  const blockedPawnGame = new Chess();
+  assert.equal(blockedPawnGame.load('7k/8/8/8/8/4n3/4P3/7K w - - 0 1'), true);
+  blockedPawnGame.setCustomMovement('e2', {
+    ...custom([{ dx: 0, dy: 1 }], { promotion: true }),
+    pawnStep: true,
+  });
+  assert(!blockedPawnGame.moves({ square: 'e2' }).includes('e4'), 'a blocked custom pawn cannot double-step');
+
+  const blackPawnGame = new Chess();
+  assert.equal(blackPawnGame.load('7k/4p3/8/8/8/8/8/7K b - - 0 1'), true);
+  blackPawnGame.setCustomMovement('e7', {
+    ...custom([{ dx: 0, dy: 1 }], { promotion: true, mirror: true }),
+    pawnStep: true,
+  });
+  assert(blackPawnGame.moves({ square: 'e7' }).includes('e5'), 'a black custom pawn must double-step forward');
+
+  console.log('Custom chess movement tests passed: leaps, slides, compound moves, captures, attacks, mirroring, pawn double steps, undo, and far-rank promotion.');
 } finally {
   await rm(temporaryModule, { force: true });
 }

@@ -118,7 +118,7 @@
         this.customMovements.delete(square);
         return;
       }
-      this.customMovements.set(square, definition);
+      this.customMovements.set(square, { ...definition });
     }
 
     moves(options = {}) {
@@ -221,33 +221,50 @@
 
     customMoves(from, piece, position, definition, attacksOnly) {
       const destinations = new Map();
-      for (const vector of definition.vectors) {
-        const mode = vector.mode ?? definition.captureMode ?? 'both';
-        const isAttack = mode === 'attack' || mode === 'both' || mode === 'capture';
-        const isMove = mode === 'both' || mode === 'move';
-        if (attacksOnly && !isAttack) continue;
-        if (!attacksOnly && !isMove && !isAttack) continue;
-        let dx = vector.dx;
-        let dy = vector.dy * (definition.mirror && piece.color === 'b' ? -1 : 1);
-        if (definition.movementType === 'slide') {
-          const divisor = this.gcd(Math.abs(dx), Math.abs(dy)) || 1;
-          dx /= divisor;
-          dy /= divisor;
-        }
-        const maxDistance = definition.movementType === 'slide' ? definition.range : 1;
-        for (let distance = 1; distance <= maxDistance; distance += 1) {
-          const row = position.row - dy * distance;
-          const col = position.col + dx * distance;
-          if (!this.isInside(row, col)) break;
-          const target = this.squares[row][col];
-          if (attacksOnly || (!target && isMove)) {
-            if (attacksOnly) destinations.set(`${row},${col}`, this.makeMove(from, row, col, piece, target));
-            else if (!target && isMove) destinations.set(`${row},${col}`, this.makeMove(from, row, col, piece, null));
-          } else if (!attacksOnly && target.color !== piece.color && (mode === 'both' || mode === 'capture')) {
-            destinations.set(`${row},${col}`, this.makeMove(from, row, col, piece, target));
+      const parts = Array.isArray(definition.parts) && definition.parts.length
+        ? definition.parts
+        : [{ movementType: definition.movementType, range: definition.range, vectors: definition.vectors, jump: definition.jump }];
+      for (const part of parts) {
+        for (const vector of part.vectors ?? []) {
+          const mode = vector.mode ?? definition.captureMode ?? 'both';
+          const isAttack = mode === 'attack' || mode === 'both' || mode === 'capture';
+          const isMove = mode === 'both' || mode === 'move';
+          if (attacksOnly && !isAttack) continue;
+          if (!attacksOnly && !isMove && !isAttack) continue;
+          let dx = vector.dx;
+          let dy = vector.dy * (definition.mirror && piece.color === 'b' ? -1 : 1);
+          if (part.movementType === 'slide') {
+            const divisor = this.gcd(Math.abs(dx), Math.abs(dy)) || 1;
+            dx /= divisor;
+            dy /= divisor;
           }
-          if (target && !definition.jump && definition.movementType !== 'leap') break;
-          if (definition.movementType !== 'slide') break;
+          const maxDistance = part.movementType === 'slide' ? part.range : 1;
+          for (let distance = 1; distance <= maxDistance; distance += 1) {
+            const row = position.row - dy * distance;
+            const col = position.col + dx * distance;
+            if (!this.isInside(row, col)) break;
+            const target = this.squares[row][col];
+            if (attacksOnly) {
+              destinations.set(`${row},${col}`, this.makeMove(from, row, col, piece, target));
+            } else if (!target && isMove) {
+              destinations.set(`${row},${col}`, this.makeMove(from, row, col, piece, null));
+            } else if (target && target.color !== piece.color && (mode === 'both' || mode === 'capture')) {
+              destinations.set(`${row},${col}`, this.makeMove(from, row, col, piece, target));
+            }
+            if (target && !part.jump && !definition.jump && part.movementType !== 'leap') break;
+            if (part.movementType !== 'slide') break;
+          }
+        }
+      }
+      if (!attacksOnly && definition.pawnStep === true && definition.moved !== true) {
+        const homeRow = piece.color === 'w' ? this.size - 2 : 1;
+        const direction = piece.color === 'w' ? -1 : 1;
+        const oneRow = position.row + direction;
+        const twoRow = position.row + direction * 2;
+        if (position.row === homeRow && this.isInside(oneRow, position.col)
+          && this.isInside(twoRow, position.col)
+          && !this.squares[oneRow][position.col] && !this.squares[twoRow][position.col]) {
+          destinations.set(`${twoRow},${position.col}`, this.makeMove(from, twoRow, position.col, piece, null, 'b'));
         }
       }
       return [...destinations.values()];
@@ -317,7 +334,7 @@
       const custom = this.customMovements.get(move.from);
       this.customMovements.delete(move.from);
       this.customMovements.delete(move.to);
-      if (custom && !move.promotion) this.customMovements.set(move.to, custom);
+      if (custom && !move.promotion) this.customMovements.set(move.to, { ...custom, moved: true });
       const homeRankRow = piece.color === 'w' ? this.size - 1 : 0;
       const leftRook = this.positionToSquare(homeRankRow, this.coreOffset);
       const rightRook = this.positionToSquare(homeRankRow, this.coreOffset + 7);
@@ -394,13 +411,19 @@
       if (rows.length !== this.size || !['w', 'b'].includes(turn)) return false;
       const parsed = rows.map((row) => {
         const cells = [];
-        for (const character of row) {
-          if (/\d/.test(character)) {
-            const count = Number(character);
-            for (let index = 0; index < count; index += 1) cells.push(null);
-          } else if (/^[pnbrqkPNBRQK]$/.test(character)) {
+        let index = 0;
+        while (index < row.length) {
+          const emptyMatch = /^\d+/.exec(row.slice(index));
+          if (emptyMatch) {
+            for (let count = 0; count < Number(emptyMatch[0]); count += 1) cells.push(null);
+            index += emptyMatch[0].length;
+            continue;
+          }
+          const character = row[index];
+          if (/^[pnbrqkPNBRQK]$/.test(character)) {
             cells.push({ type: character.toLowerCase(), color: character === character.toUpperCase() ? 'w' : 'b' });
           } else return null;
+          index += 1;
         }
         return cells.length === this.size ? cells : null;
       });

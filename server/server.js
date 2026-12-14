@@ -74,7 +74,7 @@ function normalizeProjectileConfig(value) {
   return {
     enabled: true,
     type: projectileTypes.has(value.type) ? value.type : 'bolt',
-    range: Number.isInteger(value.range) && value.range >= 1 && value.range <= 8 ? value.range : 3,
+    range: Number.isInteger(value.range) && value.range >= 0 && value.range <= 20 ? value.range : 3,
     directions: projectileDirectionModes.has(value.directions) ? value.directions : 'move',
     vectors,
     blocked: value.blocked !== false,
@@ -133,6 +133,18 @@ function normalizeStudioMovement(value) {
     projectile: normalizeProjectileConfig(value.projectile) ?? false,
     infection: value.infection === true,
   };
+}
+
+function studioForEngine(definition) {
+  if (!definition?.studio) return null;
+  const studio = definition.studio;
+  const vectors = studio.movementType === 'compound' && Array.isArray(studio.parts)
+    ? studio.parts.flatMap((part) => part.vectors ?? [])
+    : studio.vectors ?? [];
+  const forwardStep = vectors.some((vector) => vector.dx === 0 && vector.dy === 1
+    && (vector.mode ?? studio.captureMode ?? 'both') !== 'capture');
+  const pawnStep = studio.promotion === true || (definition.replaces === 'p' && forwardStep);
+  return pawnStep ? { ...studio, pawnStep: true } : studio;
 }
 
 function normalizeOnlineVariant(value) {
@@ -218,14 +230,7 @@ function normalizeOnlineVariant(value) {
     }
   }
   const chaosRules = {
-    ...(value.projectiles?.enabled === true ? {
-      projectiles: {
-        enabled: true,
-        range: [2, 3, 4, 5, 6, 7, 8].includes(Number(value.projectiles?.range))
-          ? Number(value.projectiles.range)
-          : 3,
-      },
-    } : {}),
+    ...(value.projectiles?.enabled === true ? { projectiles: { enabled: true } } : {}),
   };
   return {
     boardSize: 8,
@@ -361,7 +366,7 @@ function configureRoomChess(room) {
       ));
       if (customDefinition?.studio) {
         room.customPieceBySquare.set(square, customDefinition.id);
-        room.chess.setCustomMovement(square, customDefinition.studio);
+        room.chess.setCustomMovement(square, studioForEngine(customDefinition));
         continue;
       }
       const movements = customDefinition?.movements ?? room.variant.pieceMovements[piece.type][piece.color];
@@ -401,7 +406,7 @@ function roomReapplyStudioMovements(room) {
   room.chess.clearCustomMovements();
   for (const [square, id] of room.customPieceBySquare) {
     const definition = room.variant.customPieces.find((candidate) => candidate.id === id);
-    if (definition?.studio) room.chess.setCustomMovement(square, definition.studio);
+    if (definition?.studio) room.chess.setCustomMovement(square, studioForEngine(definition));
   }
 }
 
@@ -431,8 +436,8 @@ function roomProjectileTargets(room, square) {
   const studio = definition?.studio;
   const config = normalizeProjectileConfig(studio?.projectile);
   if (!piece || !studio || !config) return targets;
-  const variantRange = Math.max(1, Number(room.variant.projectiles?.range) || 3);
-  const range = Math.max(1, Math.min(config.range, variantRange));
+  const boardSize = room.chess.board().length;
+  const range = config.range === 0 ? boardSize : Math.max(1, Math.min(config.range, boardSize));
   const file = square.charCodeAt(0) - 97;
   const rank = Number(square[1]);
   const directions = [];

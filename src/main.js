@@ -308,7 +308,7 @@ try {
 const defaultCustomRules = {
   boardSize: 8,
   noDraws: false,
-  projectiles: { enabled: false, range: 3 },
+  projectiles: { enabled: false },
   pieceMovements: {
     p: { w: ['p'], b: ['p'] },
     n: { w: ['n'], b: ['n'] },
@@ -323,12 +323,14 @@ const standardStartingFen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq 
 const savedPositionsStorageKey = 'openboard-saved-positions-v1';
 let selectedStartingFen = '';
 let selectedStartingPieceIds = {};
+let currentChessType = 'custom-chess';
 let lobbyStartingFen = null;
 let lobbyStartingPieceIds = null;
 let activeInitialFen = '';
 let activeInitialPieceIds = null;
 let positionEditorContext = 'game';
 let positionEditorBoard = window.OpenboardPositionSetup.standardBoard();
+let positionEditorBoardSize = 8;
 let positionEditorPieceIds = {};
 let positionEditorTurn = 'w';
 let positionEditorCastling = 'KQkq';
@@ -487,17 +489,22 @@ function boardPiecesFromFen(fen) {
   rows.forEach((row, index) => {
     const rank = rows.length - index;
     let file = 0;
-    for (const character of row) {
-      if (/[1-9]/.test(character)) {
-        file += Number(character);
+    let position = 0;
+    while (position < row.length) {
+      const emptyMatch = /^\d+/.exec(row.slice(position));
+      if (emptyMatch) {
+        file += Number(emptyMatch[0]);
+        position += emptyMatch[0].length;
         continue;
       }
+      const character = row[position];
       if (!/[pnbrqk]/i.test(character)) return;
       pieces.set(`${String.fromCharCode(97 + file)}${rank}`, {
         type: character.toLowerCase(),
         color: character === character.toUpperCase() ? 'w' : 'b',
       });
       file += 1;
+      position += 1;
     }
   });
   return pieces;
@@ -680,7 +687,7 @@ function configureStartingPosition() {
         && (!candidate.color || candidate.color === 'both' || candidate.color === piece.color));
       if (customDefinition?.studio) {
         customPieceBySquare.set(square, customDefinition.id);
-        game.setCustomMovement(square, customDefinition.studio);
+        game.setCustomMovement(square, customStudioForEngine(customDefinition));
         continue;
       }
       const movements = customDefinition?.movements ?? movementsForPiece(piece.type, piece.color);
@@ -705,7 +712,8 @@ function configureStartingPosition() {
     || customRules.projectiles?.enabled
     || customRules.boardSize !== 8
     || JSON.stringify(customRules.pieceMovements) !== JSON.stringify(defaultCustomRules.pieceMovements);
-  if (customVariant || Object.keys(activeInitialPieceIds ?? {}).length) {
+  if ((customVariant || Object.keys(activeInitialPieceIds ?? {}).length)
+    && typeof game.header === 'function') {
     game.header('OpenboardVariant', encodePgnMetadata(customRules));
     game.header('OpenboardPieceIds', encodePgnMetadata(activeInitialPieceIds ?? {}));
   }
@@ -838,6 +846,19 @@ function movementPatternsFor(square, piece = game.get(square)) {
     return definition?.movements ?? [piece.type];
   }
   return customMovementBySquare.get(square)?.movements ?? movementsForPiece(piece.type, piece.color);
+}
+
+function customStudioForEngine(definition) {
+  const studio = definition?.studio;
+  if (!studio) return null;
+  const vectors = studio.movementType === 'compound' && Array.isArray(studio.parts)
+    ? studio.parts.flatMap((part) => part.vectors ?? [])
+    : studio.vectors ?? [];
+  const forwardStep = vectors.some((vector) => vector.dx === 0 && vector.dy === 1
+    && (vector.mode ?? studio.captureMode ?? 'both') !== 'capture');
+  const pawnStep = studio.promotion === true
+    || (definition.replaces === 'p' && forwardStep);
+  return pawnStep ? { ...studio, pawnStep: true } : studio;
 }
 
 function movementsForPiece(type, color) {
@@ -1027,6 +1048,7 @@ function updateCustomRulesSummary() {
   pieces.push(customRules.noDraws ? 'no draws' : 'draws allowed');
   if (customRules.projectiles?.enabled) pieces.push('projectiles');
   if (hasInfectionPiece()) pieces.push('infections');
+  updateGameModeSummary();
   const summary = `${pieces.join(' · ')} ↗`;
   document.querySelector('#custom-rules-summary').textContent = summary;
   document.querySelector('#online-custom-rules-summary').textContent = summary;
@@ -1038,11 +1060,6 @@ function populateCustomRulesForm() {
   document.querySelector('#board-size').value = String(customRules.boardSize);
   document.querySelector('#no-draws').checked = customRules.noDraws;
   document.querySelector('#projectiles-enabled').checked = customRules.projectiles?.enabled === true;
-  document.querySelector('#projectiles-range').value = String(
-    [2, 3, 4, 5, 6, 8].includes(Number(customRules.projectiles?.range))
-      ? Number(customRules.projectiles.range)
-      : 3,
-  );
   refreshStudioGamePieceChoices();
   editingPieceMovements = JSON.parse(JSON.stringify(customRules.pieceMovements));
   document.querySelectorAll('.movement-preset-group[data-piece-movement]').forEach((group) => {
@@ -1243,7 +1260,7 @@ function normalizeProjectileConfig(value) {
   return {
     enabled: true,
     type: projectileTypes.includes(value.type) ? value.type : 'bolt',
-    range: Number.isInteger(value.range) && value.range >= 1 && value.range <= 8 ? value.range : 3,
+    range: Number.isInteger(value.range) && value.range >= 0 && value.range <= 20 ? value.range : 3,
     directions: projectileDirectionModes.includes(value.directions) ? value.directions : 'move',
     vectors,
     blocked: value.blocked !== false,
@@ -1434,9 +1451,6 @@ function readCustomRulesForm() {
     noDraws: document.querySelector('#no-draws').checked,
     projectiles: {
       enabled: document.querySelector('#projectiles-enabled').checked,
-      range: [2, 3, 4, 5, 6, 8].includes(Number(document.querySelector('#projectiles-range').value))
-        ? Number(document.querySelector('#projectiles-range').value)
-        : 3,
     },
     pieceMovements,
     customPieces,
@@ -1673,7 +1687,7 @@ function restoreStudioMovements() {
   game.clearCustomMovements();
   for (const [square, id] of customPieceBySquare) {
     const definition = customRules.customPieces.find((candidate) => candidate.id === id);
-    if (definition?.studio) game.setCustomMovement(square, definition.studio);
+    if (definition?.studio) game.setCustomMovement(square, customStudioForEngine(definition));
   }
 }
 
@@ -1737,8 +1751,8 @@ function projectileDirections(square) {
 function projectileRangeFor(square) {
   const config = pieceProjectileConfig(square);
   if (!config) return 0;
-  const variantRange = Math.max(1, Number(customRules.projectiles?.range) || 3);
-  return Math.max(1, Math.min(config.range, variantRange));
+  const boardSize = game.board().length;
+  return config.range === 0 ? boardSize : Math.max(1, Math.min(config.range, boardSize));
 }
 
 function projectileTargetSquares(square) {
@@ -5440,14 +5454,7 @@ function normalizeOnlineVariant(value) {
   return {
     boardSize: 8,
     noDraws: value.noDraws,
-    ...(value.projectiles?.enabled === true ? {
-      projectiles: {
-        enabled: true,
-        range: [2, 3, 4, 5, 6, 8].includes(Number(value.projectiles?.range))
-          ? Number(value.projectiles.range)
-          : 3,
-      },
-    } : {}),
+    ...(value.projectiles?.enabled === true ? { projectiles: { enabled: true } } : {}),
     pieceMovements,
     customPieces,
   };
@@ -6270,16 +6277,19 @@ function startNewGame() {
   resetRematchUi();
   resignationPending = false;
   const requestedSize = Number(customRules.boardSize) || 8;
+  const sizeStartingFen = (fen) => (typeof fen === 'string' && fen.split(' ')[0]?.split('/').length === requestedSize
+    ? fen
+    : '');
   const configuredStartingFen = requestedSize === 8
     ? onlineMode
       ? activeInitialFen || lobbyStartingFen || selectedStartingFen || standardStartingFen
       : selectedStartingFen || standardStartingFen
-    : standardStartingFen;
+    : sizeStartingFen(selectedStartingFen) || standardStartingFen;
   const configuredStartingPieceIds = requestedSize === 8
     ? onlineMode
       ? activeInitialPieceIds || lobbyStartingPieceIds || selectedStartingPieceIds
       : selectedStartingPieceIds
-    : {};
+    : configuredStartingFen !== standardStartingFen ? structuredClone(selectedStartingPieceIds) : {};
   if (requestedSize !== activeBoardSize) {
     game = requestedSize === 8 ? new Chess() : new window.OpenboardLargeChess(requestedSize);
     activeBoardSize = requestedSize;
@@ -6716,6 +6726,7 @@ function savePreferences() {
       customRules,
       selectedStartingFen,
       selectedStartingPieceIds,
+      chessType: currentChessType,
     }));
   } catch (error) {
     console.error('Could not save preferences:', error);
@@ -7468,6 +7479,7 @@ function savePositionEditorUndo() {
 
 function restorePositionEditorSnapshot(snapshot) {
   positionEditorBoard = structuredClone(snapshot.board);
+  positionEditorBoardSize = positionEditorBoard.length;
   positionEditorPieceIds = structuredClone(snapshot.pieceIds ?? {});
   positionEditorTurn = snapshot.turn;
   positionEditorCastling = snapshot.castling;
@@ -7489,9 +7501,14 @@ function positionEditorFen() {
   positionEditorHalfmove = parsedHalfmove;
   positionEditorFullmove = parsedFullmove;
   positionEditorTurn = document.querySelector('#position-turn').value;
-  positionEditorCastling = [...document.querySelectorAll('.position-castling input:checked')]
-    .map((input) => input.value).join('');
+  const editorSize = positionEditorSize();
+  positionEditorCastling = editorSize === 8
+    ? [...document.querySelectorAll('.position-castling input:checked')].map((input) => input.value).join('')
+    : '';
   positionEditorEnPassant = document.querySelector('#position-en-passant').value.trim().toLowerCase();
+  if (positionEditorEnPassant && editorSize !== 8) {
+    throw new Error('En passant targets are not supported on boards larger than 8×8. Leave the field blank.');
+  }
   if (positionEditorEnPassant && !/^[a-h][36]$/.test(positionEditorEnPassant)) {
     throw new Error('En passant must be an empty square on rank 3 or 6, or left blank.');
   }
@@ -7505,8 +7522,46 @@ function positionEditorFen() {
   );
 }
 
-function setPositionEditorFen(fen, pieceIds = {}) {
+function defaultPositionFen(size) {
+  if (size === 8) return standardStartingFen;
+  return new window.OpenboardLargeChess(size).fen();
+}
+
+function positionEditorSize() {
+  return positionEditorBoardSize;
+}
+
+function boardFileIndex(name) {
+  let value = 0;
+  for (const character of name) value = value * 26 + character.charCodeAt(0) - 96;
+  return value - 1;
+}
+
+function boardFileName(file) {
+  let value = file + 1;
+  let name = '';
+  while (value > 0) {
+    value -= 1;
+    name = String.fromCharCode(97 + (value % 26)) + name;
+    value = Math.floor(value / 26);
+  }
+  return name;
+}
+
+function boardSquareIndices(square, size) {
+  const match = /^([a-z]+)([1-9]\d*)$/.exec(square);
+  if (!match) return null;
+  const row = size - Number(match[2]);
+  const file = boardFileIndex(match[1]);
+  return file >= 0 && file < size && row >= 0 && row < size ? { row, file } : null;
+}
+
+function setPositionEditorFen(fen, pieceIds = {}, { allowResize = false } = {}) {
   const decoded = window.OpenboardPositionSetup.decodeFen(fen);
+  if (!allowResize && decoded.board.length !== positionEditorSize()) {
+    throw new Error(`This FEN has ${decoded.board.length} ranks. Select a ${decoded.board.length}×${decoded.board.length} board in Custom rules before loading it.`);
+  }
+  positionEditorBoardSize = decoded.board.length;
   positionEditorBoard = decoded.board;
   positionEditorPieceIds = pieceIds && typeof pieceIds === 'object' && !Array.isArray(pieceIds)
     ? structuredClone(pieceIds)
@@ -7522,13 +7577,11 @@ function setPositionEditorFen(fen, pieceIds = {}) {
 }
 
 function positionEditorIndices(square) {
-  const match = /^([a-h])([1-8])$/.exec(square);
-  if (!match) return null;
-  return { row: 8 - Number(match[2]), file: match[1].charCodeAt(0) - 97 };
+  return boardSquareIndices(square, positionEditorSize());
 }
 
 function positionEditorSquare(row, file) {
-  return `${String.fromCharCode(97 + file)}${8 - row}`;
+  return `${boardFileName(file)}${positionEditorSize() - row}`;
 }
 
 function positionEditorCustomPieceAt(square, piece) {
@@ -7543,6 +7596,7 @@ function positionEditorCustomPieceAt(square, piece) {
 }
 
 function positionEditorCastlingSupports(right) {
+  if (positionEditorSize() !== 8) return false;
   const required = {
     K: [['e1', 'k', 'w'], ['h1', 'r', 'w']],
     Q: [['e1', 'k', 'w'], ['a1', 'r', 'w']],
@@ -7559,17 +7613,20 @@ function positionEditorCastlingSupports(right) {
 function renderPositionEditor() {
   const boardElement = document.querySelector('#position-editor-board');
   const symbols = window.OpenboardPositionSetup.symbols();
-  const displayRows = [...Array(8).keys()];
-  const displayFiles = [...Array(8).keys()];
+  const editorSize = positionEditorSize();
+  const displayRows = [...Array(editorSize).keys()];
+  const displayFiles = [...Array(editorSize).keys()];
   if (positionEditorFlipped) {
     displayRows.reverse();
     displayFiles.reverse();
   }
+  boardElement.style.setProperty('--position-board-size', editorSize);
+  boardElement.dataset.size = String(editorSize);
   boardElement.replaceChildren();
   for (const displayRow of displayRows) {
     for (const displayFile of displayFiles) {
-      const row = positionEditorFlipped ? 7 - displayRow : displayRow;
-      const file = positionEditorFlipped ? 7 - displayFile : displayFile;
+      const row = positionEditorFlipped ? editorSize - 1 - displayRow : displayRow;
+      const file = positionEditorFlipped ? editorSize - 1 - displayFile : displayFile;
       const square = positionEditorSquare(row, file);
       const piece = positionEditorBoard[row][file];
       const customDefinition = piece ? positionEditorCustomPieceAt(square, piece) : null;
@@ -7865,17 +7922,19 @@ function renderSavedPositions() {
 }
 
 function validPositionPieceIds(fen, pieceIds, variant = customRules) {
-  if (!pieceIds || typeof pieceIds !== 'object' || Array.isArray(pieceIds)
-    || Object.keys(pieceIds).length > 64) return false;
+  if (!pieceIds || typeof pieceIds !== 'object' || Array.isArray(pieceIds)) return false;
   let board;
   try {
     board = window.OpenboardPositionSetup.decodeFen(fen).board;
   } catch {
     return false;
   }
+  const size = board.length;
+  if (Object.keys(pieceIds).length > size * size) return false;
   return Object.entries(pieceIds).every(([square, id]) => {
-    if (!/^[a-h][1-8]$/.test(square) || typeof id !== 'string') return false;
-    const indices = positionEditorIndices(square);
+    if (typeof id !== 'string') return false;
+    const indices = boardSquareIndices(square, size);
+    if (!indices) return false;
     const piece = board[indices.row][indices.file];
     const definition = variant.customPieces.find((candidate) => candidate.id === id);
     return Boolean(piece && definition
@@ -7885,7 +7944,8 @@ function validPositionPieceIds(fen, pieceIds, variant = customRules) {
 }
 
 function normalizePositionVariant(value) {
-  if (!value || typeof value !== 'object' || value.boardSize !== 8
+  if (!value || typeof value !== 'object'
+    || !playableBoardSizes.includes(Number(value.boardSize))
     || typeof value.noDraws !== 'boolean' || !value.pieceMovements
     || typeof value.pieceMovements !== 'object' || !Array.isArray(value.customPieces)
     || value.customPieces.length > 10) return null;
@@ -7951,15 +8011,10 @@ function normalizePositionVariant(value) {
     }
   }
   return {
-    boardSize: 8,
+    boardSize: playableBoardSizes.includes(Number(value.boardSize)) ? Number(value.boardSize) : 8,
     noDraws: value.noDraws,
     ...(value.projectiles?.enabled === true ? {
-      projectiles: {
-        enabled: true,
-        range: [2, 3, 4, 5, 6, 8].includes(Number(value.projectiles?.range))
-          ? Number(value.projectiles.range)
-          : 3,
-      },
+      projectiles: { enabled: true },
     } : {}),
     pieceMovements,
     customPieces,
@@ -7971,10 +8026,6 @@ function openPositionEditor(context = 'game') {
     showMessage('Board setup unavailable', 'A board cannot be changed after an online match has started. A lobby host can update its setup before another player joins.');
     return;
   }
-  if (Number(customRules.boardSize) !== 8) {
-    showMessage('Board setup uses 8×8', 'Select the standard 8×8 board in Custom rules before creating a custom starting position.');
-    return;
-  }
   positionEditorContext = context;
   positionEditorFlipped = false;
   positionEditorTool = null;
@@ -7982,13 +8033,19 @@ function openPositionEditor(context = 'game') {
   positionEditorUndo = [];
   positionEditorRedo = [];
   positionEditorLastValidation = null;
-  const selectedFen = context === 'online'
-    ? lobbyStartingFen ?? selectedStartingFen ?? standardStartingFen
-    : selectedStartingFen || standardStartingFen;
+  positionEditorBoardSize = context === 'online'
+    ? 8
+    : (playableBoardSizes.includes(Number(customRules.boardSize)) ? Number(customRules.boardSize) : 8);
+  const preferredFen = context === 'online'
+    ? lobbyStartingFen ?? selectedStartingFen
+    : selectedStartingFen;
+  const selectedFen = preferredFen && preferredFen.split(' ')[0]?.split('/').length === positionEditorBoardSize
+    ? preferredFen
+    : defaultPositionFen(positionEditorBoardSize);
   const selectedPieceIds = context === 'online'
     ? lobbyStartingPieceIds ?? selectedStartingPieceIds
     : selectedStartingPieceIds;
-  setPositionEditorFen(selectedFen, selectedPieceIds);
+  setPositionEditorFen(selectedFen, selectedPieceIds, { allowResize: true });
   document.querySelector('#position-editor-status').textContent = '';
   renderPositionEditorPalette();
   renderSavedPositions();
@@ -8039,6 +8096,7 @@ function applyPositionEditor() {
   } else {
     selectedStartingFen = fen === standardStartingFen ? '' : fen;
     selectedStartingPieceIds = structuredClone(positionEditorPieceIds);
+    rememberChessTypeState();
     savePreferences();
     startNewGame();
   }
@@ -8062,7 +8120,7 @@ function loadPreferences() {
   if (['classic', 'blue', 'walnut'].includes(saved.theme)) boardThemeSelect.value = saved.theme;
   if (['classic', 'supplied'].includes(saved.pieceSet)) pieceSetSelect.value = saved.pieceSet;
   if (['dark', 'light'].includes(saved.interfaceTheme)) interfaceThemeSelect.value = saved.interfaceTheme;
-  if (typeof saved.selectedStartingFen === 'string' && saved.selectedStartingFen.length <= 256) {
+  if (typeof saved.selectedStartingFen === 'string' && saved.selectedStartingFen.length <= 512) {
     const errors = window.OpenboardPositionSetup.validateFen(Chess, saved.selectedStartingFen);
     if (!errors.length) selectedStartingFen = saved.selectedStartingFen;
   }
@@ -8138,9 +8196,6 @@ function loadPreferences() {
       noDraws: saved.customRules.noDraws === true,
       projectiles: {
         enabled: saved.customRules.projectiles?.enabled === true,
-        range: [2, 3, 4, 5, 6, 8].includes(Number(saved.customRules.projectiles?.range))
-          ? Number(saved.customRules.projectiles.range)
-          : 3,
       },
       pieceMovements,
       customPieces,
@@ -8163,6 +8218,11 @@ function loadPreferences() {
       : 0;
   } catch (error) {
     console.error('Could not load tutorial progress:', error);
+  }
+  if (typeof saved.chessType === 'string'
+    && (builtInChessTypeIds.includes(saved.chessType)
+      || getSavedChessVariants().some((variant) => variant.id === saved.chessType))) {
+    currentChessType = saved.chessType;
   }
   updatePuzzleProgress();
   playColorSelect.value = playerColor;
@@ -8193,6 +8253,10 @@ document.querySelector('#position-editor-close').addEventListener('click', () =>
 document.querySelector('#position-cancel').addEventListener('click', () => positionEditorDialog.close());
 document.querySelector('#position-apply').addEventListener('click', applyPositionEditor);
 document.querySelector('#position-use-lobby').addEventListener('click', () => {
+  if (positionEditorSize() !== 8) {
+    document.querySelector('#position-editor-status').textContent = 'Online lobbies use 8×8. Select 8×8 to share this lobby position.';
+    return;
+  }
   const { fen, errors } = validatePositionEditor();
   if (errors.length || !fen) return;
   lobbyStartingFen = fen;
@@ -8209,7 +8273,8 @@ document.querySelector('#position-remove-tool').addEventListener('click', () => 
 });
 document.querySelector('#position-clear').addEventListener('click', () => {
   savePositionEditorUndo();
-  positionEditorBoard = Array.from({ length: 8 }, () => Array(8).fill(null));
+  const editorSize = positionEditorSize();
+  positionEditorBoard = Array.from({ length: editorSize }, () => Array(editorSize).fill(null));
   positionEditorPieceIds = {};
   positionEditorCastling = '';
   positionEditorEnPassant = '';
@@ -8219,7 +8284,7 @@ document.querySelector('#position-clear').addEventListener('click', () => {
 });
 document.querySelector('#position-reset').addEventListener('click', () => {
   savePositionEditorUndo();
-  setPositionEditorFen(standardStartingFen);
+  setPositionEditorFen(defaultPositionFen(positionEditorSize()));
   renderPositionEditor();
 });
 document.querySelector('#position-undo').addEventListener('click', () => {
@@ -8238,7 +8303,7 @@ document.querySelector('#position-mirror-horizontal').addEventListener('click', 
   positionEditorPieceIds = Object.fromEntries(Object.entries(positionEditorPieceIds)
     .map(([square, id]) => {
       const { row, file } = positionEditorIndices(square);
-      return [positionEditorSquare(row, 7 - file), id];
+      return [positionEditorSquare(row, positionEditorSize() - 1 - file), id];
     }));
   positionEditorCastling = '';
   positionEditorEnPassant = '';
@@ -8251,7 +8316,7 @@ document.querySelector('#position-mirror-vertical').addEventListener('click', ()
   positionEditorPieceIds = Object.fromEntries(Object.entries(positionEditorPieceIds)
     .map(([square, id]) => {
       const { row, file } = positionEditorIndices(square);
-      return [positionEditorSquare(7 - row, file), id];
+      return [positionEditorSquare(positionEditorSize() - 1 - row, file), id];
     }));
   positionEditorCastling = '';
   positionEditorEnPassant = '';
@@ -8306,6 +8371,12 @@ for (const selector of ['#position-en-passant', '#position-halfmove', '#position
   });
 }
 document.querySelector('#position-preset').addEventListener('change', (event) => {
+  if (event.target.value && positionEditorSize() !== 8) {
+    event.target.value = '';
+    document.querySelector('#position-editor-status').textContent =
+      'The built-in positions use 8×8. Switch to 8×8 in Custom rules, or build this board by hand.';
+    return;
+  }
   const presets = {
     standard: standardStartingFen,
     'kq-endgame': '4k3/8/8/8/8/8/8/3QK3 w - - 0 1',
@@ -8480,6 +8551,7 @@ document.querySelector('#apply-custom-rules').addEventListener('click', () => {
   practiceGame = false;
   customRules = updatedRules;
   updateCustomRulesSummary();
+  rememberChessTypeState();
   savePreferences();
   customRulesDialog.close();
   if (returnToPositionEditor) {
@@ -8491,6 +8563,399 @@ document.querySelector('#apply-custom-rules').addEventListener('click', () => {
     startNewGame();
   }
   customRulesDialogContext = 'game';
+});
+
+const chessVariantStorageKey = 'openboard-chess-variants-v1';
+const chessVariantStateStorageKey = 'openboard-chess-variant-state-v1';
+const builtInChessTypeIds = ['normal-chess', 'chaos-chess', 'custom-chess'];
+const chessTypeNames = {
+  'normal-chess': 'Normal Chess',
+  'chaos-chess': 'Chaos Chess',
+  'custom-chess': 'Custom Chess',
+};
+const gameModeDialog = document.querySelector('#game-mode-dialog');
+
+function cloneRules(rules) {
+  return JSON.parse(JSON.stringify(rules));
+}
+
+function getSavedChessVariants() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(chessVariantStorageKey) || '[]');
+    return Array.isArray(stored)
+      ? stored.filter((variant) => variant && typeof variant.id === 'string'
+        && typeof variant.name === 'string' && variant.rules)
+      : [];
+  } catch (error) {
+    console.error('Could not read saved variants:', error);
+    return [];
+  }
+}
+
+function setSavedChessVariants(list) {
+  try {
+    localStorage.setItem(chessVariantStorageKey, JSON.stringify(list.slice(0, 60)));
+  } catch (error) {
+    console.error('Could not save variants:', error);
+  }
+}
+
+function getChessTypeState() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(chessVariantStateStorageKey) || '{}');
+    return stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {};
+  } catch (error) {
+    console.error('Could not read variant settings:', error);
+    return {};
+  }
+}
+
+function setChessTypeState(state) {
+  try {
+    localStorage.setItem(chessVariantStateStorageKey, JSON.stringify(state));
+  } catch (error) {
+    console.error('Could not save variant settings:', error);
+  }
+}
+
+function chaosChessRules() {
+  const presets = getPresetPieces();
+  const make = (slug, replaces, name) => {
+    const piece = presets.find((candidate) => candidate.slug === slug);
+    if (!piece) return null;
+    const definition = presetVariantDefinition(piece, { replaces, color: 'both' });
+    return definition ? { ...definition, id: `chaos-${slug}`, name } : null;
+  };
+  return {
+    boardSize: 20,
+    noDraws: false,
+    projectiles: { enabled: true },
+    pieceMovements: cloneRules(defaultCustomRules.pieceMovements),
+    customPieces: [
+      make('dragon', 'q', 'Dragon'),
+      make('griffin', 'n', 'Griffin'),
+      make('ballista', 'r', 'Ballista'),
+      make('serpent', 'b', 'Serpent'),
+      make('spearpawn', 'p', 'Spearpawn'),
+    ].filter(Boolean),
+  };
+}
+
+function builtInChessType(id) {
+  if (id === 'normal-chess') {
+    return {
+      id, name: 'Normal Chess', builtIn: true,
+      description: 'Traditional 8×8 chess with the standard army, castling, promotion, and no abilities.',
+      rules: cloneRules(defaultCustomRules), startingFen: '', startingPieceIds: {},
+    };
+  }
+  if (id === 'chaos-chess') {
+    return {
+      id, name: 'Chaos Chess', builtIn: true,
+      description: 'A ready-to-play 20×20 battle. Dragons, griffins, ballistae, witches, and infectious serpents replace the standard army for both sides.',
+      rules: chaosChessRules(), startingFen: '', startingPieceIds: {},
+    };
+  }
+  if (id === 'custom-chess') {
+    return {
+      id, name: 'Custom Chess', builtIn: true,
+      description: 'Build any board, army, movement set, ability, and projectile configuration you like.',
+      rules: cloneRules(defaultCustomRules), startingFen: '', startingPieceIds: {},
+    };
+  }
+  return null;
+}
+
+function chessTypeById(id) {
+  return getSavedChessVariants().find((variant) => variant.id === id) ?? builtInChessType(id);
+}
+
+function chessTypeRules(variant) {
+  const stored = getChessTypeState()[variant.id];
+  return cloneRules(stored?.rules ?? variant.rules);
+}
+
+function chessTypeStartingFen(variant, rules) {
+  const stored = getChessTypeState()[variant.id];
+  const fen = stored?.startingFen ?? variant.startingFen;
+  return typeof fen === 'string' && fen.split(' ')[0]?.split('/').length === rules.boardSize ? fen : '';
+}
+
+function chessTypeStartingPieceIds(variant) {
+  const stored = getChessTypeState()[variant.id];
+  return structuredClone(stored?.startingPieceIds ?? variant.startingPieceIds ?? {});
+}
+
+function rememberChessTypeState() {
+  const state = getChessTypeState();
+  state[currentChessType] = {
+    rules: cloneRules(customRules),
+    startingFen: selectedStartingFen,
+    startingPieceIds: structuredClone(selectedStartingPieceIds),
+  };
+  setChessTypeState(state);
+}
+
+function activateChessType(id) {
+  const variant = chessTypeById(id);
+  if (!variant) return false;
+  const rules = chessTypeRules(variant);
+  if (!rules) return false;
+  currentChessType = id;
+  customRules = rules;
+  selectedStartingFen = chessTypeStartingFen(variant, rules);
+  selectedStartingPieceIds = chessTypeStartingPieceIds(variant);
+  populateCustomRulesForm();
+  updateCustomRulesSummary();
+  savePreferences();
+  return true;
+}
+
+function describeChessType(variant) {
+  const rules = chessTypeRules(variant);
+  const fen = chessTypeStartingFen(variant, rules);
+  const ranged = rules.customPieces.filter((piece) => Boolean(normalizeProjectileConfig(piece.studio?.projectile))).length;
+  const infections = rules.customPieces.filter((piece) => piece.studio?.infection === true).length;
+  return [
+    `Board: ${rules.boardSize}×${rules.boardSize}`,
+    rules.customPieces.length
+      ? `Pieces: ${rules.customPieces.length} custom replacement${rules.customPieces.length === 1 ? '' : 's'} plus standard pieces`
+      : 'Pieces: standard chess army',
+    ranged
+      ? `Projectiles: enabled, ${ranged} ranged piece${ranged === 1 ? '' : 's'} with individual ranges`
+      : `Projectiles: ${rules.projectiles?.enabled ? 'enabled, no ranged pieces configured' : 'disabled'}`,
+    infections ? `Abilities: infection on ${infections} piece${infections === 1 ? '' : 's'}` : 'Abilities: none configured',
+    fen ? 'Starting position: custom saved formation'
+      : rules.boardSize > 8 ? 'Starting position: generated symmetrical formation'
+        : 'Starting position: standard chess',
+  ];
+}
+
+function selectedChessTypeId() {
+  return document.querySelector('#game-mode-select')?.value || currentChessType;
+}
+
+function renderChessTypeDialog() {
+  const select = document.querySelector('#game-mode-select');
+  if (!select) return;
+  select.replaceChildren();
+  for (const id of builtInChessTypeIds) select.add(new Option(chessTypeNames[id], id));
+  const saved = getSavedChessVariants();
+  if (saved.length) {
+    const group = document.createElement('optgroup');
+    group.label = 'Your variants';
+    for (const variant of saved) group.append(new Option(variant.name, variant.id));
+    select.append(group);
+  }
+  if (![...select.options].some((option) => option.value === currentChessType)) currentChessType = 'custom-chess';
+  select.value = currentChessType;
+  renderChessTypeDetails();
+}
+
+function renderChessTypeDetails() {
+  const variant = chessTypeById(selectedChessTypeId());
+  if (!variant) return;
+  const description = document.querySelector('#game-mode-description');
+  const list = document.querySelector('#game-mode-summary-list');
+  if (description) description.textContent = variant.description ?? 'A saved chess variant.';
+  if (list) {
+    list.replaceChildren(...describeChessType(variant).map((text) => {
+      const item = document.createElement('li');
+      item.textContent = text;
+      return item;
+    }));
+  }
+  const nameInput = document.querySelector('#variant-name');
+  if (nameInput && !nameInput.value) nameInput.value = variant.builtIn ? '' : variant.name;
+  const deleteButton = document.querySelector('#variant-delete');
+  if (deleteButton) deleteButton.disabled = Boolean(variant.builtIn);
+  const restoreButton = document.querySelector('#variant-restore');
+  if (restoreButton) restoreButton.disabled = !variant.builtIn;
+  const status = document.querySelector('#game-mode-status');
+  if (status) {
+    status.textContent = variant.builtIn
+      ? 'Built-in chess type. Its configuration is protected until you restore it.'
+      : 'Your saved variant.';
+  }
+}
+
+function updateGameModeSummary() {
+  const element = document.querySelector('#game-mode-summary');
+  if (!element) return;
+  const variant = chessTypeById(currentChessType);
+  const name = variant?.name ?? chessTypeNames[currentChessType] ?? 'Custom Chess';
+  const pieces = customRules.customPieces.length
+    ? `${customRules.customPieces.length} custom pieces`
+    : 'standard pieces';
+  element.textContent = `${name} · ${customRules.boardSize}×${customRules.boardSize} · ${pieces} ↗`;
+}
+
+function newVariantId() {
+  return `variant-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function saveCurrentChessVariant(name) {
+  const saved = getSavedChessVariants();
+  const variant = {
+    id: newVariantId(),
+    name: String(name).trim().slice(0, 40),
+    builtIn: false,
+    description: `Your saved variant with a ${customRules.boardSize}×${customRules.boardSize} board.`,
+    rules: cloneRules(customRules),
+    startingFen: selectedStartingFen,
+    startingPieceIds: structuredClone(selectedStartingPieceIds),
+    createdAt: new Date().toISOString(),
+  };
+  saved.unshift(variant);
+  setSavedChessVariants(saved);
+  currentChessType = variant.id;
+  savePreferences();
+  renderChessTypeDialog();
+  document.querySelector('#game-mode-status').textContent = `Saved "${variant.name}".`;
+}
+
+function exportChessVariant() {
+  const variant = chessTypeById(selectedChessTypeId());
+  if (!variant) return;
+  const rules = chessTypeRules(variant);
+  const data = {
+    name: variant.name,
+    description: variant.description,
+    rules,
+    startingFen: chessTypeStartingFen(variant, rules),
+    startingPieceIds: chessTypeStartingPieceIds(variant),
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${data.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'chess-variant'}.json`;
+  link.click();
+  URL.revokeObjectURL(url);
+  document.querySelector('#game-mode-status').textContent = `Exported "${data.name}".`;
+}
+
+async function importChessVariantFile(file) {
+  if (!file) return;
+  try {
+    const parsed = JSON.parse(await file.text());
+    const entries = Array.isArray(parsed) ? parsed : [parsed];
+    const saved = getSavedChessVariants();
+    let added = 0;
+    for (const entry of entries) {
+      const rules = normalizePositionVariant(entry?.rules ?? entry);
+      if (!rules) continue;
+      const fen = typeof entry.startingFen === 'string' ? entry.startingFen : '';
+      if (fen && fen.split(' ')[0]?.split('/').length !== rules.boardSize) continue;
+      const name = String(entry.name ?? 'Imported variant').trim().slice(0, 40) || 'Imported variant';
+      const startingPieceIds = fen && validPositionPieceIds(fen, entry.startingPieceIds, rules)
+        ? structuredClone(entry.startingPieceIds)
+        : {};
+      saved.unshift({
+        id: newVariantId(),
+        name,
+        builtIn: false,
+        description: String(entry.description ?? 'An imported chess variant.').slice(0, 400),
+        rules,
+        startingFen: fen,
+        startingPieceIds,
+        createdAt: new Date().toISOString(),
+      });
+      added += 1;
+    }
+    setSavedChessVariants(saved);
+    renderChessTypeDialog();
+    document.querySelector('#game-mode-status').textContent = added
+      ? `Imported ${added} variant${added === 1 ? '' : 's'}.`
+      : 'No valid variant was found in that file.';
+  } catch (error) {
+    console.error('Could not import variants:', error);
+    document.querySelector('#game-mode-status').textContent = 'That file is not a valid variant JSON file.';
+  }
+}
+
+document.querySelector('#game-mode-open').addEventListener('click', () => {
+  renderChessTypeDialog();
+  gameModeDialog.showModal();
+});
+document.querySelector('#game-mode-select').addEventListener('change', renderChessTypeDetails);
+document.querySelector('#game-mode-play').addEventListener('click', () => {
+  if (!activateChessType(selectedChessTypeId())) return;
+  gameModeDialog.close();
+  startNewGame();
+});
+document.querySelector('#game-mode-customize').addEventListener('click', () => {
+  if (!activateChessType(selectedChessTypeId())) return;
+  gameModeDialog.close();
+  customRulesDialogContext = 'game';
+  populateCustomRulesForm();
+  customRulesDialog.showModal();
+});
+document.querySelector('#variant-save').addEventListener('click', () => {
+  const name = document.querySelector('#variant-name').value.trim();
+  if (!name) {
+    document.querySelector('#game-mode-status').textContent = 'Enter a variant name before saving.';
+    return;
+  }
+  if (!activateChessType(selectedChessTypeId())) return;
+  saveCurrentChessVariant(name);
+});
+document.querySelector('#variant-duplicate').addEventListener('click', () => {
+  const variant = chessTypeById(selectedChessTypeId());
+  if (!variant) return;
+  const rules = chessTypeRules(variant);
+  const saved = getSavedChessVariants();
+  const copy = {
+    id: newVariantId(),
+    name: `${variant.name} copy`.slice(0, 40),
+    builtIn: false,
+    description: variant.description ?? 'A copy of a saved chess variant.',
+    rules,
+    startingFen: chessTypeStartingFen(variant, rules),
+    startingPieceIds: chessTypeStartingPieceIds(variant),
+    createdAt: new Date().toISOString(),
+  };
+  saved.unshift(copy);
+  setSavedChessVariants(saved);
+  currentChessType = copy.id;
+  savePreferences();
+  renderChessTypeDialog();
+  document.querySelector('#game-mode-status').textContent = `Duplicated as "${copy.name}".`;
+});
+document.querySelector('#variant-delete').addEventListener('click', () => {
+  const id = selectedChessTypeId();
+  const saved = getSavedChessVariants();
+  const index = saved.findIndex((variant) => variant.id === id);
+  if (index < 0) {
+    document.querySelector('#game-mode-status').textContent = 'Built-in chess types cannot be deleted. You can restore their defaults instead.';
+    return;
+  }
+  const [removed] = saved.splice(index, 1);
+  setSavedChessVariants(saved);
+  const state = getChessTypeState();
+  delete state[id];
+  setChessTypeState(state);
+  if (currentChessType === id) currentChessType = 'custom-chess';
+  savePreferences();
+  renderChessTypeDialog();
+  document.querySelector('#game-mode-status').textContent = `Deleted "${removed.name}".`;
+});
+document.querySelector('#variant-restore').addEventListener('click', () => {
+  const id = selectedChessTypeId();
+  const state = getChessTypeState();
+  delete state[id];
+  setChessTypeState(state);
+  if (!activateChessType(id)) return;
+  renderChessTypeDetails();
+  document.querySelector('#game-mode-status').textContent = 'Built-in defaults restored.';
+});
+document.querySelector('#variant-export').addEventListener('click', exportChessVariant);
+document.querySelector('#variant-import').addEventListener('click', () => {
+  document.querySelector('#variant-import-file').click();
+});
+document.querySelector('#variant-import-file').addEventListener('change', (event) => {
+  importChessVariantFile(event.target.files?.[0]);
+  event.target.value = '';
 });
 
 loadPreferences();
