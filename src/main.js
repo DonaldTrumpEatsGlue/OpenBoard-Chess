@@ -19,6 +19,7 @@ const botDirectoryGrid = document.querySelector('#bot-directory-grid');
 const customRulesDialog = document.querySelector('#custom-rules-dialog');
 const positionEditorDialog = document.querySelector('#position-editor-dialog');
 const soundSettingsDialog = document.querySelector('#sound-settings-dialog');
+const displaySettingsDialog = document.querySelector('#display-settings-dialog');
 const onlineDialog = document.querySelector('#online-dialog');
 const accountDialog = document.querySelector('#account-dialog');
 const practiceSetupDialog = document.querySelector('#practice-setup-dialog');
@@ -223,6 +224,7 @@ let lastClockTick = Date.now();
 let clockWarningPlayed = { w: false, b: false };
 let redoMoves = [];
 let audioSettings = JSON.parse(JSON.stringify(defaultAudioSettings));
+let hiddenPanels = { opponentCard: false, moveList: false, insights: false, panelFooter: false };
 let audioUnlocked = false;
 let activeSound = null;
 let onlineSocket = null;
@@ -4317,6 +4319,7 @@ const sidebarSections = {
     title: 'Other',
     items: [
       { icon: '♪', label: 'Sound Settings', action: 'settings' },
+      { icon: '▤', label: 'Display Settings', action: 'display-settings' },
       { icon: '?', label: 'Help & Support', action: 'help' },
     ],
   },
@@ -5507,11 +5510,16 @@ function runSidebarAction(action) {
   else if (action === 'opening-notes') {
     updateGameInsights();
     document.querySelector('#opening-notes-dialog').showModal();
-  }
-  else if (action === 'settings') {
+    } else if (action === 'settings') {
     renderSoundSettings();
     soundSettingsDialog.showModal();
+  } else if (action === 'display-settings') {
+    renderDisplaySettings();
+    displaySettingsDialog.showModal();
   } else if (action === 'coach') {
+    hiddenPanels.insights = false;
+    applyHiddenPanels();
+    savePreferences();
     document.querySelector('.game-insights').scrollIntoView({ behavior: 'smooth', block: 'center' });
     showMessage('Coach notes', 'Move insights appear beside your move history after you play. Try Suggest a Move for a local position hint.');
   } else if (action === 'help') {
@@ -5526,6 +5534,9 @@ document.querySelector('#opening-notes-close').addEventListener('click', () => {
 });
 document.querySelector('#opening-notes-show-board').addEventListener('click', () => {
   document.querySelector('#opening-notes-dialog').close();
+  hiddenPanels.insights = false;
+  applyHiddenPanels();
+  savePreferences();
   document.querySelector('.game-insights').scrollIntoView({ behavior: 'smooth', block: 'center' });
 });
 
@@ -7181,6 +7192,7 @@ function savePreferences() {
       interfaceTheme: interfaceThemeSelect.value,
       sound: soundToggle.checked,
       audioSettings,
+      hiddenPanels,
       customRules,
       selectedStartingFen,
       selectedStartingPieceIds,
@@ -7259,6 +7271,39 @@ soundToggle.addEventListener('change', () => {
   if (!soundToggle.checked) stopActiveSound();
   savePreferences();
 });
+function applyHiddenPanels() {
+  document.body.classList.toggle('hide-opponent-card', hiddenPanels.opponentCard);
+  document.body.classList.toggle('hide-move-list', hiddenPanels.moveList);
+  document.body.classList.toggle('hide-insights', hiddenPanels.insights);
+  document.body.classList.toggle('hide-panel-footer', hiddenPanels.panelFooter);
+}
+
+const displayPanelInputs = {
+  opponentCard: '#show-opponent-card',
+  moveList: '#show-move-list',
+  insights: '#show-opening-insights',
+  panelFooter: '#show-panel-footer',
+};
+
+function renderDisplaySettings() {
+  for (const [key, selector] of Object.entries(displayPanelInputs)) {
+    document.querySelector(selector).checked = !hiddenPanels[key];
+  }
+}
+
+document.querySelector('#display-settings-open').addEventListener('click', () => {
+  renderDisplaySettings();
+  displaySettingsDialog.showModal();
+});
+document.querySelector('#close-display-settings').addEventListener('click', () => displaySettingsDialog.close());
+document.querySelector('#display-settings-done').addEventListener('click', () => displaySettingsDialog.close());
+for (const [key, selector] of Object.entries(displayPanelInputs)) {
+  document.querySelector(selector).addEventListener('change', (event) => {
+    hiddenPanels[key] = !event.target.checked;
+    applyHiddenPanels();
+    savePreferences();
+  });
+}
 document.querySelector('#sound-settings-open').addEventListener('click', () => {
   renderSoundSettings();
   soundSettingsDialog.showModal();
@@ -8583,6 +8628,14 @@ function loadPreferences() {
     if (!errors.length) selectedStartingFen = saved.selectedStartingFen;
   }
   if (typeof saved.sound === 'boolean') soundToggle.checked = saved.sound;
+  const savedHidden = saved.hiddenPanels ?? {};
+  hiddenPanels = {
+    opponentCard: savedHidden.opponentCard === true,
+    moveList: savedHidden.moveList === true,
+    insights: savedHidden.insights === true,
+    panelFooter: savedHidden.panelFooter === true,
+  };
+  applyHiddenPanels();
   const savedAudio = saved.audioSettings ?? {};
   const savedEventSettings = savedAudio.events ?? {};
   audioSettings = {

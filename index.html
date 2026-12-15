@@ -225,7 +225,10 @@
             <div class="privacy-note"><span aria-hidden="true">◉</span><p><strong>Private by design</strong><br />Your game stays on this device.</p></div>
             <p class="engine-note">Stockfish powers standard-chess opponents. Custom variants use a separate rules-aware search. Engine skill presets are not calibrated ratings.</p>
             <label class="sound-setting"><input type="checkbox" id="sound-toggle" checked /> Move sounds</label>
-            <button type="button" class="sound-settings-open" id="sound-settings-open">Sound settings</button>
+            <div class="panel-footer-buttons">
+              <button type="button" class="sound-settings-open" id="sound-settings-open">Sound settings</button>
+              <button type="button" class="sound-settings-open" id="display-settings-open">Display settings</button>
+            </div>
           </div>
         </aside>
       </main>
@@ -971,6 +974,20 @@
         </aside>
       </div>
     </dialog>
+    <dialog id="display-settings-dialog" aria-labelledby="display-settings-title">
+      <div class="directory-header">
+        <div><p class="eyebrow">DISPLAY PREFERENCES</p><h2 id="display-settings-title">Display settings</h2></div>
+        <button class="directory-close" id="close-display-settings" type="button" aria-label="Close display settings">×</button>
+      </div>
+      <div class="sound-settings-controls">
+        <label class="rule-toggle"><input type="checkbox" id="show-opponent-card" checked /><span><strong>Opponent card</strong><small>Hides the bot name, difficulty, and estimated Elo card.</small></span></label>
+        <label class="rule-toggle"><input type="checkbox" id="show-move-list" checked /><span><strong>Move list</strong><small>Hides the move history beside the board.</small></span></label>
+        <label class="rule-toggle"><input type="checkbox" id="show-opening-insights" checked /><span><strong>Opening &amp; move notes</strong><small>Hides the opening name and quick move feedback card.</small></span></label>
+        <label class="rule-toggle"><input type="checkbox" id="show-panel-footer" checked /><span><strong>Info footer</strong><small>Hides the privacy note, engine note, and sound controls.</small></span></label>
+      </div>
+      <p class="editor-note">Untick a panel to hide it. Your choice is saved on this device.</p>
+      <button class="primary-button sound-settings-done" id="display-settings-done" type="button">Done</button>
+    </dialog>
     <dialog id="sound-settings-dialog" aria-labelledby="sound-settings-title">
       <div class="directory-header">
         <div><p class="eyebrow">AUDIO PREFERENCES</p><h2 id="sound-settings-title">Sound settings</h2></div>
@@ -998,6 +1015,6 @@
     <script defer src="./src/profile-utils.js?v=1"></script>
     <script defer src="./src/position-setup.js?v=1"></script>
     <script defer src="./src/premove-moves.js?v=2"></script>
-    <script defer src="./src/main.js?v=97"></script>
+    <script defer src="./src/main.js?v=98"></script>
   </body>
 </html>
