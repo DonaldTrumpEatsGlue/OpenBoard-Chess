@@ -73,6 +73,11 @@ function createAccount(username, verified = false, countryCode = null) {
     online_wins: 0,
     online_draws: 0,
     online_losses: 0,
+    online_chaos_elo: 1200,
+    online_chaos_games: 0,
+    online_chaos_wins: 0,
+    online_chaos_draws: 0,
+    online_chaos_losses: 0,
     password: 'test-password-123',
     email_confirmed_at: verified ? new Date().toISOString() : null,
     confirmed_at: verified ? new Date().toISOString() : null,
@@ -683,8 +688,20 @@ before(async () => {
       black.online_games += 1;
       const whiteResult = whiteScore === 1 ? 'win' : whiteScore === 0 ? 'loss' : 'draw';
       const blackResult = whiteScore === 0 ? 'win' : whiteScore === 1 ? 'loss' : 'draw';
-      white[`online_${whiteResult === 'win' ? 'wins' : whiteResult === 'loss' ? 'losses' : 'draws'}`] += 1;
-      black[`online_${blackResult === 'win' ? 'wins' : blackResult === 'loss' ? 'losses' : 'draws'}`] += 1;
+      const whiteResultField = whiteResult === 'win' ? 'wins' : whiteResult === 'loss' ? 'losses' : 'draws';
+      const blackResultField = blackResult === 'win' ? 'wins' : blackResult === 'loss' ? 'losses' : 'draws';
+      white[`online_${whiteResultField}`] += 1;
+      black[`online_${blackResultField}`] += 1;
+      if (requestBody.p_chaos) {
+        const whiteChaosExpected = 1 / (1 + (10 ** ((black.online_chaos_elo - white.online_chaos_elo) / 400)));
+        const blackChaosExpected = 1 - whiteChaosExpected;
+        white.online_chaos_elo = Math.max(100, Math.round(white.online_chaos_elo + (32 * (whiteScore - whiteChaosExpected))));
+        black.online_chaos_elo = Math.max(100, Math.round(black.online_chaos_elo + (32 * ((1 - whiteScore) - blackChaosExpected))));
+        white.online_chaos_games += 1;
+        black.online_chaos_games += 1;
+        white[`online_chaos_${whiteResultField}`] += 1;
+        black[`online_chaos_${blackResultField}`] += 1;
+      }
       ratedGameRequests.push(requestBody);
       onlineGameHistory.push({
         id: requestBody.p_game_id,
@@ -696,9 +713,16 @@ before(async () => {
         pgn: requestBody.p_pgn,
         createdAt: new Date().toISOString(),
       });
+      const ratingFields = (account) => ({
+        username: account.username,
+        online_elo: account.online_elo,
+        online_games: account.online_games,
+        online_chaos_elo: account.online_chaos_elo,
+        online_chaos_games: account.online_chaos_games,
+      });
       response.writeHead(200).end(JSON.stringify({
-        white: { username: white.username, online_elo: white.online_elo, online_games: white.online_games },
-        black: { username: black.username, online_elo: black.online_elo, online_games: black.online_games },
+        white: ratingFields(white),
+        black: ratingFields(black),
       }));
       return;
     }
@@ -802,6 +826,11 @@ before(async () => {
               online_wins: account.online_wins,
               online_draws: account.online_draws,
               online_losses: account.online_losses,
+              online_chaos_elo: account.online_chaos_elo,
+              online_chaos_games: account.online_chaos_games,
+              online_chaos_wins: account.online_chaos_wins,
+              online_chaos_draws: account.online_chaos_draws,
+              online_chaos_losses: account.online_chaos_losses,
             }]
           : []));
         return;
@@ -824,6 +853,11 @@ before(async () => {
             online_wins: profile.online_wins,
             online_draws: profile.online_draws,
             online_losses: profile.online_losses,
+            online_chaos_elo: profile.online_chaos_elo,
+            online_chaos_games: profile.online_chaos_games,
+            online_chaos_wins: profile.online_chaos_wins,
+            online_chaos_draws: profile.online_chaos_draws,
+            online_chaos_losses: profile.online_chaos_losses,
           }]
         : []));
       return;
@@ -898,6 +932,7 @@ test('database schema reserves usernames and keeps social data behind server-onl
   assert.match(schema, /openboard_load_online_game_history\(p_user_id uuid\)/i);
   assert.match(schema, /grant execute on function public\.openboard_send_direct_message\(uuid, text, text\) to service_role/i);
   assert.match(schema, /online_elo integer not null default 1200/i);
+  assert.match(schema, /online_chaos_elo integer not null default 1200/i);
   assert.match(schema, /openboard_set_profile_country\(p_user_id uuid, p_country_code text\)/i);
   assert.match(schema, /openboard_update_profile\(/i);
   assert.match(schema, /openboard_block_user\(/i);
@@ -1118,6 +1153,11 @@ test('public player profiles show online ratings but never expose account emails
     onlineWins: 0,
     onlineDraws: 0,
     onlineLosses: 0,
+    onlineChaosElo: 1200,
+    onlineChaosGames: 0,
+    onlineChaosWins: 0,
+    onlineChaosDraws: 0,
+    onlineChaosLosses: 0,
   });
   assert.equal(JSON.stringify(publicProfile.body).includes('@example.test'), false);
   const viewedOwnProfile = await getJson(profileUrl, token);
@@ -1259,10 +1299,14 @@ test('completed online games update both player ratings and records exactly once
     assert.equal(whiteProfile.body.onlineElo, 1216);
     assert.equal(whiteProfile.body.onlineGames, 1);
     assert.equal(whiteProfile.body.onlineWins, 1);
+    assert.equal(whiteProfile.body.onlineChaosElo, 1200);
+    assert.equal(whiteProfile.body.onlineChaosGames, 0);
     assert.equal(blackProfile.body.onlineElo, 1184);
     assert.equal(blackProfile.body.onlineGames, 1);
+    assert.equal(blackProfile.body.onlineChaosGames, 0);
     assert.equal(blackProfile.body.onlineLosses, 1);
     assert.equal(ratedGameRequests.length, 1);
+    assert.equal(ratedGameRequests[0].p_chaos, false);
     assert.equal(ratedGameRequests[0].p_room_code, room.code);
     assert.match(ratedGameRequests[0].p_game_id, /^[0-9a-f-]{36}$/i);
     assert.match(ratedGameRequests[0].p_pgn, /e4/);
@@ -1280,6 +1324,98 @@ test('completed online games update both player ratings and records exactly once
     assert.equal(whiteHistory.body[0].playerColor, 'w');
     assert.match(whiteHistory.body[0].pgn, /e4/);
     assert.match(whiteHistory.body[0].pgn, /^\[OpenboardVariant "/m);
+  } finally {
+    white.close();
+    black.close();
+  }
+});
+
+test('completed Chaos Chess games update separate Chaos Elo ratings', async () => {
+  const whiteToken = createAccount('ChaosRatingWhite');
+  const blackToken = createAccount('ChaosRatingBlack');
+  const white = await connectWithAccessToken(whiteToken, 'ChaosRatingWhite');
+  const black = await connectWithAccessToken(blackToken, 'ChaosRatingBlack');
+  const chaosFen = '5r3k2r5/18/18/18/18/9p8/18/18/18/18/18/18/9P8/18/18/18/18/5R3K2R5 w KQkq - 0 1';
+  const chaosVariant = {
+    boardSize: 18,
+    noDraws: false,
+    pieceMovements: {
+      p: { w: ['p'], b: ['p'] },
+      n: { w: ['n'], b: ['n'] },
+      b: { w: ['b'], b: ['b'] },
+      r: { w: ['r'], b: ['r'] },
+      q: { w: ['q'], b: ['q'] },
+    },
+    customPieces: [{
+      id: 'chaos-unit0',
+      name: 'Chaos Unit 0',
+      symbol: 'R',
+      replaces: 'r',
+      color: 'both',
+      movements: ['r'],
+      studio: {
+        vectors: [
+          { dx: 1, dy: 0, mode: 'both' },
+          { dx: -1, dy: 0, mode: 'both' },
+          { dx: 0, dy: 1, mode: 'both' },
+          { dx: 0, dy: -1, mode: 'both' },
+        ],
+        movementType: 'slide',
+        captureMode: 'both',
+        range: 3,
+        mirror: false,
+        jump: false,
+        promotion: false,
+        projectile: false,
+        infection: false,
+        infectionArea: 'square',
+        crush: false,
+      },
+    }],
+  };
+  try {
+    const room = await request(white, {
+      type: 'create-room',
+      lobbyName: 'Rated Chaos game',
+      variant: chaosVariant,
+      initialFen: chaosFen,
+      initialPieceIds: { f1: 'chaos-unit0', m18: 'chaos-unit0' },
+    });
+    assert.equal(room.type, 'room-created', room.message);
+    const whiteStart = waitForMessage(white, (message) => message.type === 'game-start');
+    const blackStart = request(black, { type: 'join-room', code: room.code });
+    await Promise.all([whiteStart, blackStart]);
+
+    const whiteMove = waitForMessage(white, (message) => message.type === 'move');
+    const blackMove = waitForMessage(black, (message) => message.type === 'move');
+    white.send(JSON.stringify({ type: 'move', from: 'f1', to: 'f4' }));
+    await Promise.all([whiteMove, blackMove]);
+
+    const whiteResigned = waitForMessage(white, (message) => message.type === 'resigned');
+    const whiteUpdated = waitForMessage(white, (message) => message.type === 'rating-updated');
+    const blackUpdated = waitForMessage(black, (message) => message.type === 'rating-updated');
+    black.send(JSON.stringify({ type: 'resign' }));
+    await Promise.all([whiteResigned, whiteUpdated, blackUpdated]);
+
+    const whiteProfileUrl = new URL(endpoint);
+    whiteProfileUrl.protocol = 'http:';
+    whiteProfileUrl.pathname = '/profiles/chaosratingwhite';
+    const blackProfileUrl = new URL(whiteProfileUrl);
+    blackProfileUrl.pathname = '/profiles/chaosratingblack';
+    const [whiteProfile, blackProfile] = await Promise.all([
+      getJson(whiteProfileUrl),
+      getJson(blackProfileUrl),
+    ]);
+    assert.equal(whiteProfile.body.onlineElo, 1216);
+    assert.equal(whiteProfile.body.onlineGames, 1);
+    assert.equal(whiteProfile.body.onlineChaosElo, 1216);
+    assert.equal(whiteProfile.body.onlineChaosGames, 1);
+    assert.equal(whiteProfile.body.onlineChaosWins, 1);
+    assert.equal(blackProfile.body.onlineElo, 1184);
+    assert.equal(blackProfile.body.onlineChaosElo, 1184);
+    assert.equal(blackProfile.body.onlineChaosGames, 1);
+    assert.equal(blackProfile.body.onlineChaosLosses, 1);
+    assert.equal(ratedGameRequests.at(-1).p_chaos, true);
   } finally {
     white.close();
     black.close();
@@ -3070,6 +3206,11 @@ test('player search and account identity remain usable before optional profile m
       onlineWins: 0,
       onlineDraws: 0,
       onlineLosses: 0,
+      onlineChaosElo: 1200,
+      onlineChaosGames: 0,
+      onlineChaosWins: 0,
+      onlineChaosDraws: 0,
+      onlineChaosLosses: 0,
     });
     const viewedOwnProfile = await getJson(socialUrl('/profiles/LegacyProfileUser'), token);
     assert.equal(viewedOwnProfile.status, 200);

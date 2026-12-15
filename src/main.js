@@ -487,12 +487,13 @@ function recordAcademyExerciseAttempt(correct) {
   updateAcademyProgressDisplay();
 }
 
-function offlineRatingKey() {
-  return authUsername ? authUsername.toLowerCase() : 'guest';
+function offlineRatingKey(track = '') {
+  const account = authUsername ? authUsername.toLowerCase() : 'guest';
+  return track === 'chaos' ? `${account}:chaos` : account;
 }
 
-function getOfflineRating() {
-  const saved = offlineRatings[offlineRatingKey()];
+function getOfflineRating(track = '') {
+  const saved = offlineRatings[offlineRatingKey(track)];
   if (!saved || !Number.isInteger(saved.rating) || saved.rating < 100
     || !['games', 'wins', 'draws', 'losses'].every((field) => Number.isInteger(saved[field]) && saved[field] >= 0)) {
     return { rating: 1200, games: 0, wins: 0, draws: 0, losses: 0 };
@@ -500,19 +501,26 @@ function getOfflineRating() {
   return saved;
 }
 
-function recordOfflineRating(score) {
-  if (offlineRatingRecorded || onlineMode || onlineSpectating || analysisMode || puzzleMode || practiceGame) return;
-  const current = getOfflineRating();
+function applyOfflineRating(score, track = '') {
+  const current = getOfflineRating(track);
   const opponentRating = bots[difficultySelect.value]?.elo ?? 1200;
   const expected = 1 / (1 + (10 ** ((opponentRating - current.rating) / 400)));
   const rating = Math.max(100, Math.round(current.rating + (32 * (score - expected))));
   const result = score === 1 ? 'wins' : score === 0.5 ? 'draws' : 'losses';
-  offlineRatings[offlineRatingKey()] = {
+  const updated = {
     ...current,
     rating,
     games: current.games + 1,
     [result]: current[result] + 1,
   };
+  offlineRatings[offlineRatingKey(track)] = updated;
+  return updated;
+}
+
+function recordOfflineRating(score) {
+  if (offlineRatingRecorded || onlineMode || onlineSpectating || analysisMode || puzzleMode || practiceGame) return;
+  applyOfflineRating(score);
+  if (isChaosRules(customRules)) applyOfflineRating(score, 'chaos');
   offlineRatingRecorded = true;
   try {
     localStorage.setItem(offlineRatingStorageKey, JSON.stringify(offlineRatings));
@@ -3761,10 +3769,21 @@ function renderPlayerProfile(profile, isOwnProfile = false) {
   const ratingLabel = games < 10 ? `Provisional · ${games} rated ${games === 1 ? 'game' : 'games'}` : `${games} rated games`;
   document.querySelector('#profile-online-record').textContent =
     `${profile.onlineWins}-${profile.onlineDraws}-${profile.onlineLosses} · ${ratingLabel}`;
+  const chaosGames = Number(profile.onlineChaosGames) || 0;
+  document.querySelector('#profile-online-chaos-elo').textContent = chaosGames
+    ? Number(profile.onlineChaosElo).toLocaleString()
+    : 'Unrated';
+  const chaosRatingLabel = chaosGames < 10
+    ? `Provisional · ${chaosGames} rated ${chaosGames === 1 ? 'game' : 'games'}`
+    : `${chaosGames} rated games`;
+  document.querySelector('#profile-online-chaos-record').textContent =
+    `${profile.onlineChaosWins ?? 0}-${profile.onlineChaosDraws ?? 0}-${profile.onlineChaosLosses ?? 0} · ${chaosRatingLabel}`;
   const offlineCard = document.querySelector('#profile-offline-rating-card');
+  const offlineChaosCard = document.querySelector('#profile-offline-chaos-rating-card');
   const showOffline = isOwnProfile && Boolean(authUsername)
     && profile.username.toLowerCase() === authUsername.toLowerCase();
   offlineCard.hidden = !showOffline;
+  offlineChaosCard.hidden = !showOffline;
   if (showOffline) {
     const offline = getOfflineRating();
     document.querySelector('#profile-offline-elo').textContent = offline.rating.toLocaleString();
@@ -3773,6 +3792,13 @@ function renderPlayerProfile(profile, isOwnProfile = false) {
       : `${offline.games} rated games`;
     document.querySelector('#profile-offline-record').textContent =
       `${offline.wins}-${offline.draws}-${offline.losses} · ${offlineRatingLabel}`;
+    const offlineChaos = getOfflineRating('chaos');
+    document.querySelector('#profile-offline-chaos-elo').textContent = offlineChaos.rating.toLocaleString();
+    const offlineChaosRatingLabel = offlineChaos.games < 10
+      ? `Provisional · ${offlineChaos.games} rated ${offlineChaos.games === 1 ? 'game' : 'games'}`
+      : `${offlineChaos.games} rated games`;
+    document.querySelector('#profile-offline-chaos-record').textContent =
+      `${offlineChaos.wins}-${offlineChaos.draws}-${offlineChaos.losses} · ${offlineChaosRatingLabel}`;
   }
   card.hidden = false;
 }
@@ -4785,6 +4811,7 @@ const sidebarSections = {
   other: {
     title: 'Other',
     items: [
+      { icon: '📣', label: 'Announcements', action: 'announcements' },
       { icon: '♪', label: 'Sound Settings', action: 'settings' },
       { icon: '▤', label: 'Display Settings', action: 'display-settings' },
       { icon: '?', label: 'Help & Support', action: 'help' },
@@ -5101,6 +5128,113 @@ async function requestSocialApi(path, method = 'GET', body) {
   return result;
 }
 
+const announcementSeenStorageKey = 'openboard-announcements-seen-v1';
+const announcements = Array.isArray(window.OpenboardAnnouncements)
+  ? window.OpenboardAnnouncements.filter((entry) => entry && typeof entry.id === 'string'
+    && typeof entry.title === 'string')
+  : [];
+
+function getSeenAnnouncementIds() {
+  try {
+    const seen = JSON.parse(localStorage.getItem(announcementSeenStorageKey) || '[]');
+    return Array.isArray(seen) ? seen.filter((id) => typeof id === 'string') : [];
+  } catch (error) {
+    console.error('Could not load seen announcements:', error);
+    return [];
+  }
+}
+
+function getUnseenAnnouncements() {
+  const seen = new Set(getSeenAnnouncementIds());
+  return announcements.filter((entry) => !seen.has(entry.id));
+}
+
+function updateAnnouncementBadge() {
+  const badge = document.querySelector('[data-social-badge="announcements"]');
+  if (!badge) return;
+  const count = getUnseenAnnouncements().length;
+  badge.hidden = count === 0;
+  badge.textContent = count > 9 ? '9+' : String(count);
+  badge.setAttribute('aria-label', `${count} unread announcements`);
+}
+
+function markAnnouncementsSeen() {
+  try {
+    localStorage.setItem(announcementSeenStorageKey, JSON.stringify(announcements.map((entry) => entry.id)));
+  } catch (error) {
+    console.error('Could not save seen announcements:', error);
+  }
+  updateAnnouncementBadge();
+}
+
+function renderAnnouncementItems(listElement, entries, emptyMessage) {
+  listElement.replaceChildren();
+  if (!entries.length) {
+    const empty = document.createElement('li');
+    empty.className = 'social-empty';
+    empty.textContent = emptyMessage;
+    listElement.append(empty);
+    return;
+  }
+  for (const entry of entries) {
+    const card = document.createElement('li');
+    card.className = 'announcement-card';
+    const heading = document.createElement('div');
+    heading.className = 'announcement-heading';
+    const title = document.createElement('strong');
+    title.textContent = entry.title;
+    const time = document.createElement('time');
+    if (entry.date) time.dateTime = entry.date;
+    time.textContent = entry.date || '';
+    heading.append(title, time);
+    card.append(heading);
+    if (Array.isArray(entry.changes) && entry.changes.length) {
+      const changes = document.createElement('ul');
+      changes.className = 'announcement-changes';
+      for (const change of entry.changes) {
+        const item = document.createElement('li');
+        item.textContent = String(change);
+        changes.append(item);
+      }
+      card.append(changes);
+    }
+    listElement.append(card);
+  }
+}
+
+function openAnnouncementsDialog() {
+  renderAnnouncementItems(
+    document.querySelector('#announcements-dialog-list'),
+    announcements,
+    'No announcements yet.',
+  );
+  const dialog = document.querySelector('#announcements-dialog');
+  if (!dialog.open) dialog.showModal();
+  markAnnouncementsSeen();
+}
+
+function dismissAnnouncementPopup() {
+  markAnnouncementsSeen();
+  const dialog = document.querySelector('#announcement-popup-dialog');
+  if (dialog.open) dialog.close();
+}
+
+function showAnnouncementPopup() {
+  const unseen = getUnseenAnnouncements();
+  if (!unseen.length) return;
+  const dialog = document.querySelector('#announcement-popup-dialog');
+  if (dialog.open) return;
+  renderAnnouncementItems(
+    document.querySelector('#announcement-popup-list'),
+    unseen,
+    'No announcements yet.',
+  );
+  document.querySelector('#announcement-popup-lead').textContent = unseen.length === 1
+    ? 'Openboard has a new update. Take a quick look.'
+    : `Openboard has ${unseen.length} new updates. Take a quick look.`;
+  dialog.showModal();
+}
+
 function showSocialView(viewName) {
   document.querySelectorAll('.social-panel-view').forEach((view) => {
     view.hidden = view.dataset.socialView !== viewName;
@@ -5111,6 +5245,7 @@ function showSocialView(viewName) {
     friends: 'Friends',
     messages: 'Messages',
     notifications: 'Notifications',
+    announcements: 'Announcements',
     settings: 'Settings',
   })[viewName] || 'Social';
 }
@@ -5788,6 +5923,16 @@ function openGameHistory() {
 }
 
 async function refreshSocialPanel() {
+  if (activeSocialPanel === 'announcements') {
+    renderAnnouncementItems(
+      document.querySelector('#social-announcements-list'),
+      announcements,
+      'No announcements yet.',
+    );
+    document.querySelector('#social-panel-status').textContent = '';
+    markAnnouncementsSeen();
+    return;
+  }
   if (!authSession?.access_token) {
     document.querySelectorAll('.social-panel-view').forEach((view) => { view.hidden = true; });
     document.querySelector('#social-signed-out').hidden = false;
@@ -5989,6 +6134,8 @@ function runSidebarAction(action) {
     savePreferences();
     document.querySelector('.game-insights').scrollIntoView({ behavior: 'smooth', block: 'center' });
     showMessage('Coach notes', 'Move insights appear beside your move history after you play. Try Suggest a Move for a local position hint.');
+  } else if (action === 'announcements') {
+    openAnnouncementsDialog();
   } else if (action === 'help') {
     showMessage('Openboard help', 'Choose a menu section to find bots, online games, puzzles, move analysis, variants, and player profiles.');
   } else if (action === 'coming-soon') {
@@ -8097,6 +8244,19 @@ document.querySelectorAll('[data-social-panel]').forEach((button) => {
   button.addEventListener('click', () => openSocialPanel(button.dataset.socialPanel));
 });
 document.querySelector('#social-panel-close').addEventListener('click', closeSocialPanel);
+document.querySelector('#announcements-close').addEventListener('click', () => {
+  document.querySelector('#announcements-dialog').close();
+});
+document.querySelector('#announcements-done').addEventListener('click', () => {
+  document.querySelector('#announcements-dialog').close();
+});
+document.querySelector('#announcement-popup-close').addEventListener('click', dismissAnnouncementPopup);
+document.querySelector('#announcement-popup-dismiss').addEventListener('click', dismissAnnouncementPopup);
+document.querySelector('#announcement-popup-dialog').addEventListener('cancel', markAnnouncementsSeen);
+document.querySelector('#announcement-popup-all').addEventListener('click', () => {
+  dismissAnnouncementPopup();
+  openAnnouncementsDialog();
+});
 document.querySelector('#social-refresh').addEventListener('click', refreshSocialPanel);
 document.querySelector('#social-signin').addEventListener('click', () => openAccountDialog('signin'));
 document.querySelector('#friend-request-form').addEventListener('submit', (event) => {
@@ -11915,3 +12075,6 @@ if (!game) {
   renderBoard();
   startNewGame();
 }
+
+updateAnnouncementBadge();
+showAnnouncementPopup();

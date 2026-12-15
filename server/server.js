@@ -929,6 +929,10 @@ function roomPlayerProfiles(room) {
         && Number.isInteger(player.onlineElo)
         ? player.onlineElo
         : null,
+      ...(Number.isInteger(player.onlineChaosGames) && player.onlineChaosGames > 0
+        && Number.isInteger(player.onlineChaosElo)
+        ? { onlineChaosElo: player.onlineChaosElo }
+        : {}),
     };
   }
   return profiles;
@@ -1192,6 +1196,7 @@ async function authenticateAccessToken(accessToken) {
   profileUrl.searchParams.set('id', `eq.${user.id}`);
   let profile = null;
   for (const fields of [
+    'username,country_code,online_elo,online_games,online_chaos_elo,online_chaos_games',
     'username,country_code,online_elo,online_games',
     'username,country_code',
     'username',
@@ -1214,6 +1219,8 @@ async function authenticateAccessToken(accessToken) {
     countryCode: profile.country_code || null,
     onlineElo: Number.isInteger(profile.online_elo) ? profile.online_elo : null,
     onlineGames: Number.isInteger(profile.online_games) ? profile.online_games : null,
+    onlineChaosElo: Number.isInteger(profile.online_chaos_elo) ? profile.online_chaos_elo : null,
+    onlineChaosGames: Number.isInteger(profile.online_chaos_games) ? profile.online_chaos_games : null,
   };
 }
 
@@ -1283,7 +1290,8 @@ async function createAccountWithCountry({ username, email, password, countryCode
   return { status: response.status, result };
 }
 
-const publicProfileFields = 'id,username,country_code,bio,avatar_data,online_elo,online_games,online_wins,online_draws,online_losses';
+const publicProfileBaseFields = 'id,username,country_code,bio,avatar_data,online_elo,online_games,online_wins,online_draws,online_losses';
+const publicProfileFields = `${publicProfileBaseFields},online_chaos_elo,online_chaos_games,online_chaos_wins,online_chaos_draws,online_chaos_losses`;
 
 function isMissingProfileColumnError(error) {
   return error?.code === '42703'
@@ -1315,14 +1323,17 @@ async function requestProfileRows(profileUrl, headers, failureMessage = 'Could n
 async function loadProfile(queryName, queryValue) {
   const profileUrl = new URL(`${supabaseUrl}/rest/v1/profiles`);
   profileUrl.searchParams.set(queryName, `eq.${queryValue}`);
-  profileUrl.searchParams.set('select', publicProfileFields);
   const headers = { apikey: supabaseAnonKey };
-  let { rows, missingColumns } = await requestProfileRows(profileUrl, headers);
-  if (missingColumns) {
-    profileUrl.searchParams.set('select', 'username');
-    ({ rows } = await requestProfileRows(profileUrl, headers));
+  let rows = null;
+  for (const fields of [publicProfileFields, publicProfileBaseFields, 'username']) {
+    profileUrl.searchParams.set('select', fields);
+    const result = await requestProfileRows(profileUrl, headers);
+    if (!result.missingColumns) {
+      rows = result.rows;
+      break;
+    }
   }
-  const [profile] = rows;
+  const [profile] = rows || [];
   if (!profile) return null;
   return {
     ...(profile.id ? { id: profile.id } : {}),
@@ -1335,6 +1346,11 @@ async function loadProfile(queryName, queryValue) {
     onlineWins: profile.online_wins ?? 0,
     onlineDraws: profile.online_draws ?? 0,
     onlineLosses: profile.online_losses ?? 0,
+    onlineChaosElo: profile.online_chaos_elo ?? 1200,
+    onlineChaosGames: profile.online_chaos_games ?? 0,
+    onlineChaosWins: profile.online_chaos_wins ?? 0,
+    onlineChaosDraws: profile.online_chaos_draws ?? 0,
+    onlineChaosLosses: profile.online_chaos_losses ?? 0,
   };
 }
 
@@ -1463,6 +1479,7 @@ async function recordOnlineResult(room, whiteScore, termination) {
         p_room_code: room.code,
         p_pgn: pgnWithVariantMetadata(room),
         p_termination: historyTermination,
+        p_chaos: isChaosPresetVariant(room.variant),
       }),
       signal: AbortSignal.timeout(5000),
     });
@@ -1473,6 +1490,8 @@ async function recordOnlineResult(room, whiteScore, termination) {
       if (!currentSlot) continue;
       if (Number.isInteger(result?.online_elo)) room.players[currentSlot].onlineElo = result.online_elo;
       if (Number.isInteger(result?.online_games)) room.players[currentSlot].onlineGames = result.online_games;
+      if (Number.isInteger(result?.online_chaos_elo)) room.players[currentSlot].onlineChaosElo = result.online_chaos_elo;
+      if (Number.isInteger(result?.online_chaos_games)) room.players[currentSlot].onlineChaosGames = result.online_chaos_games;
     }
     broadcast(room, { type: 'rating-updated', playerProfiles: roomPlayerProfiles(room) });
   } catch (error) {
@@ -1793,8 +1812,18 @@ async function handleMessage(socket, player, rawMessage) {
           accountId: player.identity.id,
           onlineElo: player.identity.onlineElo,
           onlineGames: player.identity.onlineGames,
+          onlineChaosElo: player.identity.onlineChaosElo,
+          onlineChaosGames: player.identity.onlineChaosGames,
         },
-        b: { socket: null, name: 'Black', accountId: null, onlineElo: null, onlineGames: null },
+        b: {
+          socket: null,
+          name: 'Black',
+          accountId: null,
+          onlineElo: null,
+          onlineGames: null,
+          onlineChaosElo: null,
+          onlineChaosGames: null,
+        },
       },
       spectators: new Set(),
       playerChat: [],
@@ -1888,6 +1917,8 @@ async function handleMessage(socket, player, rawMessage) {
     room.players[color].accountId = player.identity.id;
     room.players[color].onlineElo = player.identity.onlineElo;
     room.players[color].onlineGames = player.identity.onlineGames;
+    room.players[color].onlineChaosElo = player.identity.onlineChaosElo;
+    room.players[color].onlineChaosGames = player.identity.onlineChaosGames;
     room.expiresAt = Date.now() + roomLifetimeMs;
     player.room = room;
     player.color = color;

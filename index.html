@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#17231f" />
     <meta name="description" content="A free, original chess game with a built-in local AI opponent." />
     <title>Openboard — Play Chess</title>
-    <link rel="stylesheet" href="./src/style.css?v=65" />
+    <link rel="stylesheet" href="./src/style.css?v=66" />
   </head>
   <body>
     <div id="app">
@@ -59,6 +59,9 @@
             </button>
             <button class="social-dock-button" type="button" data-social-panel="notifications" aria-label="Notifications" aria-expanded="false" title="Notifications">
               <span aria-hidden="true">♢</span><span class="social-dock-badge" data-social-badge="notifications" hidden></span>
+            </button>
+            <button class="social-dock-button" type="button" data-social-panel="announcements" aria-label="Announcements" aria-expanded="false" title="Announcements">
+              <span aria-hidden="true">📣</span><span class="social-dock-badge" data-social-badge="announcements" hidden></span>
             </button>
             <button class="social-dock-button" type="button" data-social-panel="settings" aria-label="Settings" aria-expanded="false" title="Settings">
               <span aria-hidden="true">⚙</span>
@@ -287,6 +290,8 @@
           <div class="profile-rating-grid">
             <div class="profile-rating"><span>ONLINE ELO · ESTIMATE</span><strong id="profile-online-elo">1200</strong><small id="profile-online-record">Provisional · 0 games</small></div>
             <div class="profile-rating" id="profile-offline-rating-card"><span>OFFLINE ELO · THIS DEVICE</span><strong id="profile-offline-elo">1200</strong><small id="profile-offline-record">Estimated from local bot games</small></div>
+            <div class="profile-rating" id="profile-online-chaos-rating-card"><span>ONLINE CHAOS CHESS ELO · ESTIMATE</span><strong id="profile-online-chaos-elo">1200</strong><small id="profile-online-chaos-record">Provisional · 0 games</small></div>
+            <div class="profile-rating" id="profile-offline-chaos-rating-card"><span>OFFLINE CHAOS CHESS ELO · THIS DEVICE</span><strong id="profile-offline-chaos-elo">1200</strong><small id="profile-offline-chaos-record">Estimated from local Chaos Chess games</small></div>
           </div>
           <form class="profile-country-form" id="profile-country-form" hidden>
             <label for="profile-country-select">Profile settings</label>
@@ -351,6 +356,10 @@
 
         <section class="social-panel-view" data-social-view="notifications" hidden>
           <ul class="social-list" id="social-notifications-list"></ul>
+        </section>
+
+        <section class="social-panel-view announcement-view" data-social-view="announcements" hidden>
+          <ul class="announcement-list" id="social-announcements-list"></ul>
         </section>
 
         <section class="social-panel-view social-settings-view" data-social-view="settings" hidden>
@@ -1007,6 +1016,26 @@
       <p class="editor-note sound-attribution">Sound files are loaded locally from the project's Audio folder.</p>
       <button class="primary-button sound-settings-done" id="sound-settings-done" type="button">Done</button>
     </dialog>
+    <dialog id="announcements-dialog" class="announcements-dialog" aria-labelledby="announcements-title">
+      <div class="announcement-dialog-header">
+        <div><p class="eyebrow">WHAT'S NEW</p><h2 id="announcements-title">Announcements</h2></div>
+        <button class="directory-close" id="announcements-close" type="button" aria-label="Close announcements">×</button>
+      </div>
+      <ul class="announcement-list" id="announcements-dialog-list"></ul>
+      <button class="primary-button announcement-done" id="announcements-done" type="button">Close</button>
+    </dialog>
+    <dialog id="announcement-popup-dialog" class="announcement-popup" aria-labelledby="announcement-popup-title">
+      <div class="announcement-dialog-header">
+        <div><p class="eyebrow">NEW UPDATE</p><h2 id="announcement-popup-title">What's new in Openboard</h2></div>
+        <button class="directory-close" id="announcement-popup-close" type="button" aria-label="Close update popup">×</button>
+      </div>
+      <p id="announcement-popup-lead">Openboard has new changes. Take a quick look.</p>
+      <ul class="announcement-list" id="announcement-popup-list"></ul>
+      <div class="announcement-popup-actions">
+        <button class="secondary-button" id="announcement-popup-all" type="button">See all announcements</button>
+        <button class="primary-button" id="announcement-popup-dismiss" type="button">Got it</button>
+      </div>
+    </dialog>
     <script defer src="./src/sound-manifest.js"></script>
     <script defer src="./src/piece-theme.js"></script>
     <script defer src="./src/game-insights.js"></script>
@@ -1019,6 +1048,7 @@
     <script defer src="./src/profile-utils.js?v=1"></script>
     <script defer src="./src/position-setup.js?v=1"></script>
     <script defer src="./src/premove-moves.js?v=2"></script>
-    <script defer src="./src/main.js?v=112"></script>
+    <script defer src="./src/announcements.js?v=1"></script>
+    <script defer src="./src/main.js?v=113"></script>
   </body>
 </html>

@@ -13,6 +13,11 @@ create table if not exists public.profiles (
   online_wins integer not null default 0 check (online_wins >= 0),
   online_draws integer not null default 0 check (online_draws >= 0),
   online_losses integer not null default 0 check (online_losses >= 0),
+  online_chaos_elo integer not null default 1200 check (online_chaos_elo >= 100),
+  online_chaos_games integer not null default 0 check (online_chaos_games >= 0),
+  online_chaos_wins integer not null default 0 check (online_chaos_wins >= 0),
+  online_chaos_draws integer not null default 0 check (online_chaos_draws >= 0),
+  online_chaos_losses integer not null default 0 check (online_chaos_losses >= 0),
   created_at timestamptz not null default now(),
   constraint profiles_username_format check (username ~ '^[A-Za-z0-9_]{3,20}$')
 );
@@ -28,7 +33,12 @@ alter table public.profiles
   add column if not exists online_games integer not null default 0 check (online_games >= 0),
   add column if not exists online_wins integer not null default 0 check (online_wins >= 0),
   add column if not exists online_draws integer not null default 0 check (online_draws >= 0),
-  add column if not exists online_losses integer not null default 0 check (online_losses >= 0);
+  add column if not exists online_losses integer not null default 0 check (online_losses >= 0),
+  add column if not exists online_chaos_elo integer not null default 1200 check (online_chaos_elo >= 100),
+  add column if not exists online_chaos_games integer not null default 0 check (online_chaos_games >= 0),
+  add column if not exists online_chaos_wins integer not null default 0 check (online_chaos_wins >= 0),
+  add column if not exists online_chaos_draws integer not null default 0 check (online_chaos_draws >= 0),
+  add column if not exists online_chaos_losses integer not null default 0 check (online_chaos_losses >= 0);
 
 alter table public.profiles alter column online_elo set default 1200;
 
@@ -802,6 +812,7 @@ grant execute on function public.openboard_update_profile(uuid, text, text, text
 grant execute on function public.openboard_block_user(uuid, text, boolean) to service_role;
 
 drop function if exists public.settle_openboard_rated_game(uuid, uuid, numeric);
+drop function if exists public.settle_openboard_rated_game(uuid, uuid, numeric, uuid, text, text, text);
 create or replace function public.settle_openboard_rated_game(
   p_white_id uuid,
   p_black_id uuid,
@@ -809,7 +820,8 @@ create or replace function public.settle_openboard_rated_game(
   p_game_id uuid,
   p_room_code text,
   p_pgn text,
-  p_termination text
+  p_termination text,
+  p_chaos boolean
 )
 returns jsonb
 language plpgsql
@@ -823,6 +835,12 @@ declare
   black_expected numeric;
   new_white_rating integer;
   new_black_rating integer;
+  chaos_white_rating integer;
+  chaos_black_rating integer;
+  white_chaos_expected numeric;
+  black_chaos_expected numeric;
+  new_white_chaos_rating integer;
+  new_black_chaos_rating integer;
   white_result text;
   black_result text;
   inserted_game_id uuid;
@@ -832,7 +850,8 @@ begin
     or p_game_id is null
     or p_room_code is null or p_room_code !~ '^[A-Z0-9]{6}$'
     or p_pgn is null or char_length(p_pgn) > 100000
-    or p_termination is null or p_termination not in ('checkmate', 'resignation', 'draw') then
+    or p_termination is null or p_termination not in ('checkmate', 'resignation', 'draw')
+    or p_chaos is null then
     raise exception 'invalid_rated_game';
   end if;
 
@@ -872,31 +891,69 @@ begin
   white_result := case when p_white_score = 1 then 'win' when p_white_score = 0 then 'loss' else 'draw' end;
   black_result := case when p_white_score = 0 then 'win' when p_white_score = 1 then 'loss' else 'draw' end;
 
-  update public.profiles
-  set online_elo = new_white_rating,
-      online_games = online_games + 1,
-      online_wins = online_wins + case when white_result = 'win' then 1 else 0 end,
-      online_draws = online_draws + case when white_result = 'draw' then 1 else 0 end,
-      online_losses = online_losses + case when white_result = 'loss' then 1 else 0 end
-  where id = p_white_id;
+  if p_chaos then
+    select online_chaos_elo into chaos_white_rating from public.profiles where id = p_white_id;
+    select online_chaos_elo into chaos_black_rating from public.profiles where id = p_black_id;
+    if chaos_white_rating is null or chaos_black_rating is null then
+      raise exception 'rated_player_profile_missing';
+    end if;
+    white_chaos_expected := 1 / (1 + power(10::numeric, (chaos_black_rating - chaos_white_rating)::numeric / 400));
+    black_chaos_expected := 1 - white_chaos_expected;
+    new_white_chaos_rating := greatest(100, round(chaos_white_rating + 32 * (p_white_score - white_chaos_expected))::integer);
+    new_black_chaos_rating := greatest(100, round(chaos_black_rating + 32 * ((1 - p_white_score) - black_chaos_expected))::integer);
 
-  update public.profiles
-  set online_elo = new_black_rating,
-      online_games = online_games + 1,
-      online_wins = online_wins + case when black_result = 'win' then 1 else 0 end,
-      online_draws = online_draws + case when black_result = 'draw' then 1 else 0 end,
-      online_losses = online_losses + case when black_result = 'loss' then 1 else 0 end
-  where id = p_black_id;
+    update public.profiles
+    set online_elo = new_white_rating,
+        online_games = online_games + 1,
+        online_wins = online_wins + case when white_result = 'win' then 1 else 0 end,
+        online_draws = online_draws + case when white_result = 'draw' then 1 else 0 end,
+        online_losses = online_losses + case when white_result = 'loss' then 1 else 0 end,
+        online_chaos_elo = new_white_chaos_rating,
+        online_chaos_games = online_chaos_games + 1,
+        online_chaos_wins = online_chaos_wins + case when white_result = 'win' then 1 else 0 end,
+        online_chaos_draws = online_chaos_draws + case when white_result = 'draw' then 1 else 0 end,
+        online_chaos_losses = online_chaos_losses + case when white_result = 'loss' then 1 else 0 end
+    where id = p_white_id;
+
+    update public.profiles
+    set online_elo = new_black_rating,
+        online_games = online_games + 1,
+        online_wins = online_wins + case when black_result = 'win' then 1 else 0 end,
+        online_draws = online_draws + case when black_result = 'draw' then 1 else 0 end,
+        online_losses = online_losses + case when black_result = 'loss' then 1 else 0 end,
+        online_chaos_elo = new_black_chaos_rating,
+        online_chaos_games = online_chaos_games + 1,
+        online_chaos_wins = online_chaos_wins + case when black_result = 'win' then 1 else 0 end,
+        online_chaos_draws = online_chaos_draws + case when black_result = 'draw' then 1 else 0 end,
+        online_chaos_losses = online_chaos_losses + case when black_result = 'loss' then 1 else 0 end
+    where id = p_black_id;
+  else
+    update public.profiles
+    set online_elo = new_white_rating,
+        online_games = online_games + 1,
+        online_wins = online_wins + case when white_result = 'win' then 1 else 0 end,
+        online_draws = online_draws + case when white_result = 'draw' then 1 else 0 end,
+        online_losses = online_losses + case when white_result = 'loss' then 1 else 0 end
+    where id = p_white_id;
+
+    update public.profiles
+    set online_elo = new_black_rating,
+        online_games = online_games + 1,
+        online_wins = online_wins + case when black_result = 'win' then 1 else 0 end,
+        online_draws = online_draws + case when black_result = 'draw' then 1 else 0 end,
+        online_losses = online_losses + case when black_result = 'loss' then 1 else 0 end
+    where id = p_black_id;
+  end if;
 
   return jsonb_build_object(
-    'white', (select jsonb_build_object('username', username, 'online_elo', online_elo, 'online_games', online_games, 'online_wins', online_wins, 'online_draws', online_draws, 'online_losses', online_losses) from public.profiles where id = p_white_id),
-    'black', (select jsonb_build_object('username', username, 'online_elo', online_elo, 'online_games', online_games, 'online_wins', online_wins, 'online_draws', online_draws, 'online_losses', online_losses) from public.profiles where id = p_black_id)
+    'white', (select jsonb_build_object('username', username, 'online_elo', online_elo, 'online_games', online_games, 'online_wins', online_wins, 'online_draws', online_draws, 'online_losses', online_losses, 'online_chaos_elo', online_chaos_elo, 'online_chaos_games', online_chaos_games, 'online_chaos_wins', online_chaos_wins, 'online_chaos_draws', online_chaos_draws, 'online_chaos_losses', online_chaos_losses) from public.profiles where id = p_white_id),
+    'black', (select jsonb_build_object('username', username, 'online_elo', online_elo, 'online_games', online_games, 'online_wins', online_wins, 'online_draws', online_draws, 'online_losses', online_losses, 'online_chaos_elo', online_chaos_elo, 'online_chaos_games', online_chaos_games, 'online_chaos_wins', online_chaos_wins, 'online_chaos_draws', online_chaos_draws, 'online_chaos_losses', online_chaos_losses) from public.profiles where id = p_black_id)
   );
 end;
 $$;
 
-revoke all on function public.settle_openboard_rated_game(uuid, uuid, numeric, uuid, text, text, text) from public, anon, authenticated;
-grant execute on function public.settle_openboard_rated_game(uuid, uuid, numeric, uuid, text, text, text) to service_role;
+revoke all on function public.settle_openboard_rated_game(uuid, uuid, numeric, uuid, text, text, text, boolean) from public, anon, authenticated;
+grant execute on function public.settle_openboard_rated_game(uuid, uuid, numeric, uuid, text, text, text, boolean) to service_role;
 
 create or replace function public.claim_openboard_username()
 returns trigger
