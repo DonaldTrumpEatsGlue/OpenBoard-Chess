@@ -207,9 +207,9 @@
     },
     {
       slug: 'anvil', name: 'Anvil', symbol: 'V', replaces: 'q',
-      description: 'Creeps one square orthogonally and hammers an enemy two squares away in a straight line.',
-      movement: 'One orthogonal step', ability: 'Heavy shot, 2 squares, straight lines',
-      vectors: orth, movementType: 'step', range: 1,
+      description: 'A heavy block that moves one square along a rank or file. When it captures, the slam destroys enemy pieces next to the victim along a rank or file. Its stone shot reaches two squares straight.',
+      movement: 'One square along a rank or file', ability: 'Slam: captures crush enemy neighbours; stone shot, 2 squares, straight lines',
+      vectors: orth, movementType: 'step', range: 1, crush: true,
       projectile: shot('stone', 2, 'straight'),
     },
     {
@@ -378,6 +378,7 @@
     promotion: design.promotion === true,
     projectile: design.projectile ?? false,
     infection: design.infection === true,
+    crush: design.crush === true,
     parts: design.parts ?? null,
     replaces: design.replaces ?? 'n',
     color: 'both',

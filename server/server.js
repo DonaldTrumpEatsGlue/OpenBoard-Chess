@@ -132,6 +132,7 @@ function normalizeStudioMovement(value) {
     promotion: value.promotion === true,
     projectile: normalizeProjectileConfig(value.projectile) ?? false,
     infection: value.infection === true,
+    crush: value.crush === true,
   };
 }
 
@@ -429,6 +430,30 @@ function roomApplyInfections(room, color, square, definition = null) {
   }
 }
 
+function roomOrthogonalSquares(square) {
+  const file = square.charCodeAt(0) - 97;
+  const rank = Number(square[1]);
+  const squares = [];
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const neighbor = roomSquareName(file + dx, rank + dy);
+    if (neighbor) squares.push(neighbor);
+  }
+  return squares;
+}
+
+// Anvil slam: a capture destroys enemy pieces directly next to the victim on
+// the same rank or file. Kings are never crushed.
+function roomApplyCrush(room, color, square, definition = null) {
+  if (definition?.studio?.crush !== true) return;
+  for (const neighbor of roomOrthogonalSquares(square)) {
+    const target = room.chess.get(neighbor);
+    if (!target || target.color === color || target.type === 'k') continue;
+    room.chess.remove(neighbor);
+    room.customMovementBySquare.delete(neighbor);
+    room.customPieceBySquare.delete(neighbor);
+  }
+}
+
 function roomProjectileTargets(room, square) {
   const targets = new Set();
   const piece = room.chess.get(square);
@@ -633,7 +658,10 @@ function makeRoomMove(room, from, to, promotion, simulate = false) {
     return null;
   }
   room.infectedSquares = new Set();
-  if (move.captured && !simulate) roomApplyInfections(room, piece.color, move.to, customDefinition);
+  if (move.captured && !simulate) {
+    roomApplyCrush(room, piece.color, move.to, customDefinition);
+    roomApplyInfections(room, piece.color, move.to, customDefinition);
+  }
   return move;
 }
 
@@ -2097,9 +2125,12 @@ async function handleMessage(socket, player, rawMessage) {
       send(socket, { type: 'error', message: 'The server rejected that projectile shot.' });
       return;
     }
+    const shooterDefinition = room.variant.customPieces.find((candidate) =>
+      candidate.id === room.customPieceBySquare.get(from));
     room.chess.remove(to);
     room.customMovementBySquare.delete(to);
     room.customPieceBySquare.delete(to);
+    roomApplyCrush(room, player.color, to, shooterDefinition);
     room.infectedSquares = new Set();
     roomPassTurn(room);
     room.expiresAt = Date.now() + roomLifetimeMs;

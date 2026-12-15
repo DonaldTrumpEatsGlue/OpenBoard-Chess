@@ -767,6 +767,10 @@ function makeGameMove(move, prevalidated = false) {
   }
   infectedSquares = new Set();
   if (result.captured) applyInfections(result.color, result.to);
+  const crushed = result.captured && pieceHasCrush(result.to)
+    ? applyCrush(result.color, result.to)
+    : [];
+  if (crushed.length) result.crushed = crushed;
   gamePositionSnapshots.push({
     fen: game.fen(),
     pieceIds: Object.fromEntries(customPieceBySquare),
@@ -1389,6 +1393,7 @@ function updateCustomRulesSummary() {
   pieces.push(customRules.noDraws ? 'no draws' : 'draws allowed');
   if (customRules.projectiles?.enabled) pieces.push('projectiles');
   if (hasInfectionPiece()) pieces.push('infections');
+  if (hasCrushPiece()) pieces.push('slam');
   updateGameModeSummary();
   const summary = `${pieces.join(' · ')} ↗`;
   document.querySelector('#custom-rules-summary').textContent = summary;
@@ -1660,6 +1665,7 @@ function studioMovementPatterns(piece) {
     promotion: piece.promotion === true,
     projectile: normalizeProjectileConfig(piece.projectile) ?? false,
     infection: piece.infection === true,
+    crush: piece.crush === true,
   };
 }
 
@@ -2042,6 +2048,39 @@ function applyInfections(capturingColor, square) {
   return converted;
 }
 
+function pieceHasCrush(square) {
+  const definition = customPieceDefinition(customPieceBySquare.get(square));
+  return definition?.studio?.crush === true;
+}
+
+function hasCrushPiece() {
+  return customRules.customPieces.some((candidate) => candidate.studio?.crush === true);
+}
+
+function orthogonalNeighbors(square) {
+  const { file, rank } = squareCoordinates(square);
+  const size = game.board().length;
+  return [[1, 0], [-1, 0], [0, 1], [0, -1]]
+    .map(([dx, dy]) => squareForCoordinates(file + dx, rank + dy, size))
+    .filter(Boolean);
+}
+
+// Anvil slam: a capture destroys enemy pieces directly next to the victim on
+// the same rank or file. Kings are never crushed.
+function applyCrush(capturingColor, square) {
+  const crushed = [];
+  for (const neighbor of orthogonalNeighbors(square)) {
+    const target = game.get(neighbor);
+    if (!target || target.color === capturingColor || target.type === 'k') continue;
+    game.remove(neighbor);
+    if (typeof game.setCustomMovement === 'function') game.setCustomMovement(neighbor, null);
+    customMovementBySquare.delete(neighbor);
+    customPieceBySquare.delete(neighbor);
+    crushed.push({ square: neighbor, type: target.type });
+  }
+  return crushed;
+}
+
 function restoreStudioMovements() {
   game.clearCustomMovements();
   for (const [square, id] of customPieceBySquare) {
@@ -2217,12 +2256,26 @@ function projectileActionScore(shot) {
   if (!shooter || !victim) return -Infinity;
   const movementSnapshot = new Map(customMovementBySquare);
   const pieceSnapshot = new Map(customPieceBySquare);
+  const crushed = [];
+  let crushedValue = 0;
   let score = -Infinity;
   try {
     game.remove(shot.to);
     if (typeof game.setCustomMovement === 'function') game.setCustomMovement(shot.to, null);
     customMovementBySquare.delete(shot.to);
     customPieceBySquare.delete(shot.to);
+    if (pieceHasCrush(shot.from)) {
+      for (const neighbor of orthogonalNeighbors(shot.to)) {
+        const target = game.get(neighbor);
+        if (!target || target.color === shooter.color || target.type === 'k') continue;
+        crushed.push({ square: neighbor, piece: target });
+        crushedValue += pieceValues[target.type] ?? 0;
+        game.remove(neighbor);
+        if (typeof game.setCustomMovement === 'function') game.setCustomMovement(neighbor, null);
+        customMovementBySquare.delete(neighbor);
+        customPieceBySquare.delete(neighbor);
+      }
+    }
     if (!variantIsInCheck(shooter.color)) {
       game.passTurn();
       legalMoveCache.clear();
@@ -2231,12 +2284,16 @@ function projectileActionScore(shot) {
       if (typeof game.undoPassTurn === 'function') game.undoPassTurn();
       else game.passTurn();
     }
+    if (Number.isFinite(score)) score += crushedValue;
   } finally {
     customMovementBySquare = movementSnapshot;
     customPieceBySquare = pieceSnapshot;
     if (game.get(shot.to) !== victim) {
       game.remove(shot.to);
       game.put(victim, shot.to);
+    }
+    for (const entry of crushed) {
+      if (!game.get(entry.square)) game.put(entry.piece, entry.square);
     }
     restoreStudioMovements();
     legalMoveCache.clear();
@@ -2285,17 +2342,19 @@ function performProjectileShot(from, to) {
   const shooter = game.get(from);
   const victim = game.get(to);
   if (!shooter || !victim || victim.color === shooter.color) return false;
+  const shooterCrushes = pieceHasCrush(from);
   pushGameState({ type: 'shot', from, to, piece: shooter.type, captured: victim.type });
   game.remove(to);
   if (typeof game.setCustomMovement === 'function') game.setCustomMovement(to, null);
   customMovementBySquare.delete(to);
   customPieceBySquare.delete(to);
+  const crushed = shooterCrushes ? applyCrush(shooter.color, to) : [];
   infectedSquares = new Set();
   game.passTurn();
   // The turn handoff is also the clock handoff: stop charging the shooter now.
   lastClockTick = Date.now();
   legalMoveCache.clear();
-  return true;
+  return { crushed };
 }
 
 function fireProjectile(from, to) {
@@ -2307,7 +2366,8 @@ function fireProjectile(from, to) {
   const shooter = game.get(from);
   if (!victim || !shooter || victim.color === shooter.color) return false;
   const projectileType = pieceProjectileConfig(from)?.type ?? 'bolt';
-  if (!performProjectileShot(from, to)) return false;
+  const shotResult = performProjectileShot(from, to);
+  if (!shotResult) return false;
   recordProjectileShot(from, to, victim.type, shooter);
   fireMode = false;
   selectedSquare = null;
@@ -2315,7 +2375,10 @@ function fireProjectile(from, to) {
   if (onlineMode) onlineSocket.send(JSON.stringify({ type: 'shot', from, to }));
   playSound('capture');
   updateGameState();
-  const note = `Projectile fired at ${to}. The ${victim.color === 'w' ? 'white' : 'black'} ${String(victim.type).toUpperCase()} was removed.`;
+  const slamNote = shotResult.crushed?.length
+    ? ` Slam! The Anvil crushed ${shotResult.crushed.length} enemy piece${shotResult.crushed.length === 1 ? '' : 's'} next to ${to}.`
+    : '';
+  const note = `Projectile fired at ${to}. The ${victim.color === 'w' ? 'white' : 'black'} ${String(victim.type).toUpperCase()} was removed.${slamNote}`;
   if (!onlineMode && !analysisMode && startBotTurn(note)) {
     playProjectileAnimation(from, to, projectileType);
     return true;
@@ -2333,13 +2396,17 @@ function botFireProjectile(action) {
   const victim = game.get(action.to);
   if (!shooter || !victim || victim.color === shooter.color) return false;
   const projectileType = pieceProjectileConfig(action.from)?.type ?? 'bolt';
-  if (!performProjectileShot(action.from, action.to)) return false;
+  const shotResult = performProjectileShot(action.from, action.to);
+  if (!shotResult) return false;
   recordProjectileShot(action.from, action.to, victim.type, shooter);
   fireMode = false;
   selectedSquare = null;
   legalTargets = [];
   playSound('capture');
-  finishBotTurn(`The engine fired a ${projectileType} projectile at ${action.to} and removed your ${String(victim.type).toUpperCase()}.`);
+  const slamNote = shotResult.crushed?.length
+    ? ` Its slam also crushed ${shotResult.crushed.length} enemy piece${shotResult.crushed.length === 1 ? '' : 's'} next to ${action.to}.`
+    : '';
+  finishBotTurn(`The engine fired a ${projectileType} projectile at ${action.to} and removed your ${String(victim.type).toUpperCase()}.${slamNote}`);
   playProjectileAnimation(action.from, action.to, projectileType);
   return true;
 }
@@ -2711,7 +2778,13 @@ function playMove(from, to, promotion = 'q', customPromotionId = null) {
   updateGameState();
   if (practiceMode && practiceCoachAuto && practiceMoveNeedsExplanation(appliedMove)) updatePracticeCoach('human');
   else if (practiceMode && practiceCoachAuto && practiceCoachFrequency === 'every') updatePracticeCoach('human');
-  if (!startBotTurn()) renderBoard();
+  const slamNote = appliedMove.crushed?.length
+    ? `Slam! The Anvil crushed ${appliedMove.crushed.length} enemy piece${appliedMove.crushed.length === 1 ? '' : 's'} next to ${to}.`
+    : '';
+  if (!startBotTurn(slamNote)) {
+    renderBoard();
+    if (slamNote && !isCheck() && !isGameOver()) gameMessage.textContent = slamNote;
+  }
   return appliedMove;
 }
 
@@ -6133,7 +6206,7 @@ function applyOnlineMove(message) {
   }
   if (onlineDrawOfferDialog.open) onlineDrawOfferDialog.close();
   if (message.fen && game.fen() !== message.fen) {
-    if (hasInfectionPiece() || customRules.projectiles?.enabled) {
+    if (hasInfectionPiece() || hasCrushPiece() || customRules.projectiles?.enabled) {
       if (!game.load(message.fen)) {
         updateOnlineStatus('The server position could not be loaded. Disconnect and rejoin this room.');
         return;
@@ -6301,7 +6374,7 @@ function restoreOnlinePosition(message) {
     }
     if (!Array.isArray(message.moves)) configureStartingPosition();
     if (message.fen && game.fen() !== message.fen) {
-      if (!(customRules.projectiles?.enabled || hasInfectionPiece())
+      if (!(customRules.projectiles?.enabled || hasInfectionPiece() || hasCrushPiece())
         || !game.load(message.fen)) {
         throw new Error('The restored game does not match the room server position.');
       }
