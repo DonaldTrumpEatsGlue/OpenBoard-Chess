@@ -4684,7 +4684,39 @@ function selectOnlineTab(tab) {
   if (!friendsSelected) requestPublicRooms();
 }
 
+function supportedOnlineBoardSize() {
+  return isChaosRules(customRules) && Number(customRules.boardSize) === chaosArmySize ? chaosArmySize : 8;
+}
+
+function onlineLobbyStartingSetup() {
+  const boardSize = supportedOnlineBoardSize();
+  const rowMatches = (fen) => typeof fen === 'string' && fen
+    && fen.split(' ')[0]?.split('/').length === boardSize;
+  const pieceIds = (ids) => (ids && typeof ids === 'object' ? ids : {});
+  if (rowMatches(lobbyStartingFen)) {
+    return { fen: lobbyStartingFen, pieceIds: pieceIds(lobbyStartingPieceIds), custom: lobbyStartingFen !== standardStartingFen };
+  }
+  if (rowMatches(selectedStartingFen)) {
+    return { fen: selectedStartingFen, pieceIds: pieceIds(selectedStartingPieceIds), custom: selectedStartingFen !== standardStartingFen };
+  }
+  if (isChaosRules(customRules) && boardSize === chaosArmySize) {
+    const presetArmy = chaosArmySetup();
+    return { fen: presetArmy.fen, pieceIds: presetArmy.pieceIds, custom: false, preset: true };
+  }
+  return { fen: standardStartingFen, pieceIds: {}, custom: false };
+}
+
+function updateOnlineStartingPositionSummary() {
+  const setup = onlineLobbyStartingSetup();
+  const element = document.querySelector('#online-position-summary');
+  if (!element) return;
+  element.textContent = setup.custom
+    ? 'Custom starting position ready ↗'
+    : setup.preset ? 'Chaos Chess starting army ↗' : 'Standard starting position ↗';
+}
+
 function openOnlineDialog(tab = 'friends') {
+  updateOnlineStartingPositionSummary();
   selectOnlineTab(tab);
   onlineDialog.showModal();
 }
@@ -6389,6 +6421,7 @@ function restoreOnlinePosition(message) {
     activeInitialPieceIds = message.initialPieceIds && typeof message.initialPieceIds === 'object'
       ? structuredClone(message.initialPieceIds)
       : {};
+    lobbyStartingFen = activeInitialFen;
     lobbyStartingPieceIds = structuredClone(activeInitialPieceIds);
     startNewGame();
     if (Array.isArray(message.moves)) {
@@ -6509,6 +6542,7 @@ function handleOnlineMessage(socket, message) {
     activeInitialPieceIds = message.initialPieceIds && typeof message.initialPieceIds === 'object'
       ? structuredClone(message.initialPieceIds)
       : {};
+    lobbyStartingFen = activeInitialFen;
     lobbyStartingPieceIds = structuredClone(activeInitialPieceIds);
     currentOnlineGameId = message.gameId || null;
     if (message.playerProfiles?.w?.id) {
@@ -6944,24 +6978,13 @@ async function connectToOnlineRoom(action, roomCode = null, roomPassword = '') {
       document.querySelector('#online-lobby-password').focus();
       return;
     }
-    const presetArmy = chaosLobby ? chaosArmySetup() : null;
-    const selectedFenMatches = typeof selectedStartingFen === 'string' && selectedStartingFen
-      && selectedStartingFen.split(' ')[0]?.split('/').length === customRules.boardSize;
-    const selectedPieceIds = selectedStartingPieceIds && typeof selectedStartingPieceIds === 'object'
-      ? selectedStartingPieceIds
-      : {};
-    const lobbyFen = lobbyStartingFen ?? (selectedFenMatches
-      ? selectedStartingFen
-      : presetArmy?.fen || standardStartingFen);
-    const lobbyPieceIds = lobbyStartingPieceIds ?? (selectedFenMatches
-      ? selectedPieceIds
-      : presetArmy && lobbyFen === presetArmy.fen ? presetArmy.pieceIds : selectedPieceIds);
+    const lobbySetup = onlineLobbyStartingSetup();
     pendingRequest = {
       type: action === 'create-public' ? 'create-public-room' : 'create-room',
       lobbyName,
       variant: customRules,
-      initialFen: lobbyFen,
-      initialPieceIds: lobbyPieceIds,
+      initialFen: lobbySetup.fen,
+      initialPieceIds: lobbySetup.pieceIds,
       password: document.querySelector('#online-password-enabled').checked
         ? document.querySelector('#online-lobby-password').value
         : '',
@@ -7064,6 +7087,9 @@ function finishDisconnectOnlineGame(socket = onlineSocket, preserveCompletedGame
   setOnlineCreatePending(false);
   if (socket?.readyState === WebSocket.OPEN) socket.close(1000, 'Left the online lobby.');
   setOnlineGameState(false, false, preserveCompletedGame);
+  lobbyStartingFen = null;
+  lobbyStartingPieceIds = null;
+  updateOnlineStartingPositionSummary();
   document.querySelector('#online-invite').hidden = true;
   updateOnlineStatus('Disconnected. You are back on the main chess screen.');
   if (!preserveCompletedGame) startNewGame();
@@ -7211,20 +7237,37 @@ function startNewGame() {
     : '');
   const presetArmy = requestedSize === 8 ? null : presetArmyFor(customRules);
   const customSizeFen = requestedSize === 8 ? '' : sizeStartingFen(selectedStartingFen);
-  const configuredStartingFen = requestedSize === 8
-    ? onlineMode
-      ? activeInitialFen || lobbyStartingFen || selectedStartingFen || standardStartingFen
-      : selectedStartingFen || standardStartingFen
-    : customSizeFen || presetArmy?.fen || standardStartingFen;
-  const configuredStartingPieceIds = requestedSize === 8
-    ? onlineMode
-      ? activeInitialPieceIds || lobbyStartingPieceIds || selectedStartingPieceIds
-      : selectedStartingPieceIds
-    : customSizeFen
-      ? structuredClone(selectedStartingPieceIds)
-      : presetArmy && configuredStartingFen === presetArmy.fen
-        ? structuredClone(presetArmy.pieceIds)
-        : configuredStartingFen !== standardStartingFen ? structuredClone(selectedStartingPieceIds) : {};
+  let configuredStartingFen;
+  let configuredStartingPieceIds;
+  if (onlineMode) {
+    if (sizeStartingFen(activeInitialFen)) {
+      configuredStartingFen = activeInitialFen;
+      configuredStartingPieceIds = structuredClone(activeInitialPieceIds ?? {});
+    } else if (sizeStartingFen(lobbyStartingFen)) {
+      configuredStartingFen = lobbyStartingFen;
+      configuredStartingPieceIds = structuredClone(lobbyStartingPieceIds ?? {});
+    } else if (sizeStartingFen(selectedStartingFen)) {
+      configuredStartingFen = selectedStartingFen;
+      configuredStartingPieceIds = structuredClone(selectedStartingPieceIds ?? {});
+    } else if (presetArmy) {
+      configuredStartingFen = presetArmy.fen;
+      configuredStartingPieceIds = structuredClone(presetArmy.pieceIds);
+    } else {
+      configuredStartingFen = standardStartingFen;
+      configuredStartingPieceIds = {};
+    }
+  } else {
+    configuredStartingFen = requestedSize === 8
+      ? selectedStartingFen || standardStartingFen
+      : customSizeFen || presetArmy?.fen || standardStartingFen;
+    configuredStartingPieceIds = requestedSize === 8
+      ? selectedStartingPieceIds
+      : customSizeFen
+        ? structuredClone(selectedStartingPieceIds)
+        : presetArmy && configuredStartingFen === presetArmy.fen
+          ? structuredClone(presetArmy.pieceIds)
+          : configuredStartingFen !== standardStartingFen ? structuredClone(selectedStartingPieceIds) : {};
+  }
   if (requestedSize !== activeBoardSize) {
     game = requestedSize === 8 ? new Chess() : new window.OpenboardLargeChess(requestedSize);
     activeBoardSize = requestedSize;
@@ -9008,20 +9051,30 @@ function openPositionEditor(context = 'game') {
   positionEditorRedo = [];
   positionEditorLastValidation = null;
   positionEditorBoardSize = context === 'online'
-    ? 8
+    ? supportedOnlineBoardSize()
     : (playableBoardSizes.includes(Number(customRules.boardSize)) ? Number(customRules.boardSize) : 8);
-  const presetArmy = context === 'online' ? null : presetArmyFor(customRules);
+  const onlinePresetArmy = context === 'online'
+    && positionEditorBoardSize === chaosArmySize && isChaosRules(customRules)
+    ? chaosArmySetup()
+    : null;
+  const presetArmy = context === 'online' ? onlinePresetArmy : presetArmyFor(customRules);
+  const fenMatchesEditor = (fen) => typeof fen === 'string' && fen
+    && fen.split(' ')[0]?.split('/').length === positionEditorBoardSize;
   const preferredFen = context === 'online'
-    ? lobbyStartingFen ?? selectedStartingFen
+    ? [onlineMode ? activeInitialFen : '', lobbyStartingFen, selectedStartingFen].find(fenMatchesEditor) || ''
     : selectedStartingFen;
-  const hasPreferredFen = Boolean(preferredFen)
-    && preferredFen.split(' ')[0]?.split('/').length === positionEditorBoardSize;
+  const hasPreferredFen = Boolean(preferredFen) && fenMatchesEditor(preferredFen);
   const presetFen = presetArmy && positionEditorBoardSize === chaosArmySize ? presetArmy : null;
   const selectedFen = hasPreferredFen
     ? preferredFen
     : presetFen ? presetFen.fen : defaultPositionFen(positionEditorBoardSize);
+  const onlinePreferredIds = (preferredFen === activeInitialFen && onlineMode
+    ? activeInitialPieceIds
+    : preferredFen === lobbyStartingFen
+      ? lobbyStartingPieceIds
+      : selectedStartingPieceIds) ?? {};
   const selectedPieceIds = context === 'online'
-    ? lobbyStartingPieceIds ?? selectedStartingPieceIds
+    ? hasPreferredFen ? onlinePreferredIds : presetFen ? presetFen.pieceIds : selectedStartingPieceIds
     : hasPreferredFen ? selectedStartingPieceIds : presetFen ? presetFen.pieceIds : selectedStartingPieceIds;
   setPositionEditorFen(selectedFen, selectedPieceIds, { allowResize: true });
   document.querySelector('#position-editor-status').textContent = '';
@@ -9069,8 +9122,7 @@ function applyPositionEditor() {
     }
     lobbyStartingFen = fen;
     lobbyStartingPieceIds = structuredClone(positionEditorPieceIds);
-    document.querySelector('#online-position-summary').textContent =
-      fen === standardStartingFen ? 'Standard starting position ↗' : 'Custom starting position ready ↗';
+    updateOnlineStartingPositionSummary();
   } else {
     selectedStartingFen = fen === standardStartingFen ? '' : fen;
     selectedStartingPieceIds = structuredClone(positionEditorPieceIds);
@@ -9262,8 +9314,7 @@ document.querySelector('#position-use-lobby').addEventListener('click', () => {
   if (errors.length || !fen) return;
   lobbyStartingFen = fen;
   lobbyStartingPieceIds = structuredClone(positionEditorPieceIds);
-  document.querySelector('#online-position-summary').textContent =
-    fen === standardStartingFen ? 'Standard starting position ↗' : 'Custom starting position ready ↗';
+  updateOnlineStartingPositionSummary();
   positionEditorDialog.close();
   openOnlineDialog('friends');
 });
@@ -9285,7 +9336,9 @@ document.querySelector('#position-clear').addEventListener('click', () => {
 });
 document.querySelector('#position-reset').addEventListener('click', () => {
   savePositionEditorUndo();
-  const presetArmy = positionEditorContext !== 'online' ? presetArmyFor(customRules) : null;
+  const presetArmy = positionEditorContext === 'online'
+    ? (positionEditorBoardSize === chaosArmySize && isChaosRules(customRules) ? chaosArmySetup() : null)
+    : presetArmyFor(customRules);
   if (presetArmy && positionEditorSize() === chaosArmySize) {
     setPositionEditorFen(presetArmy.fen, presetArmy.pieceIds);
   } else {
@@ -9825,8 +9878,13 @@ function activateChessType(id) {
   customRules = rules;
   selectedStartingFen = chessTypeStartingFen(variant, rules);
   selectedStartingPieceIds = chessTypeStartingPieceIds(variant);
+  if (!onlineMode) {
+    lobbyStartingFen = null;
+    lobbyStartingPieceIds = null;
+  }
   populateCustomRulesForm();
   updateCustomRulesSummary();
+  updateOnlineStartingPositionSummary();
   savePreferences();
   return true;
 }
