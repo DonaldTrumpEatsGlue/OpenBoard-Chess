@@ -4,7 +4,9 @@ const http = require('node:http');
 const Module = require('node:module');
 const net = require('node:net');
 const path = require('node:path');
+const vm = require('node:vm');
 let { Chess } = require('chess.js');
+let LargeBoardChess = null;
 const geoip = require('geoip-lite');
 const { WebSocketServer, WebSocket } = require('ws');
 
@@ -46,6 +48,60 @@ const standardStartingFen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq 
 const movementTypes = new Set(['p', 'n', 'b', 'r', 'q']);
 const replacementTypes = new Set(['p', 'n', 'b', 'r', 'q']);
 const customMoveModes = new Set(['both', 'move', 'capture', 'attack']);
+const maxOnlineCustomPieces = 64;
+const maxOnlineStartingPieceIds = 324;
+
+function boardFileLetter(file) {
+  let value = file + 1;
+  let name = '';
+  while (value > 0) {
+    value -= 1;
+    name = String.fromCharCode(97 + (value % 26)) + name;
+    value = Math.floor(value / 26);
+  }
+  return name;
+}
+
+function boardFileIndex(value) {
+  const letters = String(value).match(/^[a-z]+/)?.[0] ?? '';
+  if (!letters) return -1;
+  let file = 0;
+  for (const character of letters) file = file * 26 + character.charCodeAt(0) - 96;
+  return file - 1;
+}
+
+function boardSquareRank(square) {
+  const match = String(square).match(/^[a-z]+(\d+)$/);
+  return match ? Number(match[1]) : NaN;
+}
+
+function parseBoardSquare(square, size) {
+  const match = /^([a-z]+)(\d+)$/.exec(String(square));
+  if (!match) return null;
+  const file = boardFileIndex(match[1]);
+  const rank = Number(match[2]);
+  if (!Number.isInteger(file) || !Number.isInteger(rank)
+    || file < 0 || file >= size || rank < 1 || rank > size) return null;
+  return { file, rank };
+}
+
+function isChaosPresetVariant(variant) {
+  return variant?.boardSize === 18 && Array.isArray(variant.customPieces)
+    && variant.customPieces.length > 0
+    && variant.customPieces.every((piece) => typeof piece.id === 'string' && piece.id.startsWith('chaos-'));
+}
+
+function createRoomEngine(size, fen = null) {
+  if (size === 8) return new Chess(fen ?? standardStartingFen);
+  if (!LargeBoardChess) throw new Error('The large-board rules engine is not loaded.');
+  const engine = new LargeBoardChess(size);
+  if (fen !== null && !engine.load(fen)) return null;
+  return engine;
+}
+
+function roomBoardSize(room) {
+  return room.boardSize || room.chess?.board().length || 8;
+}
 
 const projectileTypes = new Set(['arrow', 'bolt', 'cannonball', 'stone', 'flame', 'magic', 'arcane']);
 const projectileDirectionModes = new Set(['all', 'straight', 'diagonal', 'move', 'vectors']);
@@ -158,10 +214,13 @@ function normalizeOnlineVariant(value) {
       customPieces: [],
     };
   }
-  if (!value || typeof value !== 'object' || value.boardSize !== 8
+  if (!value || typeof value !== 'object' || ![8, 18].includes(value.boardSize)
     || typeof value.noDraws !== 'boolean'
     || !value.pieceMovements || typeof value.pieceMovements !== 'object'
-    || !Array.isArray(value.customPieces) || value.customPieces.length > 10) return null;
+    || !Array.isArray(value.customPieces) || value.customPieces.length > maxOnlineCustomPieces) return null;
+  const chaosRoster = value.boardSize === 18 && value.customPieces.length > 0
+    && value.customPieces.every((piece) => typeof piece?.id === 'string' && piece.id.startsWith('chaos-'));
+  if (value.boardSize === 18 && !chaosRoster) return null;
   const pieceMovements = {};
   for (const type of movementTypes) {
     const sides = value.pieceMovements[type];
@@ -185,7 +244,7 @@ function normalizeOnlineVariant(value) {
       || !replacementTypes.has(piece.replaces) || !['both', 'w', 'b'].includes(piece.color)) return null;
     if (piece.directOnly !== undefined && typeof piece.directOnly !== 'boolean') return null;
     ids.add(piece.id);
-    if (!piece.directOnly) {
+    if (!piece.directOnly && !chaosRoster) {
       const colors = piece.color === 'both' ? ['w', 'b'] : [piece.color];
       for (const color of colors) {
         const key = `${piece.replaces}:${color}`;
@@ -235,7 +294,7 @@ function normalizeOnlineVariant(value) {
     ...(value.projectiles?.enabled === true ? { projectiles: { enabled: true } } : {}),
   };
   return {
-    boardSize: 8,
+    boardSize: value.boardSize,
     noDraws: value.noDraws,
     ...chaosRules,
     pieceMovements,
@@ -243,23 +302,27 @@ function normalizeOnlineVariant(value) {
   };
 }
 
-function normalizeStartingFen(value) {
+function normalizeStartingFen(value, size = 8) {
   if (value === undefined) return standardStartingFen;
-  if (typeof value !== 'string' || value.length > 256) return null;
+  if (typeof value !== 'string' || value.length > (size === 8 ? 256 : 4096)) return null;
   let chess;
   try {
-    chess = new Chess(value);
+    chess = createRoomEngine(size, value);
+    if (!chess && size === 8) chess = new Chess(value);
   } catch {
     return null;
   }
+  if (!chess) return null;
   const board = chess.board();
+  if (board.length !== size) return null;
   const kings = { w: [], b: [] };
-  for (let rank = 0; rank < board.length; rank += 1) {
-    for (let file = 0; file < board[rank].length; file += 1) {
-      const piece = board[rank][file];
+  for (let row = 0; row < size; row += 1) {
+    for (let file = 0; file < size; file += 1) {
+      const piece = board[row][file];
       if (!piece) continue;
+      const rank = size - row;
       if (piece.type === 'k') kings[piece.color].push({ file, rank });
-      if (piece.type === 'p' && (rank === 0 || rank === 7)) return null;
+      if (piece.type === 'p' && (rank === 1 || rank === size)) return null;
     }
   }
   if (!kings.w.length || !kings.b.length) return null;
@@ -273,30 +336,37 @@ function normalizeStartingFen(value) {
   }
   const fen = chess.fen();
   const [, turn, castling, enPassant] = fen.split(' ');
-  const requiredPieces = {
-    K: ['e1', 'k', 'w'], Q: ['e1', 'k', 'w'], K_R: ['h1', 'r', 'w'], Q_R: ['a1', 'r', 'w'],
-    k: ['e8', 'k', 'b'], q: ['e8', 'k', 'b'], k_R: ['h8', 'r', 'b'], q_R: ['a8', 'r', 'b'],
+  const coreOffset = (size - 8) / 2;
+  const castlingRights = {
+    K: { color: 'w', side: 'k' },
+    Q: { color: 'w', side: 'q' },
+    k: { color: 'b', side: 'k' },
+    q: { color: 'b', side: 'q' },
   };
   for (const right of castling) {
     if (right === '-') continue;
-    const rookRight = right === 'K' ? 'K_R' : right === 'Q' ? 'Q_R' : right === 'k' ? 'k_R' : 'q_R';
-    const keys = [right, rookRight];
-    for (const key of keys) {
-      const [square, type, color] = requiredPieces[key];
-      const piece = chess.get(square);
-      if (piece?.type !== type || piece.color !== color) return null;
-    }
+    const rights = castlingRights[right];
+    if (!rights) return null;
+    const rank = rights.color === 'w' ? 1 : size;
+    const kingSquare = roomSquareName(coreOffset + 4, rank, size);
+    const rookSquare = roomSquareName(coreOffset + (rights.side === 'k' ? 7 : 0), rank, size);
+    const king = chess.get(kingSquare);
+    const rook = chess.get(rookSquare);
+    if (king?.type !== 'k' || king.color !== rights.color
+      || rook?.type !== 'r' || rook.color !== rights.color) return null;
   }
   if (enPassant !== '-') {
-    const expectedRank = turn === 'w' ? '6' : '3';
-    const file = enPassant[0];
-    const capturedPawn = chess.get(`${file}${turn === 'w' ? '5' : '4'}`);
-    if (enPassant[1] !== expectedRank || chess.get(enPassant)
+    const target = parseBoardSquare(enPassant, size);
+    if (!target) return null;
+    const expectedRank = turn === 'w' ? size - 2 : 3;
+    const capturedRank = turn === 'w' ? size - 3 : 4;
+    const capturedPawn = chess.get(`${boardFileLetter(target.file)}${capturedRank}`);
+    if (target.rank !== expectedRank || chess.get(enPassant)
       || capturedPawn?.type !== 'p' || capturedPawn.color !== (turn === 'w' ? 'b' : 'w')) return null;
   }
   const previousSideKings = turn === 'w' ? kings.b : kings.w;
   if (previousSideKings.some((king) => chess.is_attacked(
-    `${String.fromCharCode(97 + king.file)}${8 - king.rank}`,
+    roomSquareName(king.file, king.rank, size),
     turn,
   ))) return null;
   return fen;
@@ -305,11 +375,19 @@ function normalizeStartingFen(value) {
 function normalizeStartingPieceIds(value, initialFen, variant) {
   if (value === undefined) return {};
   if (!value || typeof value !== 'object' || Array.isArray(value)
-    || Object.keys(value).length > 64) return null;
-  const chess = new Chess(initialFen);
+    || Object.keys(value).length > maxOnlineStartingPieceIds) return null;
+  const size = variant.boardSize || 8;
+  let chess;
+  try {
+    chess = createRoomEngine(size, initialFen);
+    if (!chess && size === 8) chess = new Chess(initialFen);
+  } catch {
+    return null;
+  }
+  if (!chess) return null;
   const normalized = {};
   for (const [square, id] of Object.entries(value)) {
-    if (!/^[a-h][1-8]$/.test(square) || typeof id !== 'string' || id.length > 80) return null;
+    if (!parseBoardSquare(square, size) || typeof id !== 'string' || id.length > 80) return null;
     const piece = chess.get(square);
     const definition = variant.customPieces.find((candidate) => candidate.id === id);
     if (!piece || !definition || (!definition.studio && definition.replaces !== piece.type)
@@ -320,6 +398,9 @@ function normalizeStartingPieceIds(value, initialFen, variant) {
 }
 
 function publicRoomVariantLabel(variant, initialFen = standardStartingFen) {
+  if (isChaosPresetVariant(variant)) {
+    return `Chaos Chess · 18×18${variant.noDraws ? ' · no draws' : ''}${variant.projectiles?.enabled ? ' · projectiles' : ''}`;
+  }
   const pieceNames = [...new Set(variant.customPieces.map((piece) => piece.name.trim()).filter(Boolean))];
   const changedMovements = Object.entries(standardPieceMovements).filter(([piece, standardSides]) => (
     ['w', 'b'].some((color) => (
@@ -346,15 +427,30 @@ function publicRoomVariantLabel(variant, initialFen = standardStartingFen) {
 }
 
 function configureRoomChess(room) {
-  room.chess = new Chess(room.initialFen);
+  const size = room.variant.boardSize || 8;
+  room.boardSize = size;
+  if (size === 8) {
+    room.chess = new Chess(room.initialFen);
+  } else {
+    room.chess = new LargeBoardChess(size);
+    if (!room.chess.load(room.initialFen)) {
+      throw new Error('The room starting position could not be loaded.');
+    }
+  }
   room.drawOfferBy = null;
   room.infectedSquares = new Set();
   room.customMovementBySquare = new Map();
   room.customPieceBySquare = new Map();
   room.chess.clearCustomMovements();
-  for (let rank = 1; rank <= 8; rank += 1) {
-    for (let file = 0; file < 8; file += 1) {
-      const square = `${String.fromCharCode(97 + file)}${rank}`;
+  const chaosPreset = isChaosPresetVariant(room.variant);
+  if (typeof room.chess.setPawnStartRows === 'function') {
+    room.chess.setPawnStartRows(chaosPreset && size === 18
+      ? { w: size - 6, b: 5 }
+      : { w: size - 2, b: 1 });
+  }
+  for (let rank = 1; rank <= size; rank += 1) {
+    for (let file = 0; file < size; file += 1) {
+      const square = roomSquareName(file, rank, size);
       const piece = room.chess.get(square);
       if (!piece || piece.type === 'k') continue;
       const explicitDefinition = room.variant.customPieces.find((candidate) => (
@@ -362,16 +458,16 @@ function configureRoomChess(room) {
         && (candidate.color === 'both' || candidate.color === piece.color)
         && (candidate.studio || candidate.replaces === piece.type)
       ));
-      const customDefinition = explicitDefinition ?? room.variant.customPieces.find((candidate) => (
+      const customDefinition = explicitDefinition ?? (chaosPreset ? null : room.variant.customPieces.find((candidate) => (
         !candidate.directOnly && candidate.replaces === piece.type
         && (candidate.color === 'both' || candidate.color === piece.color)
-      ));
+      )));
       if (customDefinition?.studio) {
         room.customPieceBySquare.set(square, customDefinition.id);
         room.chess.setCustomMovement(square, studioForEngine(customDefinition));
         continue;
       }
-      const movements = customDefinition?.movements ?? room.variant.pieceMovements[piece.type][piece.color];
+      const movements = customDefinition?.movements ?? room.variant.pieceMovements[piece.type]?.[piece.color] ?? [piece.type];
       const customMovement = movements[0] ?? piece.type;
       if (customDefinition) room.customPieceBySquare.set(square, customDefinition.id);
       else if (movements.length !== 1 || customMovement !== piece.type) {
@@ -385,19 +481,20 @@ function configureRoomChess(room) {
   }
 }
 
-function roomSquareName(file, rank) {
-  if (file < 0 || rank < 1 || file > 7 || rank > 8) return '';
-  return `${String.fromCharCode(97 + file)}${rank}`;
+function roomSquareName(file, rank, size = 8) {
+  if (!Number.isInteger(file) || !Number.isInteger(rank)
+    || file < 0 || rank < 1 || file >= size || rank > size) return '';
+  return `${boardFileLetter(file)}${rank}`;
 }
 
-function roomAdjacentSquares(square) {
-  const file = square.charCodeAt(0) - 97;
-  const rank = Number(square[1]);
+function roomAdjacentSquares(square, size = 8) {
+  const file = boardFileIndex(square);
+  const rank = boardSquareRank(square);
   const squares = [];
   for (const dx of [-1, 0, 1]) {
     for (const dy of [-1, 0, 1]) {
       if (dx === 0 && dy === 0) continue;
-      const neighbor = roomSquareName(file + dx, rank + dy);
+      const neighbor = roomSquareName(file + dx, rank + dy, size);
       if (neighbor) squares.push(neighbor);
     }
   }
@@ -422,9 +519,10 @@ function roomPassTurn(room) {
 
 function roomApplyInfections(room, color, square, definition = null) {
   if (definition?.studio?.infection !== true) return;
+  const size = roomBoardSize(room);
   const neighbors = definition?.studio?.infectionArea === 'plus'
-    ? roomOrthogonalSquares(square)
-    : roomAdjacentSquares(square);
+    ? roomOrthogonalSquares(square, size)
+    : roomAdjacentSquares(square, size);
   for (const neighbor of neighbors) {
     const target = room.chess.get(neighbor);
     if (!target || target.color === color || target.type === 'k') continue;
@@ -434,12 +532,12 @@ function roomApplyInfections(room, color, square, definition = null) {
   }
 }
 
-function roomOrthogonalSquares(square) {
-  const file = square.charCodeAt(0) - 97;
-  const rank = Number(square[1]);
+function roomOrthogonalSquares(square, size = 8) {
+  const file = boardFileIndex(square);
+  const rank = boardSquareRank(square);
   const squares = [];
   for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-    const neighbor = roomSquareName(file + dx, rank + dy);
+    const neighbor = roomSquareName(file + dx, rank + dy, size);
     if (neighbor) squares.push(neighbor);
   }
   return squares;
@@ -449,7 +547,8 @@ function roomOrthogonalSquares(square) {
 // the same rank or file. Kings are never crushed.
 function roomApplyCrush(room, color, square, definition = null) {
   if (definition?.studio?.crush !== true) return;
-  for (const neighbor of roomOrthogonalSquares(square)) {
+  const size = roomBoardSize(room);
+  for (const neighbor of roomOrthogonalSquares(square, size)) {
     const target = room.chess.get(neighbor);
     if (!target || target.color === color || target.type === 'k') continue;
     room.chess.remove(neighbor);
@@ -467,8 +566,8 @@ function roomProjectileTargets(room, square) {
   if (!piece || !studio || !config) return targets;
   const boardSize = room.chess.board().length;
   const range = config.range === 0 ? boardSize : Math.max(1, Math.min(config.range, boardSize));
-  const file = square.charCodeAt(0) - 97;
-  const rank = Number(square[1]);
+  const file = boardFileIndex(square);
+  const rank = boardSquareRank(square);
   const directions = [];
   const addDirection = (dx, dy) => {
     const stepRank = studio.mirror && piece.color === 'b' ? -dy : dy;
@@ -504,7 +603,7 @@ function roomProjectileTargets(room, square) {
   }
   for (const direction of directions) {
     for (let distance = 1; distance <= range; distance += 1) {
-      const target = roomSquareName(file + direction.dx * distance, rank + direction.dy * distance);
+      const target = roomSquareName(file + direction.dx * distance, rank + direction.dy * distance, boardSize);
       if (!target) break;
       const occupant = room.chess.get(target);
       if (!occupant) continue;
@@ -525,8 +624,8 @@ function roomProjectileTargets(room, square) {
 }
 
 function roomPatternAttacks(room, from, to, color, pattern) {
-  const fileOf = (square) => square.charCodeAt(0) - 97;
-  const rankOf = (square) => Number(square[1]);
+  const fileOf = (square) => boardFileIndex(square);
+  const rankOf = (square) => boardSquareRank(square);
   const dx = fileOf(to) - fileOf(from);
   const dy = rankOf(to) - rankOf(from);
   const absX = Math.abs(dx);
@@ -545,7 +644,7 @@ function roomPatternAttacks(room, from, to, color, pattern) {
   let file = fileOf(from) + stepX;
   let rank = rankOf(from) + stepY;
   while (file !== fileOf(to) || rank !== rankOf(to)) {
-    if (room.chess.get(`${String.fromCharCode(97 + file)}${rank}`)) return false;
+    if (room.chess.get(`${boardFileLetter(file)}${rank}`)) return false;
     file += stepX;
     rank += stepY;
   }
@@ -555,11 +654,12 @@ function roomPatternAttacks(room, from, to, color, pattern) {
 function roomSquareAttacked(room, square, attackerColor) {
   if (room.chess.is_attacked(square, attackerColor)) return true;
   const board = room.chess.board();
-  for (let rank = 0; rank < board.length; rank += 1) {
-    for (let file = 0; file < board[rank].length; file += 1) {
+  const size = board.length;
+  for (let rank = 0; rank < size; rank += 1) {
+    for (let file = 0; file < size; file += 1) {
       const piece = board[rank][file];
       if (!piece || piece.color !== attackerColor) continue;
-      const from = `${String.fromCharCode(97 + file)}${8 - rank}`;
+      const from = roomSquareName(file, size - rank, size);
       const id = room.customPieceBySquare.get(from);
       const definition = room.variant.customPieces.find((candidate) => candidate.id === id);
       if (definition?.studio) continue;
@@ -572,11 +672,12 @@ function roomSquareAttacked(room, square, attackerColor) {
 
 function roomIsInCheck(room, color) {
   const board = room.chess.board();
+  const size = board.length;
   const kingSquares = [];
-  for (let rank = 0; rank < board.length; rank += 1) {
-    for (let file = 0; file < board[rank].length; file += 1) {
+  for (let rank = 0; rank < size; rank += 1) {
+    for (let file = 0; file < size; file += 1) {
       if (board[rank][file]?.type === 'k' && board[rank][file].color === color) {
-        kingSquares.push(`${String.fromCharCode(97 + file)}${8 - rank}`);
+        kingSquares.push(roomSquareName(file, size - rank, size));
       }
     }
   }
@@ -587,7 +688,19 @@ function roomIsInCheck(room, color) {
   ));
 }
 
-function makeRoomMove(room, from, to, promotion, simulate = false) {
+function roomEngineMove(room, from, to, promotion) {
+  const size = roomBoardSize(room);
+  if (size === 8) {
+    return room.chess.move({ from, to, ...(promotion ? { promotion } : {}) });
+  }
+  const candidates = room.chess.moves({ square: from, verbose: true });
+  const candidate = candidates.find((entry) => entry.to === to
+    && (promotion ? (entry.promotion ?? 'q') === promotion : !entry.promotion || entry.promotion === 'q'));
+  return candidate ? room.chess.move(candidate) : null;
+}
+
+function makeRoomMove(room, from, to, promotion, simulate = false, customPromotionId = null) {
+  const size = roomBoardSize(room);
   const piece = room.chess.get(from);
   if (!piece || room.chess.get(to)?.type === 'k') return null;
   const movementSnapshot = new Map(room.customMovementBySquare);
@@ -608,7 +721,7 @@ function makeRoomMove(room, from, to, promotion, simulate = false) {
       room.chess.put({ type: pattern, color: piece.color }, from);
     }
     try {
-      move = room.chess.move({ from, to, ...(promotion ? { promotion } : {}) });
+      move = roomEngineMove(room, from, to, promotion);
     } catch {
       move = null;
     }
@@ -634,20 +747,36 @@ function makeRoomMove(room, from, to, promotion, simulate = false) {
   room.customPieceBySquare.delete(to);
   if (movingCustomId) room.customPieceBySquare.set(to, movingCustomId);
 
-  const destinationRank = Number(to.slice(to.match(/[0-9]/).index));
-  const reachesPromotionRank = destinationRank === (piece.color === 'w' ? 8 : 1);
-  if (pawnIdentity && reachesPromotionRank && !move.promotion) {
-    const promotedType = promotion || 'q';
+  const destinationRank = boardSquareRank(to);
+  const reachesPromotionRank = destinationRank === (piece.color === 'w' ? size : 1);
+  const customPromotionDefinition = pawnIdentity && reachesPromotionRank && isChaosPresetVariant(room.variant)
+    ? room.variant.customPieces.find((candidate) => candidate.id === customPromotionId
+      && candidate.studio && ['n', 'b', 'r', 'q'].includes(candidate.replaces)
+      && (candidate.color === 'both' || candidate.color === piece.color))
+    : null;
+  if (pawnIdentity && reachesPromotionRank) {
+    const promotedType = customPromotionDefinition
+      ? customPromotionDefinition.replaces
+      : (move.promotion || promotion || 'q');
     room.chess.remove(to);
     room.chess.put({ type: promotedType, color: piece.color }, to);
     room.customMovementBySquare.delete(to);
     room.customPieceBySquare.delete(to);
+    if (customPromotionDefinition) {
+      room.customPieceBySquare.set(to, customPromotionDefinition.id);
+      if (customPromotionDefinition.studio) {
+        room.chess.setCustomMovement(to, studioForEngine(customPromotionDefinition));
+      }
+      move.customPromotionId = customPromotionDefinition.id;
+    }
     move.promotion = promotedType;
   }
   if (move.flags.includes('k') || move.flags.includes('q')) {
-    const rank = move.color === 'w' ? '1' : '8';
-    const rookFrom = `${move.flags.includes('k') ? 'h' : 'a'}${rank}`;
-    const rookTo = `${move.flags.includes('k') ? 'f' : 'd'}${rank}`;
+    const kingSide = move.flags.includes('k');
+    const coreOffset = (size - 8) / 2;
+    const rank = piece.color === 'w' ? 1 : size;
+    const rookFrom = roomSquareName(coreOffset + (kingSide ? 7 : 0), rank, size);
+    const rookTo = roomSquareName(coreOffset + (kingSide ? 5 : 3), rank, size);
     const rookMovement = room.customMovementBySquare.get(rookFrom);
     room.customMovementBySquare.delete(rookFrom);
     if (rookMovement) room.customMovementBySquare.set(rookTo, rookMovement);
@@ -684,11 +813,12 @@ function roomHasCustomMaterial(room) {
 
 function roomHasLegalMove(room) {
   const board = room.chess.board();
-  for (let rank = 0; rank < board.length; rank += 1) {
-    for (let file = 0; file < board[rank].length; file += 1) {
+  const size = board.length;
+  for (let rank = 0; rank < size; rank += 1) {
+    for (let file = 0; file < size; file += 1) {
       const piece = board[rank][file];
       if (!piece || piece.color !== room.chess.turn()) continue;
-      const from = `${String.fromCharCode(97 + file)}${8 - rank}`;
+      const from = roomSquareName(file, size - rank, size);
       const originalPiece = piece;
       const customId = room.customPieceBySquare.get(from);
       const definition = room.variant.customPieces.find((candidate) => candidate.id === customId);
@@ -771,10 +901,11 @@ function roomPosition(room) {
     fen: room.chess.fen(),
     infected: [...(room.infectedSquares ?? [])],
     pgn: room.chess.pgn(),
-    moves: room.chess.history({ verbose: true }).map(({ from, to, promotion }) => ({
+    moves: room.chess.history({ verbose: true }).map(({ from, to, promotion, customPromotionId }) => ({
       from,
       to,
       ...(promotion ? { promotion } : {}),
+      ...(customPromotionId ? { customPromotionId } : {}),
     })),
     variant: room.variant,
     gameOver: room.gameEnded,
@@ -1496,7 +1627,7 @@ function leaveRoom(player, reason = 'disconnect') {
 }
 
 async function handleMessage(socket, player, rawMessage) {
-  if (typeof rawMessage !== 'string' || rawMessage.length > 32_768) {
+  if (typeof rawMessage !== 'string' || rawMessage.length > 262_144) {
     send(socket, { type: 'error', message: 'Message was too large.' });
     return;
   }
@@ -1567,7 +1698,7 @@ async function handleMessage(socket, player, rawMessage) {
       send(socket, { type: 'error', message: 'The starting position can only be changed before another player joins.' });
       return;
     }
-    const initialFen = normalizeStartingFen(message.initialFen);
+    const initialFen = normalizeStartingFen(message.initialFen, room.variant.boardSize || 8);
     if (!initialFen) {
       send(socket, { type: 'error', message: 'The custom starting position is invalid. Add at least one king per side and correct any castling or en passant settings.' });
       return;
@@ -1625,10 +1756,10 @@ async function handleMessage(socket, player, rawMessage) {
     }
     const variant = normalizeOnlineVariant(message.variant);
     if (!variant) {
-      send(socket, { type: 'error', message: 'Online custom rules must use an 8×8 board and valid piece movement settings.' });
+      send(socket, { type: 'error', message: 'Online custom rules must use an 8×8 board or the 18×18 Chaos Chess preset and valid piece movement settings.' });
       return;
     }
-    const initialFen = normalizeStartingFen(message.initialFen);
+    const initialFen = normalizeStartingFen(message.initialFen, variant.boardSize || 8);
     if (!initialFen) {
       send(socket, { type: 'error', message: 'The custom starting position is invalid. Add at least one king per side and correct any castling or en passant settings.' });
       return;
@@ -2124,7 +2255,8 @@ async function handleMessage(socket, player, rawMessage) {
     }
     const from = message.from;
     const to = message.to;
-    if (!/^[a-h][1-8]$/.test(from || '') || !/^[a-h][1-8]$/.test(to || '')) {
+    const boardSize = roomBoardSize(room);
+    if (!parseBoardSquare(from, boardSize) || !parseBoardSquare(to, boardSize)) {
       send(socket, { type: 'error', message: 'Invalid projectile coordinates.' });
       return;
     }
@@ -2185,12 +2317,14 @@ async function handleMessage(socket, player, rawMessage) {
     const from = message.from;
     const to = message.to;
     const promotion = message.promotion;
-    if (!/^[a-h][1-8]$/.test(from || '') || !/^[a-h][1-8]$/.test(to || '')
-      || (promotion !== undefined && !['q', 'r', 'b', 'n'].includes(promotion))) {
+    const boardSize = roomBoardSize(room);
+    if (!parseBoardSquare(from, boardSize) || !parseBoardSquare(to, boardSize)
+      || (promotion !== undefined && !['q', 'r', 'b', 'n'].includes(promotion))
+      || (message.customPromotionId !== undefined && typeof message.customPromotionId !== 'string')) {
       send(socket, { type: 'error', message: 'Invalid move coordinates.' });
       return;
     }
-    const move = makeRoomMove(room, from, to, promotion);
+    const move = makeRoomMove(room, from, to, promotion, false, message.customPromotionId ?? null);
     if (!move) {
       send(socket, { type: 'error', message: 'The server rejected that illegal move.' });
       return;
@@ -2209,6 +2343,7 @@ async function handleMessage(socket, player, rawMessage) {
       from: move.from,
       to: move.to,
       promotion: move.promotion,
+      ...(move.customPromotionId ? { customPromotionId: move.customPromotionId } : {}),
       san: move.san,
       ...roomPosition(room),
       turn: room.chess.turn(),
@@ -2781,7 +2916,7 @@ const server = http.createServer(async (request, response) => {
 const websocketServer = new WebSocketServer({
   server,
   path: '/ws',
-  maxPayload: 2048,
+  maxPayload: 262144,
   verifyClient: ({ origin }, done) => {
     if (!isAllowedOrigin(origin)) {
       done(false, 403, 'Origin not allowed');
@@ -2838,6 +2973,10 @@ const cleanupTimer = setInterval(() => {
 cleanupTimer.unref();
 
 async function startRoomServer() {
+  const largeBoardPath = path.resolve(__dirname, '../src/large-board-chess.js');
+  const largeBoardContext = { console, structuredClone };
+  vm.runInNewContext(fs.readFileSync(largeBoardPath, 'utf8'), largeBoardContext);
+  LargeBoardChess = largeBoardContext.OpenboardLargeChess;
   const { patchChessSource } = await import('../src/custom-chess-patch.js');
   const chessPath = require.resolve('chess.js');
   const patchedChessModule = new Module(chessPath, module);

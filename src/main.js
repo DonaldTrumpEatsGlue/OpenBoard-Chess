@@ -1979,8 +1979,14 @@ function promotionDefinitionAt(square) {
   return definition?.studio ?? definition ?? null;
 }
 
+function isChaosRules(rules = customRules) {
+  return Boolean(rules) && rules.boardSize === chaosArmySize
+    && Array.isArray(rules.customPieces) && rules.customPieces.length > 0
+    && rules.customPieces.every((piece) => typeof piece?.id === 'string' && piece.id.startsWith('chaos-'));
+}
+
 function chaosCustomPromotionEnabled() {
-  return currentChessType === 'chaos-chess' && customRules.boardSize === chaosArmySize;
+  return isChaosRules(customRules);
 }
 
 function chaosPromotionDefinitions(color) {
@@ -2770,7 +2776,13 @@ function playMove(from, to, promotion = 'q', customPromotionId = null) {
   registerClockMove();
   redoMoves = [];
   if (onlineMode) {
-    onlineSocket.send(JSON.stringify({ type: 'move', from, to, promotion }));
+    onlineSocket.send(JSON.stringify({
+      type: 'move',
+      from,
+      to,
+      promotion,
+      ...(customPromotionId ? { customPromotionId } : {}),
+    }));
   }
   pendingPremove = null;
   selectedSquare = null;
@@ -6205,12 +6217,14 @@ function applyOnlineMove(message) {
     return;
   }
   const quality = analyzeMoveQuality({ from: message.from, to: message.to, promotion: message.promotion ?? 'q' });
+  const customPromotionId = typeof message.customPromotionId === 'string' ? message.customPromotionId : null;
   let appliedMove;
   try {
     appliedMove = makeGameMove({
       from: message.from,
       to: message.to,
       promotion: message.promotion ?? 'q',
+      ...(customPromotionId ? { customPromotionId } : {}),
     });
   } catch (error) {
     console.error('Could not apply your opponent’s move:', error);
@@ -6249,8 +6263,8 @@ function applyOnlineShot(message) {
   if (!onlineReady) return;
   if (!onlineSpectating && message.color === playerColor) return;
   if (customRules.projectiles?.enabled !== true) return;
-  if (message.color !== game.turn() || !/^[a-h][1-8]$/.test(message.from || '')
-    || !/^[a-h][1-8]$/.test(message.to || '')) {
+  if (message.color !== game.turn() || !/^[a-z]+\d+$/.test(message.from || '')
+    || !/^[a-z]+\d+$/.test(message.to || '')) {
     updateOnlineStatus('A projectile update did not match this board. Disconnect and rejoin the room.');
     return;
   }
@@ -6281,9 +6295,14 @@ function applyOnlineShot(message) {
 }
 
 function normalizeOnlineVariant(value) {
-  if (!value || typeof value !== 'object' || value.boardSize !== 8 || typeof value.noDraws !== 'boolean'
+  if (!value || typeof value !== 'object' || ![8, 18].includes(Number(value.boardSize))
+    || typeof value.noDraws !== 'boolean'
     || !value.pieceMovements || typeof value.pieceMovements !== 'object'
-    || !Array.isArray(value.customPieces) || value.customPieces.length > 10) return null;
+    || !Array.isArray(value.customPieces) || value.customPieces.length > 64) return null;
+  const boardSize = Number(value.boardSize);
+  const chaosRoster = boardSize === 18 && value.customPieces.length > 0
+    && value.customPieces.every((piece) => typeof piece?.id === 'string' && piece.id.startsWith('chaos-'));
+  if (boardSize === 18 && !chaosRoster) return null;
   const pieceMovements = {};
   const allowedTypes = ['p', 'n', 'b', 'r', 'q'];
   for (const type of allowedTypes) {
@@ -6308,7 +6327,7 @@ function normalizeOnlineVariant(value) {
       || !allowedTypes.includes(piece.replaces) || !['both', 'w', 'b'].includes(piece.color)) return null;
     if (piece.directOnly !== undefined && typeof piece.directOnly !== 'boolean') return null;
     ids.add(piece.id);
-    if (!piece.directOnly) {
+    if (!piece.directOnly && !chaosRoster) {
       for (const color of piece.color === 'both' ? ['w', 'b'] : [piece.color]) {
         const key = `${piece.replaces}:${color}`;
         if (replacementKeys.has(key)) return null;
@@ -6346,7 +6365,7 @@ function normalizeOnlineVariant(value) {
     });
   }
   return {
-    boardSize: 8,
+    boardSize,
     noDraws: value.noDraws,
     ...(value.projectiles?.enabled === true ? { projectiles: { enabled: true } } : {}),
     pieceMovements,
@@ -6374,10 +6393,12 @@ function restoreOnlinePosition(message) {
     startNewGame();
     if (Array.isArray(message.moves)) {
       for (const move of message.moves) {
+        const movePromotionId = typeof move.customPromotionId === 'string' ? move.customPromotionId : null;
         makeGameMove({
           from: move.from,
           to: move.to,
           promotion: move.promotion ?? 'q',
+          ...(movePromotionId ? { customPromotionId: movePromotionId } : {}),
         });
       }
     } else if (typeof message.pgn === 'string' && message.pgn.trim() && !isCustomVariantActive()) {
@@ -6505,6 +6526,7 @@ function handleOnlineMessage(socket, message) {
       publicRooms = [{
         code: onlineRoomCode,
         name: message.lobbyName,
+        variantLabel: message.variant?.boardSize === 18 ? 'Chaos Chess · 18×18' : 'Standard chess',
         host: onlinePlayerName,
         ...(onlinePlayerCountryCode ? { hostCountryCode: onlinePlayerCountryCode } : {}),
         locked: Boolean(message.locked),
@@ -6874,8 +6896,9 @@ async function connectToOnlineRoom(action, roomCode = null, roomPassword = '') {
     updateOnlineStatus(`You already have room ${onlineRoomCode} open. Disconnect from it before creating another lobby.`);
     return;
   }
-  if (isCreateAction && customRules.boardSize !== 8) {
-    updateOnlineStatus('Online rooms currently use the standard 8×8 board. Select 8×8 in Custom rules before creating a lobby.');
+  const chaosLobby = isChaosRules(customRules) && customRules.boardSize === chaosArmySize;
+  if (isCreateAction && customRules.boardSize !== 8 && !chaosLobby) {
+    updateOnlineStatus('Online rooms support Normal Chess (8×8) and Chaos Chess (18×18). Choose one of those chess types before creating a lobby.');
     return;
   }
   if (action === 'browse' && onlineSocket?.readyState === WebSocket.OPEN) {
@@ -6921,12 +6944,24 @@ async function connectToOnlineRoom(action, roomCode = null, roomPassword = '') {
       document.querySelector('#online-lobby-password').focus();
       return;
     }
+    const presetArmy = chaosLobby ? chaosArmySetup() : null;
+    const selectedFenMatches = typeof selectedStartingFen === 'string' && selectedStartingFen
+      && selectedStartingFen.split(' ')[0]?.split('/').length === customRules.boardSize;
+    const selectedPieceIds = selectedStartingPieceIds && typeof selectedStartingPieceIds === 'object'
+      ? selectedStartingPieceIds
+      : {};
+    const lobbyFen = lobbyStartingFen ?? (selectedFenMatches
+      ? selectedStartingFen
+      : presetArmy?.fen || standardStartingFen);
+    const lobbyPieceIds = lobbyStartingPieceIds ?? (selectedFenMatches
+      ? selectedPieceIds
+      : presetArmy && lobbyFen === presetArmy.fen ? presetArmy.pieceIds : selectedPieceIds);
     pendingRequest = {
       type: action === 'create-public' ? 'create-public-room' : 'create-room',
       lobbyName,
       variant: customRules,
-      initialFen: (lobbyStartingFen ?? selectedStartingFen) || standardStartingFen,
-      initialPieceIds: lobbyStartingPieceIds ?? selectedStartingPieceIds,
+      initialFen: lobbyFen,
+      initialPieceIds: lobbyPieceIds,
       password: document.querySelector('#online-password-enabled').checked
         ? document.querySelector('#online-lobby-password').value
         : '',

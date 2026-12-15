@@ -3110,3 +3110,168 @@ test('player search and account identity remain usable before optional profile m
     socket?.close();
   }
 });
+
+test('public Chaos Chess rooms run on the 18×18 board with custom units and double-step pawns', async () => {
+  const host = await connect(undefined, 'ChaosHost');
+  const guest = await connect(undefined, 'ChaosGuest');
+  const browser = await connect(undefined, 'ChaosBrowser');
+  const chaosFen = '5r3k2r5/18/18/18/18/9p8/18/18/18/18/18/18/9P8/18/18/18/18/5R3K2R5 w KQkq - 0 1';
+  const slideStudio = {
+    vectors: [
+      { dx: 1, dy: 0, mode: 'both' },
+      { dx: -1, dy: 0, mode: 'both' },
+      { dx: 0, dy: 1, mode: 'both' },
+      { dx: 0, dy: -1, mode: 'both' },
+    ],
+    movementType: 'slide',
+    captureMode: 'both',
+    range: 3,
+    mirror: false,
+    jump: false,
+    promotion: false,
+    projectile: false,
+    infection: false,
+    infectionArea: 'square',
+    crush: false,
+  };
+  const chaosVariant = {
+    boardSize: 18,
+    noDraws: false,
+    projectiles: { enabled: true },
+    pieceMovements: {
+      p: { w: ['p'], b: ['p'] },
+      n: { w: ['n'], b: ['n'] },
+      b: { w: ['b'], b: ['b'] },
+      r: { w: ['r'], b: ['r'] },
+      q: { w: ['q'], b: ['q'] },
+    },
+    customPieces: Array.from({ length: 12 }, (_, index) => ({
+      id: `chaos-unit${index}`,
+      name: `Chaos Unit ${index}`,
+      symbol: 'R',
+      replaces: 'r',
+      color: 'both',
+      movements: ['r'],
+      studio: slideStudio,
+      ...(index === 0 ? { image: `data:image/png;base64,${'A'.repeat(40000)}` } : {}),
+    })),
+  };
+  try {
+    const created = await request(host, {
+      type: 'create-public-room',
+      lobbyName: 'Chaos public room',
+      variant: chaosVariant,
+      initialFen: chaosFen,
+      initialPieceIds: { f1: 'chaos-unit0', m18: 'chaos-unit0' },
+    });
+    assert.equal(created.type, 'room-created');
+    assert.equal(created.variant.boardSize, 18);
+    assert.equal(created.initialFen, chaosFen);
+
+    const listing = await request(browser, { type: 'list-public-rooms' });
+    assert.match(listing.rooms.find((room) => room.code === created.code).variantLabel, /Chaos Chess/);
+
+    const hostStart = waitForMessage(host, (message) => message.type === 'game-start');
+    const guestStart = request(guest, { type: 'join-public-room', code: created.code });
+    const [hostGame, guestGame] = await Promise.all([hostStart, guestStart]);
+    assert.equal(hostGame.variant.boardSize, 18);
+    assert.equal(guestGame.fen, chaosFen);
+
+    const guestSeesSlide = waitForMessage(guest, (message) => message.type === 'move');
+    const hostSlide = await request(host, { type: 'move', from: 'f1', to: 'f4' });
+    assert.equal(hostSlide.type, 'move');
+    assert.equal(hostSlide.to, 'f4');
+    assert.equal((await guestSeesSlide).from, 'f1');
+
+    const hostSeesPawn = waitForMessage(host, (message) => message.type === 'move');
+    const guestPawn = await request(guest, { type: 'move', from: 'j13', to: 'j11' });
+    assert.equal(guestPawn.type, 'move');
+    assert.equal(guestPawn.to, 'j11');
+    assert.equal((await hostSeesPawn).from, 'j13');
+
+    const wrongBoardMove = await request(host, { type: 'move', from: 'e2', to: 'e4' });
+    assert.equal(wrongBoardMove.type, 'error');
+  } finally {
+    host.close();
+    guest.close();
+    browser.close();
+  }
+});
+
+test('Chaos Chess pawns can promote to a custom Chaos unit online', async () => {
+  const host = await connect(undefined, 'ChaosPromoHost');
+  const guest = await connect(undefined, 'ChaosPromoGuest');
+  const promotionFen = '1k16/9P8/18/18/18/18/18/18/18/18/18/18/18/18/18/18/18/K17 w - - 0 1';
+  const chaosVariant = {
+    boardSize: 18,
+    noDraws: false,
+    projectiles: { enabled: true },
+    pieceMovements: {
+      p: { w: ['p'], b: ['p'] },
+      n: { w: ['n'], b: ['n'] },
+      b: { w: ['b'], b: ['b'] },
+      r: { w: ['r'], b: ['r'] },
+      q: { w: ['q'], b: ['q'] },
+    },
+    customPieces: [{
+      id: 'chaos-dragon',
+      name: 'Dragon',
+      symbol: 'D',
+      replaces: 'n',
+      color: 'both',
+      movements: ['n'],
+      studio: {
+        vectors: [
+          { dx: 1, dy: 2, mode: 'both' },
+          { dx: 2, dy: 1, mode: 'both' },
+          { dx: -1, dy: 2, mode: 'both' },
+          { dx: -2, dy: 1, mode: 'both' },
+          { dx: 1, dy: -2, mode: 'both' },
+          { dx: 2, dy: -1, mode: 'both' },
+          { dx: -1, dy: -2, mode: 'both' },
+          { dx: -2, dy: -1, mode: 'both' },
+        ],
+        movementType: 'leap',
+        captureMode: 'both',
+        range: 1,
+        mirror: false,
+        jump: true,
+        promotion: false,
+        projectile: false,
+        infection: false,
+        infectionArea: 'square',
+        crush: false,
+      },
+    }],
+  };
+  try {
+    const created = await request(host, {
+      type: 'create-public-room',
+      lobbyName: 'Chaos promotion',
+      variant: chaosVariant,
+      initialFen: promotionFen,
+    });
+    assert.equal(created.type, 'room-created', created.message);
+    const hostStart = waitForMessage(host, (message) => message.type === 'game-start');
+    const guestStart = request(guest, { type: 'join-public-room', code: created.code });
+    await Promise.all([hostStart, guestStart]);
+
+    const guestMove = waitForMessage(guest, (message) => message.type === 'move');
+    const promotionMove = await request(host, {
+      type: 'move',
+      from: 'j17',
+      to: 'j18',
+      promotion: 'q',
+      customPromotionId: 'chaos-dragon',
+    });
+    assert.equal(promotionMove.type, 'move');
+    assert.equal(promotionMove.promotion, 'n');
+    assert.equal(promotionMove.customPromotionId, 'chaos-dragon');
+    assert.match(promotionMove.fen, /^1k7N8\//);
+    assert.equal(promotionMove.moves[0].customPromotionId, 'chaos-dragon');
+    assert.equal((await guestMove).customPromotionId, 'chaos-dragon');
+  } finally {
+    host.close();
+    guest.close();
+  }
+});
