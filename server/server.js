@@ -51,7 +51,7 @@ const projectileTypes = new Set(['arrow', 'bolt', 'cannonball', 'stone', 'flame'
 const projectileDirectionModes = new Set(['all', 'straight', 'diagonal', 'move', 'vectors']);
 const serverPieceImagePattern = /^data:image\/(png|jpeg|webp|svg\+xml);base64,[a-z0-9+/=]+$/i;
 const serverPieceImageUrlPattern = /^https?:\/\/[^\s]+$/i;
-const serverPresetImagePattern = /^\.?\/?(pieces\/presets\/)[a-z0-9_-]+\.png$/i;
+const serverPresetImagePattern = /^\.?\/?(pieces\/presets\/)[a-z0-9_-]+\.png(?:\?v=\d+)?$/i;
 
 function isServerPieceImage(value) {
   if (typeof value !== 'string' || !value || value.length > 200000) return false;

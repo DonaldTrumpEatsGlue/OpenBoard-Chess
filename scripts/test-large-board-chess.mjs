@@ -88,6 +88,46 @@ castleGame.undo();
 assert.equal(castleGame.get('f1')?.type, 'k');
 assert.equal(castleGame.get('i1')?.type, 'r');
 
+const chaosCastleGame = new LargeBoardChess(16);
+for (const row of chaosCastleGame.squares) row.fill(null);
+chaosCastleGame.put({ type: 'k', color: 'w' }, 'i1');
+chaosCastleGame.put({ type: 'r', color: 'w' }, 'e1');
+chaosCastleGame.put({ type: 'r', color: 'w' }, 'l1');
+chaosCastleGame.put({ type: 'k', color: 'b' }, 'i16');
+const chaosStartFen = chaosCastleGame.fen();
+assert.ok(chaosStartFen.includes(' KQkq '), 'a 16x16 FEN must keep castling rights');
+const chaosReloaded = new LargeBoardChess(16);
+assert.equal(chaosReloaded.load(chaosStartFen), true);
+assert.equal(chaosReloaded.castlingRights.w.k, true);
+assert.equal(chaosReloaded.castlingRights.w.q, true);
+assert.equal(chaosReloaded.castlingRights.b.k, true);
+assert.equal(chaosReloaded.castlingRights.b.q, true);
+const chaosCastles = chaosReloaded.moves({ square: 'i1', verbose: true });
+const queensideCastle = chaosCastles.find((move) => move.flags.includes('q'));
+const kingsideCastle = chaosCastles.find((move) => move.flags.includes('k'));
+assert.equal(queensideCastle?.to, 'g1', 'White must be able to castle queenside on 16x16');
+assert.equal(kingsideCastle?.to, 'k1', 'White must be able to castle kingside on 16x16');
+chaosReloaded.move(queensideCastle);
+assert.equal(chaosReloaded.get('g1')?.type, 'k');
+assert.equal(chaosReloaded.get('h1')?.type, 'r');
+assert.equal(chaosReloaded.get('e1'), null);
+chaosReloaded.undo();
+assert.equal(chaosReloaded.get('i1')?.type, 'k');
+assert.equal(chaosReloaded.get('e1')?.type, 'r');
+
+const blockedCastleGame = new LargeBoardChess(16);
+for (const row of blockedCastleGame.squares) row.fill(null);
+blockedCastleGame.put({ type: 'k', color: 'w' }, 'i1');
+blockedCastleGame.put({ type: 'r', color: 'w' }, 'e1');
+blockedCastleGame.put({ type: 'r', color: 'w' }, 'l1');
+blockedCastleGame.put({ type: 'k', color: 'b' }, 'i16');
+blockedCastleGame.put({ type: 'n', color: 'w' }, 'f1');
+const blockedCastles = blockedCastleGame.moves({ square: 'i1', verbose: true });
+assert(!blockedCastles.some((move) => move.flags.includes('q')),
+  'a piece between the king and the queenside rook must stop queenside castling');
+assert(blockedCastles.some((move) => move.flags.includes('k')),
+  'a blocker on the queenside must not stop kingside castling');
+
 const enPassantGame = new LargeBoardChess(10);
 for (const [from, to] of [
   ['e2', 'e4'], ['a9', 'a8'],

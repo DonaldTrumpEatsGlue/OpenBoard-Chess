@@ -212,8 +212,8 @@
         const rookSquare = this.positionToSquare(position.row, rookCol);
         if (this.get(rookSquare)?.type !== 'r' || this.get(rookSquare)?.color !== piece.color) return [];
         const direction = side === 'k' ? 1 : -1;
-        for (let col = position.col + direction; col !== kingTargetCol + direction; col += direction) {
-          if (col !== position.col && this.squares[position.row][col]) return [];
+        for (let col = position.col + direction; col !== rookCol; col += direction) {
+          if (this.squares[position.row][col]) return [];
         }
         return [this.makeMove(from, position.row, kingTargetCol, piece, null, side)];
       });
@@ -393,7 +393,8 @@
         }
         return encoded + (empty || '');
       });
-      return `${rows.join('/')} ${this.turnColor} - - ${this.halfmoveClock} ${this.fullmoveNumber}`;
+      const castling = `${this.castlingRights.w.k ? 'K' : ''}${this.castlingRights.w.q ? 'Q' : ''}${this.castlingRights.b.k ? 'k' : ''}${this.castlingRights.b.q ? 'q' : ''}` || '-';
+      return `${rows.join('/')} ${this.turnColor} ${castling} ${this.enPassantSquare ?? '-'} ${this.halfmoveClock} ${this.fullmoveNumber}`;
     }
 
     pgn() {
@@ -406,7 +407,7 @@
     }
 
     load(fen) {
-      const [position, turn = 'w', , , halfmove = '0', fullmove = '1'] = String(fen).trim().split(/\s+/);
+      const [position, turn = 'w', castling = '-', enPassant = '-', halfmove = '0', fullmove = '1'] = String(fen).trim().split(/\s+/);
       const rows = position.split('/');
       if (rows.length !== this.size || !['w', 'b'].includes(turn)) return false;
       const parsed = rows.map((row) => {
@@ -433,8 +434,12 @@
       this.halfmoveClock = Number(halfmove) || 0;
       this.fullmoveNumber = Number(fullmove) || 1;
       this.movesHistory = [];
-      this.castlingRights = { w: { k: false, q: false }, b: { k: false, q: false } };
-      this.enPassantSquare = null;
+      const rights = typeof castling === 'string' ? castling : '-';
+      this.castlingRights = {
+        w: { k: rights.includes('K'), q: rights.includes('Q') },
+        b: { k: rights.includes('k'), q: rights.includes('q') },
+      };
+      this.enPassantSquare = enPassant && enPassant !== '-' ? enPassant : null;
       this.clearCustomMovements();
       return true;
     }

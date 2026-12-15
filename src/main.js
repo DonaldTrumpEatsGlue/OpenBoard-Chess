@@ -704,6 +704,9 @@ function configureStartingPosition() {
   customMovementBySquare = new Map();
   customPieceBySquare = new Map();
   game.clearCustomMovements();
+  // A generated preset army lists every custom unit by square, so its normal
+  // pieces and pawns must keep their native chess movement.
+  const presetArmy = presetArmyFor(customRules);
   const size = game.board().length;
   for (let rank = 1; rank <= size; rank += 1) {
     for (let file = 0; file < size; file += 1) {
@@ -719,9 +722,9 @@ function configureStartingPosition() {
         if (explicitDefinition) customPieceBySquare.set(square, explicitDefinition.id);
         continue;
       }
-      const customDefinition = explicitDefinition ?? customRules.customPieces.find((candidate) => !candidate.directOnly
+      const customDefinition = explicitDefinition ?? (presetArmy ? null : customRules.customPieces.find((candidate) => !candidate.directOnly
         && candidate.replaces === piece.type
-        && (!candidate.color || candidate.color === 'both' || candidate.color === piece.color));
+        && (!candidate.color || candidate.color === 'both' || candidate.color === piece.color)));
       if (customDefinition?.studio) {
         customPieceBySquare.set(square, customDefinition.id);
         game.setCustomMovement(square, customStudioForEngine(customDefinition));
@@ -810,7 +813,7 @@ function pieceAssetFor(piece, customIdentity) {
   return ({ k: 'king', q: 'queen', r: 'rook', b: 'bishop', n: 'knight', p: 'pawn' })[piece.type] ?? null;
 }
 
-const presetImagePattern = /^\.?\/?(pieces\/(?:presets|White|Black)\/)[A-Za-z0-9_-]+\.png$/;
+const presetImagePattern = /^\.?\/?(pieces\/(?:presets|White|Black)\/)[A-Za-z0-9_-]+\.png(?:\?v=\d+)?$/;
 
 function isPieceImageValue(value) {
   if (typeof value !== 'string' || !value || value.length > 200000) return false;
@@ -848,11 +851,17 @@ function presetArtworkFor(definition) {
 }
 
 // Older saves stored one image only, so both sides showed the white art.
+// Preset files also refresh to the current versioned image URLs.
 function refreshPresetArtwork(definition) {
   if (!definition || typeof definition !== 'object') return definition;
-  if (isPieceImages(definition.images)) return definition;
   const preset = presetArtworkFor(definition);
   if (!preset) return definition;
+  const current = isPieceImages(definition.images)
+    ? definition.images
+    : isPieceImageValue(definition.image) ? { w: definition.image, b: definition.image } : null;
+  const usesPresetFiles = !current || [current.w, current.b].some((source) =>
+    typeof source === 'string' && /^\.?\/?(?:pieces\/(?:presets|White|Black)\/)/.test(source));
+  if (!usesPresetFiles) return definition;
   if (isPieceImages(preset.images)) definition.images = { ...preset.images };
   if (isPieceImageValue(preset.image)) definition.image = preset.image;
   return definition;
@@ -887,8 +896,8 @@ function createPieceElement(piece, customIdentity = null, className = 'piece') {
     const side = piece.color === 'w' ? 'white' : 'black';
     const sideFolder = piece.color === 'w' ? 'White' : 'Black';
     const presetSlug = ({ archbis: 'archbishop', chancel: 'chancellor', rknight: 'knight', rqueen: 'queen', nrking: 'king' })[asset] ?? asset;
-    const presetSource = new URL(`./pieces/${sideFolder}/${side}-${presetSlug}.png`, document.baseURI).href;
-    const legacySource = new URL(`./pieces/${sideFolder}/${side}-${asset}.png`, document.baseURI).href;
+    const presetSource = new URL(`./pieces/${sideFolder}/${side}-${presetSlug}.png?v=2`, document.baseURI).href;
+    const legacySource = new URL(`./pieces/${sideFolder}/${side}-${asset}.png?v=2`, document.baseURI).href;
     const image = document.createElement('img');
     image.className = `${className} ${colorName} piece-image`;
     image.alt = '';
@@ -9144,15 +9153,17 @@ function setChessTypeState(state) {
   }
 }
 
-const chaosArmyVersion = 8;
-const chaosArmySize = 14;
-// Rank 1 holds the royal court and guards with the king and queen in the middle,
-// rank 2 the siege engines and constructs, rank 3 the creatures, and rank 4 the
-// ranged, magical, and melee units. The pawn wall is a separate rank in front of
-// them. Every Chaos preset design appears once per side.
+const chaosArmyVersion = 9;
+const chaosArmySize = 16;
+const chaosArmyStandardRank = ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'];
+const chaosArmyPawnRank = 6;
+// Rank 1 is the normal chess back rank, centered on the board. Ranks 2-5 hold
+// the Chaos presets grouped as court guards, siege engines and constructs,
+// creatures, then ranged, magical, and melee units. Rank 6 is a full wall of
+// normal pawns. Black mirrors the same layout from the top. Every Chaos custom
+// preset appears once per side, with open centre ranks between the pawn walls.
 const chaosArmyRanks = [
-  ['rook', 'samurai', 'knight', 'bishop', 'valkyrie', 'templar',
-    'king', 'queen', 'paladin', 'chancellor', 'archbishop', 'noble'],
+  ['samurai', 'valkyrie', 'templar', 'paladin', 'chancellor', 'archbishop', 'noble'],
   ['bastion', 'clocktower', 'clocktower_alt', 'chariot', 'automaton', 'ship',
     'ram', 'gargoyle', 'dragon', 'anvil', 'cannon', 'catapult'],
   ['angel', 'griffin', 'pegasus', 'phoenix', 'serpent', 'sea_serpent',
@@ -9196,8 +9207,23 @@ function chaosArmySetup() {
       cells[whiteRank - 1][column] = { type: definition.replaces, color: 'b', id: definition.id };
     });
   };
-  chaosArmyRanks.forEach((slugs, index) => placeRow(slugs, index + 1));
-  placeRow(Array(chaosArmySize).fill('pawn'), chaosArmyRanks.length + 1);
+  const placeStandardRank = (whiteRank) => {
+    const firstColumn = Math.floor((chaosArmySize - chaosArmyStandardRank.length) / 2);
+    chaosArmyStandardRank.forEach((type, index) => {
+      const column = firstColumn + index;
+      cells[chaosArmySize - whiteRank][column] = { type, color: 'w' };
+      cells[whiteRank - 1][column] = { type, color: 'b' };
+    });
+  };
+  const placePawnRank = (whiteRank) => {
+    for (let column = 0; column < chaosArmySize; column += 1) {
+      cells[chaosArmySize - whiteRank][column] = { type: 'p', color: 'w' };
+      cells[whiteRank - 1][column] = { type: 'p', color: 'b' };
+    }
+  };
+  placeStandardRank(1);
+  chaosArmyRanks.forEach((slugs, index) => placeRow(slugs, index + 2));
+  placePawnRank(chaosArmyPawnRank);
   const rankRows = cells.map((row) => {
     let encoded = '';
     let empty = 0;
@@ -9214,10 +9240,10 @@ function chaosArmySetup() {
   });
   const pieceIds = {};
   cells.forEach((row, rowIndex) => row.forEach((cell, column) => {
-    if (cell) pieceIds[`${String.fromCharCode(97 + column)}${chaosArmySize - rowIndex}`] = cell.id;
+    if (cell?.id) pieceIds[`${String.fromCharCode(97 + column)}${chaosArmySize - rowIndex}`] = cell.id;
   }));
   chaosArmyCache = {
-    fen: `${rankRows.join('/')} w - - 0 1`,
+    fen: `${rankRows.join('/')} w KQkq - 0 1`,
     pieceIds,
     rules: {
       boardSize: chaosArmySize,
@@ -9263,7 +9289,7 @@ function builtInChessType(id) {
   if (id === 'chaos-chess') {
     return {
       id, name: 'Chaos Chess', builtIn: true,
-      description: 'A ready-to-play 14×14 battle. Four ranks of royal, mechanical, creature, melee, siege, and magical presets stand behind a pawn wall, and all eight projectile presets can fire.',
+      description: 'A ready-to-play 16×16 battle. Each side starts with a normal chess back rank and a full pawn wall, with four ranks of royal, mechanical, creature, melee, siege, and magical presets between them, and all eight projectile presets can fire.',
       rules: chaosChessRules(), startingFen: '', startingPieceIds: {},
     };
   }
