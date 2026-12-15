@@ -297,6 +297,9 @@ let clockWarningPlayed = { w: false, b: false };
 let redoMoves = [];
 let audioSettings = JSON.parse(JSON.stringify(defaultAudioSettings));
 let hiddenPanels = { opponentCard: false, moveList: false, insights: false, panelFooter: false };
+let boardSizePercent = 100;
+let autoFitBoard = false;
+let boardFitFrame = null;
 let audioUnlocked = false;
 let activeSound = null;
 let onlineSocket = null;
@@ -7846,6 +7849,8 @@ function savePreferences() {
       sound: soundToggle.checked,
       audioSettings,
       hiddenPanels,
+      boardSizePercent,
+      autoFitBoard,
       customRules,
       selectedStartingFen,
       selectedStartingPieceIds,
@@ -7929,6 +7934,31 @@ function applyHiddenPanels() {
   document.body.classList.toggle('hide-move-list', hiddenPanels.moveList);
   document.body.classList.toggle('hide-insights', hiddenPanels.insights);
   document.body.classList.toggle('hide-panel-footer', hiddenPanels.panelFooter);
+  if (autoFitBoard) fitBoardToWindow(false);
+}
+
+function setBoardSizeValue(percent) {
+  const numeric = Number(percent);
+  boardSizePercent = Math.min(100, Math.max(35, Math.round((Number.isFinite(numeric) ? numeric : 100) / 5) * 5));
+  const playArea = document.querySelector('#game');
+  playArea.style.setProperty('--board-width', `${boardSizePercent}%`);
+  const range = document.querySelector('#board-size-range');
+  if (range) range.value = String(boardSizePercent);
+  const output = document.querySelector('#board-size-output');
+  if (output) output.value = `${boardSizePercent}%`;
+}
+
+function fitBoardToWindow(save = true) {
+  const playArea = document.querySelector('#game');
+  const frame = playArea.querySelector('.board-frame');
+  if (!frame || !playArea.clientWidth || !frame.offsetHeight) return;
+  const playAreaTop = playArea.getBoundingClientRect().top + window.scrollY;
+  const overhead = playArea.offsetHeight - frame.offsetHeight;
+  const availableHeight = window.innerHeight - playAreaTop - overhead - 16;
+  const targetWidth = Math.min(playArea.clientWidth, Math.max(0, availableHeight));
+  const percent = Math.floor((targetWidth / playArea.clientWidth) * 100 / 5) * 5;
+  setBoardSizeValue(Math.min(100, Math.max(35, percent)));
+  if (save) savePreferences();
 }
 
 const displayPanelInputs = {
@@ -7942,6 +7972,10 @@ function renderDisplaySettings() {
   for (const [key, selector] of Object.entries(displayPanelInputs)) {
     document.querySelector(selector).checked = !hiddenPanels[key];
   }
+  if (autoFitBoard) fitBoardToWindow(false);
+  document.querySelector('#board-size-range').value = String(boardSizePercent);
+  document.querySelector('#board-size-output').value = `${boardSizePercent}%`;
+  document.querySelector('#auto-fit-board').checked = autoFitBoard;
 }
 
 document.querySelector('#display-settings-open').addEventListener('click', () => {
@@ -7957,6 +7991,36 @@ for (const [key, selector] of Object.entries(displayPanelInputs)) {
     savePreferences();
   });
 }
+document.querySelector('#board-size-range').addEventListener('input', (event) => {
+  autoFitBoard = false;
+  document.querySelector('#auto-fit-board').checked = false;
+  setBoardSizeValue(Number(event.target.value));
+  savePreferences();
+});
+document.querySelector('#fit-board-now').addEventListener('click', () => {
+  autoFitBoard = false;
+  document.querySelector('#auto-fit-board').checked = false;
+  fitBoardToWindow();
+});
+document.querySelector('#reset-board-size').addEventListener('click', () => {
+  autoFitBoard = false;
+  document.querySelector('#auto-fit-board').checked = false;
+  setBoardSizeValue(100);
+  savePreferences();
+});
+document.querySelector('#auto-fit-board').addEventListener('change', (event) => {
+  autoFitBoard = event.target.checked;
+  if (autoFitBoard) fitBoardToWindow(false);
+  savePreferences();
+});
+window.addEventListener('resize', () => {
+  if (!autoFitBoard) return;
+  if (boardFitFrame !== null) cancelAnimationFrame(boardFitFrame);
+  boardFitFrame = requestAnimationFrame(() => {
+    boardFitFrame = null;
+    fitBoardToWindow(false);
+  });
+});
 document.querySelector('#sound-settings-open').addEventListener('click', () => {
   renderSoundSettings();
   soundSettingsDialog.showModal();
@@ -9324,7 +9388,12 @@ function loadPreferences() {
     insights: savedHidden.insights === true,
     panelFooter: savedHidden.panelFooter === true,
   };
+  autoFitBoard = saved.autoFitBoard === true;
+  setBoardSizeValue(Number.isFinite(Number(saved.boardSizePercent)) ? Number(saved.boardSizePercent) : 100);
   applyHiddenPanels();
+  requestAnimationFrame(() => {
+    if (autoFitBoard) fitBoardToWindow(false);
+  });
   const savedAudio = saved.audioSettings ?? {};
   const savedEventSettings = savedAudio.events ?? {};
   audioSettings = {

@@ -126,6 +126,8 @@ h1 { margin-bottom: 0; font-family: Manrope, sans-serif; font-size: clamp(25px, 
 .board-spectator-count { display: flex; align-items: center; justify-content: flex-end; gap: 7px; margin: -7px 4px 8px; color: #c8d6bf; font-size: 11px; }
 .board-spectator-count > span { color: var(--lime); font-size: 13px; }
 .board-spectator-count[hidden] { display: none; }
+.play-area { --board-width: 100%; }
+.play-area > .player-row, .play-area > .board-spectator-count, .play-area > .board-frame, .play-area > .game-message, .play-area > .board-controls { max-width: var(--board-width); margin-right: auto; margin-left: auto; }
 .board-frame { padding: 8px; border: 1px solid #ffffff12; border-radius: 12px; background: #26342d; box-shadow: 0 20px 60px #0b130f66; }
 .board { display: grid; grid-template-columns: repeat(var(--board-size, 8), minmax(0, 1fr)); grid-template-rows: repeat(var(--board-size, 8), minmax(0, 1fr)); overflow: hidden; aspect-ratio: 1; border-radius: 4px; }
 .square { position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; overflow: hidden; aspect-ratio: 1; padding: 0; border: 0; border-radius: 0; cursor: pointer; }
@@ -842,6 +844,10 @@ body[data-interface-theme="light"] .directory-bot-description { color: #65756a; 
 .sound-settings-open { min-height: 30px; margin-top: 8px; padding: 0 10px; border: 1px solid #ffffff1a; border-radius: 7px; color: #dce5dc; background: #ffffff08; font-size: 9px; cursor: pointer; }
 .sound-settings-open:hover { border-color: #c8e36a70; background: #c8e36a0c; }
 #sound-settings-dialog { width: min(560px, calc(100% - 28px)); max-height: min(88vh, 760px); overflow: auto; }
+#display-settings-dialog { width: min(440px, calc(100% - 28px)); max-height: min(88vh, 760px); overflow: auto; }
+.board-size-settings { display: grid; gap: 10px; margin-top: 2px; }
+.board-size-buttons { display: flex; gap: 8px; }
+.board-size-buttons .secondary-button { flex: 1; min-height: 34px; padding: 0 10px; border-radius: 7px; font-size: 10px; cursor: pointer; }
 .sound-settings-controls { display: grid; gap: 12px; }
 .sound-mute-toggle { margin-bottom: 1px; }
 .sound-range { display: grid; gap: 7px; color: var(--muted); font-size: 10px; }

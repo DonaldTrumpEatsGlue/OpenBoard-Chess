@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#17231f" />
     <meta name="description" content="A free, original chess game with a built-in local AI opponent." />
     <title>Openboard — Play Chess</title>
-    <link rel="stylesheet" href="./src/style.css?v=67" />
+    <link rel="stylesheet" href="./src/style.css?v=68" />
   </head>
   <body>
     <div id="app">
@@ -1000,8 +1000,16 @@
         <label class="rule-toggle"><input type="checkbox" id="show-move-list" checked /><span><strong>Move list</strong><small>Hides the move history beside the board.</small></span></label>
         <label class="rule-toggle"><input type="checkbox" id="show-opening-insights" checked /><span><strong>Opening &amp; move notes</strong><small>Hides the opening name and quick move feedback card.</small></span></label>
         <label class="rule-toggle"><input type="checkbox" id="show-panel-footer" checked /><span><strong>Info footer</strong><small>Hides the privacy note, engine note, and sound controls.</small></span></label>
+        <div class="board-size-settings">
+          <label class="sound-range"><span>Board size <output id="board-size-output">100%</output></span><input id="board-size-range" type="range" min="35" max="100" step="5" value="100" /></label>
+          <div class="board-size-buttons">
+            <button class="secondary-button" id="fit-board-now" type="button">Fit to window</button>
+            <button class="secondary-button" id="reset-board-size" type="button">Reset size</button>
+          </div>
+          <label class="rule-toggle"><input type="checkbox" id="auto-fit-board" /><span><strong>Keep board fitted to the window</strong><small>Shrinks the board when the window gets smaller. Good for small windows and stream layouts.</small></span></label>
+        </div>
       </div>
-      <p class="editor-note">Untick a panel to hide it. Your choice is saved on this device.</p>
+      <p class="editor-note">Untick a panel to hide it. Drag the slider to resize the board for your window or stream. Your choices are saved on this device.</p>
       <button class="primary-button sound-settings-done" id="display-settings-done" type="button">Done</button>
     </dialog>
     <dialog id="sound-settings-dialog" aria-labelledby="sound-settings-title">
@@ -1052,6 +1060,6 @@
     <script defer src="./src/position-setup.js?v=1"></script>
     <script defer src="./src/premove-moves.js?v=2"></script>
     <script defer src="./src/announcements.js?v=1"></script>
-    <script defer src="./src/main.js?v=113"></script>
+    <script defer src="./src/main.js?v=114"></script>
   </body>
 </html>
