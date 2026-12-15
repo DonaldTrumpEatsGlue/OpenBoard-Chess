@@ -6837,18 +6837,21 @@ function startNewGame() {
     ? fen
     : '');
   const presetArmy = requestedSize === 8 ? null : presetArmyFor(customRules);
+  const customSizeFen = requestedSize === 8 ? '' : sizeStartingFen(selectedStartingFen);
   const configuredStartingFen = requestedSize === 8
     ? onlineMode
       ? activeInitialFen || lobbyStartingFen || selectedStartingFen || standardStartingFen
       : selectedStartingFen || standardStartingFen
-    : presetArmy?.fen || sizeStartingFen(selectedStartingFen) || standardStartingFen;
+    : customSizeFen || presetArmy?.fen || standardStartingFen;
   const configuredStartingPieceIds = requestedSize === 8
     ? onlineMode
       ? activeInitialPieceIds || lobbyStartingPieceIds || selectedStartingPieceIds
       : selectedStartingPieceIds
-    : presetArmy && configuredStartingFen === presetArmy.fen
-      ? structuredClone(presetArmy.pieceIds)
-      : configuredStartingFen !== standardStartingFen ? structuredClone(selectedStartingPieceIds) : {};
+    : customSizeFen
+      ? structuredClone(selectedStartingPieceIds)
+      : presetArmy && configuredStartingFen === presetArmy.fen
+        ? structuredClone(presetArmy.pieceIds)
+        : configuredStartingFen !== standardStartingFen ? structuredClone(selectedStartingPieceIds) : {};
   if (requestedSize !== activeBoardSize) {
     game = requestedSize === 8 ? new Chess() : new window.OpenboardLargeChess(requestedSize);
     activeBoardSize = requestedSize;
@@ -8090,9 +8093,11 @@ function positionEditorFen() {
   positionEditorFullmove = parsedFullmove;
   positionEditorTurn = document.querySelector('#position-turn').value;
   const editorSize = positionEditorSize();
+  const checkedCastling = [...document.querySelectorAll('.position-castling input:checked')]
+    .map((input) => input.value).join('');
   positionEditorCastling = editorSize === 8
-    ? [...document.querySelectorAll('.position-castling input:checked')].map((input) => input.value).join('')
-    : '';
+    ? checkedCastling
+    : [...checkedCastling].filter((right) => positionEditorCastlingSupports(right)).join('');
   positionEditorEnPassant = document.querySelector('#position-en-passant').value.trim().toLowerCase();
   if (positionEditorEnPassant && editorSize !== 8) {
     throw new Error('En passant targets are not supported on boards larger than 8×8. Leave the field blank.');
@@ -8187,18 +8192,20 @@ function positionEditorCustomPieceAt(square, piece) {
 }
 
 function positionEditorCastlingSupports(right) {
-  if (positionEditorSize() !== 8) return false;
-  const required = {
-    K: [['e1', 'k', 'w'], ['h1', 'r', 'w']],
-    Q: [['e1', 'k', 'w'], ['a1', 'r', 'w']],
-    k: [['e8', 'k', 'b'], ['h8', 'r', 'b']],
-    q: [['e8', 'k', 'b'], ['a8', 'r', 'b']],
-  }[right];
-  return required?.every(([square, type, color]) => {
-    const indices = positionEditorIndices(square);
-    const piece = positionEditorBoard[indices.row][indices.file];
-    return piece?.type === type && piece.color === color;
-  }) ?? false;
+  const size = positionEditorSize();
+  const coreOffset = (size - 8) / 2;
+  if (!Number.isInteger(coreOffset) || coreOffset < 0) return false;
+  const rightInfo = { K: ['w', 'k'], Q: ['w', 'q'], k: ['b', 'k'], q: ['b', 'q'] }[right];
+  if (!rightInfo) return false;
+  const [color, side] = rightInfo;
+  const rank = color === 'w' ? 1 : size;
+  const kingSquare = `${boardFileName(coreOffset + 4)}${rank}`;
+  const rookSquare = `${boardFileName(coreOffset + (side === 'k' ? 7 : 0))}${rank}`;
+  const kingIndices = positionEditorIndices(kingSquare);
+  const rookIndices = positionEditorIndices(rookSquare);
+  const king = positionEditorBoard[kingIndices.row]?.[kingIndices.file];
+  const rook = positionEditorBoard[rookIndices.row]?.[rookIndices.file];
+  return king?.type === 'k' && king.color === color && rook?.type === 'r' && rook.color === color;
 }
 
 function renderPositionEditor() {
@@ -8627,15 +8634,19 @@ function openPositionEditor(context = 'game') {
   positionEditorBoardSize = context === 'online'
     ? 8
     : (playableBoardSizes.includes(Number(customRules.boardSize)) ? Number(customRules.boardSize) : 8);
+  const presetArmy = context === 'online' ? null : presetArmyFor(customRules);
   const preferredFen = context === 'online'
     ? lobbyStartingFen ?? selectedStartingFen
     : selectedStartingFen;
-  const selectedFen = preferredFen && preferredFen.split(' ')[0]?.split('/').length === positionEditorBoardSize
+  const hasPreferredFen = Boolean(preferredFen)
+    && preferredFen.split(' ')[0]?.split('/').length === positionEditorBoardSize;
+  const presetFen = presetArmy && positionEditorBoardSize === chaosArmySize ? presetArmy : null;
+  const selectedFen = hasPreferredFen
     ? preferredFen
-    : defaultPositionFen(positionEditorBoardSize);
+    : presetFen ? presetFen.fen : defaultPositionFen(positionEditorBoardSize);
   const selectedPieceIds = context === 'online'
     ? lobbyStartingPieceIds ?? selectedStartingPieceIds
-    : selectedStartingPieceIds;
+    : hasPreferredFen ? selectedStartingPieceIds : presetFen ? presetFen.pieceIds : selectedStartingPieceIds;
   setPositionEditorFen(selectedFen, selectedPieceIds, { allowResize: true });
   document.querySelector('#position-editor-status').textContent = '';
   renderPositionEditorPalette();
@@ -8898,7 +8909,12 @@ document.querySelector('#position-clear').addEventListener('click', () => {
 });
 document.querySelector('#position-reset').addEventListener('click', () => {
   savePositionEditorUndo();
-  setPositionEditorFen(defaultPositionFen(positionEditorSize()));
+  const presetArmy = positionEditorContext !== 'online' ? presetArmyFor(customRules) : null;
+  if (presetArmy && positionEditorSize() === chaosArmySize) {
+    setPositionEditorFen(presetArmy.fen, presetArmy.pieceIds);
+  } else {
+    setPositionEditorFen(defaultPositionFen(positionEditorSize()));
+  }
   renderPositionEditor();
 });
 document.querySelector('#position-undo').addEventListener('click', () => {
@@ -9399,18 +9415,18 @@ function chessTypeRules(variant) {
   return refreshRulesArtwork(cloneRules(stored?.rules ?? variant.rules));
 }
 
-// A generated preset army always defines its own starting position, so an older
-// saved formation cannot replace it.
+// A preset army uses its generated formation unless the player saved a custom
+// starting position for it. Old formations are rejected by board size and version.
 function chessTypeStartingFen(variant, rules) {
-  if (presetArmyFor(rules)) return '';
   const stored = chessTypeStoredState(variant);
   const fen = stored?.startingFen ?? variant.startingFen;
   return typeof fen === 'string' && fen.split(' ')[0]?.split('/').length === rules.boardSize ? fen : '';
 }
 
 function chessTypeStartingPieceIds(variant) {
-  if (presetArmyFor(chessTypeRules(variant))) return {};
+  const rules = chessTypeRules(variant);
   const stored = chessTypeStoredState(variant);
+  if (presetArmyFor(rules) && !chessTypeStartingFen(variant, rules)) return {};
   return structuredClone(stored?.startingPieceIds ?? variant.startingPieceIds ?? {});
 }
 
