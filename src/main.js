@@ -573,7 +573,12 @@ function replayGameAction(action) {
   const quality = analyzeMoveQuality(action);
   let applied = null;
   try {
-    applied = makeGameMove({ from: action.from, to: action.to, promotion: action.promotion ?? 'q' });
+    applied = makeGameMove({
+      from: action.from,
+      to: action.to,
+      promotion: action.promotion ?? 'q',
+      customPromotionId: action.customPromotionId ?? null,
+    });
   } catch (error) {
     console.error('Could not redo that move:', error);
     gameMessage.textContent = 'That move could not be redone.';
@@ -625,6 +630,10 @@ function makeGameMove(move, prevalidated = false) {
     game.remove(legalMove.from);
     game.put({ type: legalMove.piece, color: movingPiece.color }, legalMove.from);
   }
+  const customPromotionDefinition = chaosPromotionDefinition(move.customPromotionId, movingPiece.color);
+  const customPromotionAllowed = Boolean(customPromotionDefinition)
+    && isPawnIdentity(legalMove.from)
+    && isPromotionSquare(legalMove.to, movingPiece.color, promotionDefinitionAt(legalMove.from));
   const stateSnapshot = captureGameState();
   let result;
   try {
@@ -643,7 +652,13 @@ function makeGameMove(move, prevalidated = false) {
     }
     throw new Error('The rules engine rejected the move.');
   }
-  pushGameState({ type: 'move', from: result.from, to: result.to, promotion: result.promotion ?? legalMove.promotion ?? 'q' }, stateSnapshot);
+  pushGameState({
+    type: 'move',
+    from: result.from,
+    to: result.to,
+    promotion: result.promotion ?? legalMove.promotion ?? 'q',
+    ...(customPromotionAllowed ? { customPromotionId: customPromotionDefinition.id } : {}),
+  }, stateSnapshot);
   const capturedSquare = result.flags.includes('e') ? enPassantCapturedSquare(result) : result.to;
   customMovementBySquare.delete(capturedSquare);
   customPieceBySquare.delete(capturedSquare);
@@ -660,6 +675,18 @@ function makeGameMove(move, prevalidated = false) {
   } else if (result.promotion) {
     customMovementBySquare.delete(result.to);
     customPieceBySquare.delete(result.to);
+  }
+  if (customPromotionAllowed && (result.promotion || result.customPromotion)) {
+    // Chaos Chess lets a promoting piece become any non-pawn custom Chaos unit.
+    game.remove(result.to);
+    game.put({ type: customPromotionDefinition.replaces, color: result.color }, result.to);
+    customMovementBySquare.delete(result.to);
+    customPieceBySquare.set(result.to, customPromotionDefinition.id);
+    if (customPromotionDefinition.studio) {
+      game.setCustomMovement(result.to, customStudioForEngine(customPromotionDefinition));
+    }
+    result.customPromotion = true;
+    result.customPromotionId = customPromotionDefinition.id;
   }
   if (result.flags.includes('k') || result.flags.includes('q')) {
     const { from: rookFrom, to: rookTo } = castlingRookSquares(result.color, result.flags);
@@ -696,7 +723,13 @@ function undoGameMove() {
   }
   restoreGameState(entry);
   gamePositionSnapshots.pop();
-  return { from: result.from, to: result.to, promotion: result.promotion ?? null, shot: false };
+  return {
+    from: result.from,
+    to: result.to,
+    promotion: result.promotion ?? null,
+    customPromotionId: entry.action?.customPromotionId ?? null,
+    shot: false,
+  };
 }
 
 function configureStartingPosition() {
@@ -1846,6 +1879,23 @@ function promotionDefinitionAt(square) {
   return definition?.studio ?? definition ?? null;
 }
 
+function chaosCustomPromotionEnabled() {
+  return currentChessType === 'chaos-chess' && customRules.boardSize === chaosArmySize;
+}
+
+function chaosPromotionDefinitions(color) {
+  if (!chaosCustomPromotionEnabled()) return [];
+  return customRules.customPieces.filter((definition) => definition
+    && definition.studio
+    && ['n', 'b', 'r', 'q'].includes(definition.replaces)
+    && (definition.color === 'both' || definition.color === color));
+}
+
+function chaosPromotionDefinition(id, color) {
+  if (!id || !chaosCustomPromotionEnabled()) return null;
+  return chaosPromotionDefinitions(color).find((definition) => definition.id === id) ?? null;
+}
+
 function fileIndexOf(square) {
   let index = 0;
   for (const character of String(square).match(/^[a-z]+/)?.[0] ?? '') {
@@ -2458,34 +2508,60 @@ function canQueuePremove() {
   return aiThinking && !analysisMode && !puzzleMode && game.turn() !== playerColor;
 }
 
-function queuePremove(from, to, promotion = 'q') {
-  pendingPremove = { from, to, promotion };
+function queuePremove(from, to, promotion = 'q', customPromotionId = null) {
+  pendingPremove = { from, to, promotion, customPromotionId };
   selectedSquare = null;
   legalTargets = [];
   gameMessage.textContent = 'Premove queued. Click its source or destination to cancel.';
   renderBoard();
 }
 
+function renderChaosPromotionChoices(color) {
+  const picker = document.querySelector('#chaos-promotion-picker');
+  const container = document.querySelector('#chaos-promotion-choices');
+  container.replaceChildren();
+  const definitions = chaosPromotionDefinitions(color);
+  picker.hidden = definitions.length === 0;
+  for (const definition of definitions) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'promotion-choice-custom';
+    button.dataset.promotion = 'q';
+    button.dataset.customPromotionId = definition.id;
+    button.setAttribute('aria-label', `Promote to ${definition.name}`);
+    button.title = definition.name;
+    const picture = createPieceElement({ type: definition.replaces, color }, definition, 'piece promotion-piece');
+    const label = document.createElement('span');
+    label.className = 'promotion-choice-label';
+    label.textContent = definition.name;
+    button.append(picture, label);
+    container.append(button);
+  }
+}
+
 function askPromotion(from, to) {
+  const color = game.get(from)?.color ?? game.turn();
+  renderChaosPromotionChoices(color);
   promotionDialog.showModal();
   promotionDialog.querySelectorAll('button').forEach((button) => {
     button.onclick = (event) => {
       event.preventDefault();
-      const promotion = button.value;
+      const promotion = button.dataset.promotion || button.value;
+      const customPromotionId = button.dataset.customPromotionId || null;
       promotionDialog.close();
-      if (onlineMode && game.turn() !== playerColor) queuePremove(from, to, promotion);
-      else playMove(from, to, promotion);
+      if (onlineMode && game.turn() !== playerColor) queuePremove(from, to, promotion, customPromotionId);
+      else playMove(from, to, promotion, customPromotionId);
     };
   });
 }
 
-function playMove(from, to, promotion = 'q') {
+function playMove(from, to, promotion = 'q', customPromotionId = null) {
   if (onlineSpectating) return;
   if (onlineMode && (!onlineReady || onlineSocket?.readyState !== WebSocket.OPEN || game.turn() !== playerColor)) return;
   const quality = analyzeMoveQuality({ from, to, promotion });
   let appliedMove;
   try {
-    appliedMove = makeGameMove({ from, to, promotion });
+    appliedMove = makeGameMove({ from, to, promotion, customPromotionId });
   } catch (error) {
     console.error('Could not make chess move:', error);
     gameMessage.textContent = 'That move could not be made. Please choose another square.';
@@ -3101,7 +3177,7 @@ function playPendingPremove() {
     if (onlineMode) updateOnlineStatus('Premove cleared because it was no longer legal after your opponent’s move.');
     return;
   }
-  const playedMove = playMove(legalMove.from, legalMove.to, premove.promotion);
+  const playedMove = playMove(legalMove.from, legalMove.to, premove.promotion, premove.customPromotionId ?? null);
   if (playedMove) {
     if (onlineMode) updateOnlineStatus(`Premove played: ${playedMove.san}.`);
     else gameMessage.textContent = `Premove played: ${playedMove.san}.`;

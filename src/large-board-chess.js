@@ -267,7 +267,9 @@
           destinations.set(`${twoRow},${position.col}`, this.makeMove(from, twoRow, position.col, piece, null, 'b'));
         }
       }
-      return [...destinations.values()];
+      return [...destinations.values()].flatMap((move) => move.promotion
+        ? ['q', 'r', 'b', 'n'].map((promotion) => ({ ...move, promotion }))
+        : [move]);
     }
 
     makeMove(from, row, col, piece, captured, specialFlag = '') {

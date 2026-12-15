@@ -154,5 +154,26 @@ assert.deepEqual(
   ['b', 'n', 'q', 'r'],
 );
 
+const customPromotionGame = new LargeBoardChess(16);
+for (const row of customPromotionGame.squares) row.fill(null);
+customPromotionGame.put({ type: 'k', color: 'w' }, 'a1');
+customPromotionGame.put({ type: 'k', color: 'b' }, 'a16');
+customPromotionGame.put({ type: 'p', color: 'w' }, 'e15');
+customPromotionGame.setCustomMovement('e15', {
+  vectors: [{ dx: 0, dy: 1, mode: 'both' }],
+  movementType: 'step',
+  captureMode: 'both',
+  range: 1,
+  mirror: false,
+  jump: false,
+  promotion: true,
+});
+assert.deepEqual(
+  [...customPromotionGame.moves({ square: 'e15', verbose: true })
+    .filter((move) => move.to === 'e16')
+    .map((move) => move.promotion)].sort(),
+  ['b', 'n', 'q', 'r'],
+);
+
 assert.throws(() => new LargeBoardChess(8), /must be 10, 12, 14, 16, 18, or 20/);
 console.log('Large-board chess tests passed: board sizes, starting positions, moves, undo, custom movement, and promotion.');
