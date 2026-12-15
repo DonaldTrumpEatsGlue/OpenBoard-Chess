@@ -353,6 +353,29 @@ let gameStateHistory = [];
 let gamePositionSnapshots = [];
 let editingCustomPieces = [];
 const legalMoveCache = new Map();
+let customPieceDefinitionIndex = { list: null, map: new Map() };
+let customRulesKeyCache = { rules: null, key: '' };
+
+function customPieceDefinition(id) {
+  if (typeof id !== 'string' || !id) return null;
+  if (customPieceDefinitionIndex.list !== customRules.customPieces) {
+    const map = new Map();
+    for (const definition of customRules.customPieces) {
+      if (definition && typeof definition.id === 'string') map.set(definition.id, definition);
+    }
+    customPieceDefinitionIndex = { list: customRules.customPieces, map };
+  }
+  const definition = customPieceDefinitionIndex.map.get(id);
+  if (definition) return definition;
+  return customRules.customPieces.find((candidate) => candidate.id === id) ?? null;
+}
+
+function customRulesCacheKey() {
+  if (customRulesKeyCache.rules !== customRules) {
+    customRulesKeyCache = { rules: customRules, key: JSON.stringify(customRules) };
+  }
+  return `${customRulesKeyCache.key}|${customRules.customPieces.length}`;
+}
 
 function isGameOver() {
   return isCheckmate() || isStalemate() || isDraw();
@@ -565,8 +588,9 @@ function moveIdentity(map, from, to) {
 }
 
 function castlingRookSquares(color, flags) {
-  const rank = color === 'w' ? '1' : String(game.board().length);
-  const offset = (game.board().length - 8) / 2;
+  const size = boardGrid().length;
+  const rank = color === 'w' ? '1' : String(size);
+  const offset = (size - 8) / 2;
   const kingSide = flags.includes('k');
   const rookFrom = offset + (kingSide ? 7 : 0);
   const rookTo = offset + (kingSide ? 5 : 3);
@@ -587,7 +611,7 @@ function enPassantCapturedSquare(move) {
 
 function makeGameMove(move, prevalidated = false) {
   const movingIdentity = customMovementBySquare.get(move.from);
-  const movingCustomPiece = customRules.customPieces.find((piece) => piece.id === customPieceBySquare.get(move.from));
+  const movingCustomPiece = customPieceDefinition(customPieceBySquare.get(move.from));
   const legalMove = prevalidated
     ? move
     : getLegalMoves({ square: move.from })
@@ -734,7 +758,7 @@ function configureStartingPosition() {
 function customPieceAt(square) {
   const customId = customPieceBySquare.get(square);
   if (customId) {
-    const definition = customRules.customPieces.find((candidate) => candidate.id === customId);
+    const definition = customPieceDefinition(customId);
     if (definition) {
       return {
         id: definition.id,
@@ -903,7 +927,7 @@ function movementPatternsFor(square, piece = game.get(square)) {
   if (!piece) return [];
   const customId = customPieceBySquare.get(square);
   if (customId) {
-    const definition = customRules.customPieces.find((candidate) => candidate.id === customId);
+    const definition = customPieceDefinition(customId);
     if (definition?.studio) return [piece.type];
     return definition?.movements ?? [piece.type];
   }
@@ -931,46 +955,168 @@ function movementsForPiece(type, color) {
 
 function isPawnIdentity(square) {
   const piece = game.get(square);
-  const customDefinition = customRules.customPieces.find((candidate) => candidate.id === customPieceBySquare.get(square));
+  const customDefinition = customPieceDefinition(customPieceBySquare.get(square));
   return piece?.type === 'p' || customMovementBySquare.get(square)?.original === 'p'
     || (customDefinition?.studio ? customDefinition.studio.promotion : customDefinition?.replaces === 'p');
 }
 
-function variantIsInCheck(color) {
-  const kingSquares = [];
-  const board = game.board();
-  for (let row = 0; row < board.length; row += 1) {
-    for (let col = 0; col < board[row].length; col += 1) {
-      if (board[row][col]?.type === 'k' && board[row][col].color === color) kingSquares.push(squareAt(row, col));
+function boardGrid() {
+  return Array.isArray(game?.squares) ? game.squares : game.board();
+}
+
+// Studio pieces keep fixed attack directions, so each definition is compiled
+// once into direction lookup tables. Row steps are negative dy because board
+// rows count down from the top rank.
+const studioAttackSpecCache = new WeakMap();
+
+function studioAttackSpec(definition, color) {
+  const studio = definition?.studio;
+  if (!studio) return null;
+  let cached = studioAttackSpecCache.get(studio);
+  if (!cached) {
+    const steps = new Set();
+    const slides = new Map();
+    const parts = Array.isArray(studio.parts) && studio.parts.length
+      ? studio.parts
+      : [{ movementType: studio.movementType, range: studio.range, vectors: studio.vectors, jump: studio.jump }];
+    for (const part of parts) {
+      const slide = part.movementType === 'slide';
+      for (const vector of part.vectors ?? []) {
+        const mode = vector.mode ?? studio.captureMode ?? 'both';
+        if (mode === 'move') continue;
+        let dx = vector.dx;
+        let dy = vector.dy;
+        const jump = part.jump === true || studio.jump === true;
+        if (slide) {
+          let a = Math.abs(dx);
+          let b = Math.abs(dy);
+          while (b) [a, b] = [b, a % b];
+          const divisor = a || 1;
+          dx /= divisor;
+          dy /= divisor;
+          const key = `${dx},${-dy}`;
+          const existing = slides.get(key);
+          slides.set(key, {
+            range: Math.max(part.range, existing?.range ?? 1),
+            jump,
+          });
+        } else {
+          steps.add(`${dx},${-dy}`);
+        }
+      }
+    }
+    cached = { white: { steps, slides }, black: null };
+    studioAttackSpecCache.set(studio, cached);
+  }
+  if (color === 'w') return cached.white;
+  if (!cached.black) {
+    const mirror = studio.mirror === true ? -1 : 1;
+    if (mirror === 1) {
+      cached.black = cached.white;
+    } else {
+      const steps = new Set();
+      const slides = new Map();
+      for (const key of cached.white.steps) {
+        const [dx, rowStep] = key.split(',').map(Number);
+        steps.add(`${dx},${-rowStep}`);
+      }
+      for (const [key, value] of cached.white.slides) {
+        const [dx, rowStep] = key.split(',').map(Number);
+        const nextKey = `${dx},${-rowStep}`;
+        const existing = slides.get(nextKey);
+        slides.set(nextKey, {
+          range: Math.max(value.range, existing?.range ?? 1),
+          jump: value.jump,
+        });
+      }
+      cached.black = { steps, slides };
     }
   }
-  if (!kingSquares.length) return true;
+  return cached.black;
+}
+
+// Tests a studio piece's movement against one target square without building
+// move lists or walking every vector.
+function studioPieceAttacks(definition, piece, fromRow, fromCol, targetRow, targetCol, board, size) {
+  const spec = studioAttackSpec(definition, piece.color);
+  if (!spec) return false;
+  const dc = targetCol - fromCol;
+  const dr = targetRow - fromRow;
+  if (dc === 0 && dr === 0) return false;
+  if (spec.steps.has(`${dc},${dr}`)) return true;
+  let a = Math.abs(dc);
+  let b = Math.abs(dr);
+  while (b) [a, b] = [b, a % b];
+  const distance = a || 1;
+  const slide = spec.slides.get(`${dc / distance},${dr / distance}`);
+  if (!slide || distance > slide.range) return false;
+  if (!slide.jump) {
+    const rowStep = dr / distance;
+    const colStep = dc / distance;
+    for (let step = 1; step < distance; step += 1) {
+      if (board[fromRow + rowStep * step][fromCol + colStep * step]) return false;
+    }
+  }
+  return true;
+}
+
+function variantIsInCheck(color) {
+  const board = boardGrid();
+  const size = board.length;
   const attackerColor = color === 'w' ? 'b' : 'w';
-  return kingSquares.some((kingSquare) => variantSquareAttacked(kingSquare, attackerColor));
+  let foundKing = false;
+  for (let row = 0; row < size; row += 1) {
+    const boardRow = board[row];
+    for (let col = 0; col < size; col += 1) {
+      const piece = boardRow[col];
+      if (piece?.type !== 'k' || piece.color !== color) continue;
+      foundKing = true;
+      if (variantSquareAttacked(squareAt(row, col, size), attackerColor)) return true;
+    }
+  }
+  return !foundKing;
 }
 
 function variantKingSquaresInCheck(color) {
-  const board = game.board();
+  const board = boardGrid();
+  const size = board.length;
   const attackerColor = color === 'w' ? 'b' : 'w';
-  return board.flatMap((rank, row) => rank.flatMap((piece, col) => {
-    if (piece?.type !== 'k' || piece.color !== color) return [];
-    const square = squareAt(row, col);
-    return variantSquareAttacked(square, attackerColor) ? [square] : [];
-  }));
+  const squares = [];
+  for (let row = 0; row < size; row += 1) {
+    const boardRow = board[row];
+    for (let col = 0; col < size; col += 1) {
+      const piece = boardRow[col];
+      if (piece?.type !== 'k' || piece.color !== color) continue;
+      const square = squareAt(row, col, size);
+      if (variantSquareAttacked(square, attackerColor)) squares.push(square);
+    }
+  }
+  return squares;
 }
 
 function variantSquareAttacked(square, attackerColor) {
-  const board = game.board();
-  if (game.is_attacked(square, attackerColor)) return true;
-  for (let row = 0; row < board.length; row += 1) {
-    for (let col = 0; col < board[row].length; col += 1) {
-      const piece = board[row][col];
+  const board = boardGrid();
+  const size = board.length;
+  const target = squareCoordinates(square);
+  const targetRow = size - target.rank;
+  const targetCol = target.file;
+  if (targetRow < 0 || targetRow >= size || targetCol < 0 || targetCol >= size) return false;
+  for (let row = 0; row < size; row += 1) {
+    const boardRow = board[row];
+    for (let col = 0; col < size; col += 1) {
+      const piece = boardRow[col];
       if (!piece || piece.color !== attackerColor) continue;
-      const from = squareAt(row, col);
-      if (customRules.customPieces.some((definition) => (
-        definition.id === customPieceBySquare.get(from) && definition.studio
-      ))) continue;
-      if (movementPatternsFor(from, piece).some((pattern) => attacksSquare(from, square, piece.color, pattern))) return true;
+      const from = squareAt(row, col, size);
+      const definition = customPieceDefinition(customPieceBySquare.get(from));
+      if (definition?.studio) {
+        if (studioPieceAttacks(definition, piece, row, col, targetRow, targetCol, board, size)) return true;
+        continue;
+      }
+      const movement = customMovementBySquare.get(from);
+      const patterns = definition?.movements ?? movement?.movements ?? movementsForPiece(piece.type, piece.color);
+      for (const pattern of patterns) {
+        if (attacksSquare(from, square, piece.color, pattern)) return true;
+      }
     }
   }
   return false;
@@ -1010,7 +1156,7 @@ function attacksSquare(from, to, color, pattern) {
 }
 
 function getLegalMoves(options = {}) {
-  const cacheKey = `${game.fen()}|${JSON.stringify(customRules)}|${JSON.stringify([...customMovementBySquare])}|${JSON.stringify([...customPieceBySquare])}`;
+  const cacheKey = `${game.fen()}|${customRulesCacheKey()}|${JSON.stringify([...customMovementBySquare])}|${JSON.stringify([...customPieceBySquare])}`;
   if (!options.square) {
     const cachedMoves = legalMoveCache.get(cacheKey);
     if (cachedMoves) return [...cachedMoves];
@@ -1021,7 +1167,11 @@ function getLegalMoves(options = {}) {
 
   const squares = options.square
     ? [options.square]
-    : game.board().flatMap((rank, row) => rank.map((piece, col) => piece?.color === game.turn() ? squareAt(row, col) : null).filter(Boolean));
+    : (() => {
+      const board = boardGrid();
+      const size = board.length;
+      return board.flatMap((rank, row) => rank.map((piece, col) => piece?.color === game.turn() ? squareAt(row, col, size) : null).filter(Boolean));
+    })();
   const legal = [];
   const seen = new Set();
   for (const square of squares) {
@@ -1038,46 +1188,38 @@ function getLegalMoves(options = {}) {
         if (game.get(candidate.to)?.type === 'k') continue;
         if (candidate.flags.includes('k') || candidate.flags.includes('q')) {
           if (variantIsInCheck(candidate.color)) continue;
-          const rank = candidate.color === 'w' ? '1' : String(game.board().length);
+          const rank = candidate.color === 'w' ? '1' : String(boardGrid().length);
           const { path } = castlingRookSquares(candidate.color, candidate.flags);
           const pathSquares = path.map((file) => `${String.fromCharCode(97 + file)}${rank}`);
           if (pathSquares.some((pathSquare) => variantSquareAttacked(pathSquare, candidate.color === 'w' ? 'b' : 'w'))) continue;
         }
         const key = `${candidate.from}${candidate.to}${candidate.promotion ?? ''}`;
         if (seen.has(key)) continue;
-        const movementSnapshot = new Map(customMovementBySquare);
-        const pieceSnapshot = new Map(customPieceBySquare);
-        const played = game.move(candidate);
-        if (!played) {
-          customMovementBySquare = movementSnapshot;
-          customPieceBySquare = pieceSnapshot;
-          continue;
+        // Checking the king only needs square occupancy, so place the pieces
+        // directly on the board instead of a full move and undo.
+        const capturedSquare = candidate.flags.includes('e') ? enPassantCapturedSquare(candidate) : candidate.to;
+        const movingPiece = game.get(candidate.from);
+        const capturedPiece = game.get(capturedSquare);
+        let castlingRook = null;
+        if (candidate.flags.includes('k') || candidate.flags.includes('q')) {
+          const { from: rookFrom, to: rookTo } = castlingRookSquares(candidate.color, candidate.flags);
+          castlingRook = { from: rookFrom, to: rookTo, piece: game.get(rookFrom) };
         }
-        const capturedSquare = played.flags.includes('e') ? enPassantCapturedSquare(played) : played.to;
-        customMovementBySquare.delete(capturedSquare);
-        customPieceBySquare.delete(capturedSquare);
-        moveIdentity(customMovementBySquare, played.from, played.to);
-        moveIdentity(customPieceBySquare, played.from, played.to);
-        if (played.promotion) {
-          customMovementBySquare.delete(played.to);
-          customPieceBySquare.delete(played.to);
-        } else if ((customMovementBySquare.get(played.to)?.original === 'p'
-          || customRules.customPieces.find((definition) => definition.id === customPieceBySquare.get(played.to))?.replaces === 'p')
-          && isPromotionSquare(played.to, played.color)) {
-          game.remove(played.to);
-          game.put({ type: 'q', color: played.color }, played.to);
-          customMovementBySquare.delete(played.to);
-          customPieceBySquare.delete(played.to);
-        }
-        if (played.flags.includes('k') || played.flags.includes('q')) {
-          const { from: rookFrom, to: rookTo } = castlingRookSquares(played.color, played.flags);
-          moveIdentity(customMovementBySquare, rookFrom, rookTo);
-          moveIdentity(customPieceBySquare, rookFrom, rookTo);
+        if (movingPiece) game.remove(candidate.from);
+        if (capturedPiece) game.remove(capturedSquare);
+        if (movingPiece) game.put({ type: movingPiece.type, color: movingPiece.color }, candidate.to);
+        if (castlingRook?.piece) {
+          game.remove(castlingRook.from);
+          game.put({ type: castlingRook.piece.type, color: castlingRook.piece.color }, castlingRook.to);
         }
         const safe = !variantIsInCheck(piece.color);
-        game.undo();
-        customMovementBySquare = movementSnapshot;
-        customPieceBySquare = pieceSnapshot;
+        if (movingPiece) game.remove(candidate.to);
+        if (castlingRook?.piece) {
+          game.remove(castlingRook.to);
+          game.put({ type: castlingRook.piece.type, color: castlingRook.piece.color }, castlingRook.from);
+        }
+        if (capturedPiece) game.put({ type: capturedPiece.type, color: capturedPiece.color }, capturedSquare);
+        if (movingPiece) game.put({ type: movingPiece.type, color: movingPiece.color }, candidate.from);
         if (safe) {
           legal.push(candidate);
           seen.add(key);
@@ -1684,12 +1826,12 @@ function renderCapturedPieces() {
 
 function isPromotionSquare(square, color) {
   const rank = Number(square.slice(square.match(/[0-9]/).index));
-  const size = game.board().length;
+  const size = boardGrid().length;
   return rank === (color === 'w' ? size : 1);
 }
 
 function promotionDefinitionAt(square) {
-  const definition = customRules.customPieces.find((candidate) => candidate.id === customPieceBySquare.get(square));
+  const definition = customPieceDefinition(customPieceBySquare.get(square));
   return definition?.studio ?? definition ?? null;
 }
 
@@ -1724,7 +1866,7 @@ function adjacentSquares(square) {
 }
 
 function pieceHasInfection(square) {
-  const definition = customRules.customPieces.find((candidate) => candidate.id === customPieceBySquare.get(square));
+  const definition = customPieceDefinition(customPieceBySquare.get(square));
   return definition?.studio?.infection === true;
 }
 
@@ -1749,13 +1891,13 @@ function applyInfections(capturingColor, square) {
 function restoreStudioMovements() {
   game.clearCustomMovements();
   for (const [square, id] of customPieceBySquare) {
-    const definition = customRules.customPieces.find((candidate) => candidate.id === id);
+    const definition = customPieceDefinition(id);
     if (definition?.studio) game.setCustomMovement(square, customStudioForEngine(definition));
   }
 }
 
 function pieceProjectileStudio(square) {
-  const definition = customRules.customPieces.find((candidate) => candidate.id === customPieceBySquare.get(square));
+  const definition = customPieceDefinition(customPieceBySquare.get(square));
   return definition?.studio ?? null;
 }
 
@@ -2422,12 +2564,14 @@ function resumeBotTurn() {
 
 function evaluateMaterialPosition() {
   let score = 0;
-  const board = game.board();
-  for (let row = 0; row < board.length; row += 1) {
-    for (let col = 0; col < board[row].length; col += 1) {
-      const piece = board[row][col];
+  const board = boardGrid();
+  const size = board.length;
+  for (let row = 0; row < size; row += 1) {
+    const boardRow = board[row];
+    for (let col = 0; col < size; col += 1) {
+      const piece = boardRow[col];
       if (!piece) continue;
-      const square = squareAt(row, col);
+      const square = squareAt(row, col, size);
       score += (piece.color === 'w' ? 1 : -1) * piecePositionValue(piece, square, game.history().length);
     }
   }
@@ -2435,11 +2579,12 @@ function evaluateMaterialPosition() {
 }
 
 function piecePositionValue(piece, square, plyCount) {
-  const boardSize = game.board().length;
-  const row = boardSize - Number(square.slice(square.match(/[0-9]/).index));
-  const col = square.charCodeAt(0) - 97;
+  const boardSize = activeBoardSize || game.board().length;
+  const { file, rank } = squareCoordinates(square);
+  const row = boardSize - rank;
+  const col = file;
   const movementIdentity = customMovementBySquare.get(square);
-  const customDefinition = customRules.customPieces.find((definition) => definition.id === customPieceBySquare.get(square));
+  const customDefinition = customPieceDefinition(customPieceBySquare.get(square));
   const originalType = customDefinition?.replaces ?? movementIdentity?.original ?? piece.type;
   const advancement = piece.color === 'w' ? boardSize - 2 - row : row - 1;
   const center = (boardSize - 1) / 2;
@@ -2448,7 +2593,7 @@ function piecePositionValue(piece, square, plyCount) {
   if (originalType === 'p') positional = advancement * 7;
   if (originalType === 'n' || originalType === 'b') positional = (7 - centerDistance) * 4;
   if (originalType === 'k' && plyCount > 20) positional = (7 - centerDistance) * 2;
-  return pieceValues[originalType] + positional;
+  return (pieceValues[originalType] ?? pieceValues[piece.type] ?? 0) + positional;
 }
 
 function search(depth, alpha, beta) {
@@ -2832,7 +2977,9 @@ function applyFallbackMove(bot, token) {
   const historySnapshot = gameStateHistory.length;
   let move = null;
   try {
-    move = findBestMove({ ...bot, depth: fallbackDepth });
+    move = activeBoardSize > 8
+      ? pickLargeBoardBotMove(bot)
+      : findBestMove({ ...bot, depth: fallbackDepth });
   } catch (error) {
     console.error('The local engine could not search this position:', error);
     restoreGameState(positionSnapshot);
@@ -2872,6 +3019,34 @@ function applyFallbackMove(bot, token) {
   releaseBotTurn(isGameOver()
     ? 'The game is over.'
     : 'The engine could not produce a move. Start a new game.');
+}
+
+// A full search on 14x14 boards with dozens of leaping pieces freezes the page,
+// so big boards use a one-ply heuristic choice with no simulated replies.
+function pickLargeBoardBotMove(bot) {
+  const moves = getLegalMoves();
+  if (!moves.length) return null;
+  const size = activeBoardSize || 8;
+  const center = (size - 1) / 2;
+  const variety = Math.max(0, Number(bot?.variety) || 0);
+  let best = null;
+  let bestScore = -Infinity;
+  for (const move of moves) {
+    let score = 0;
+    if (move.captured) score += (pieceValues[move.captured] ?? 100) * 10;
+    if (move.promotion) score += (pieceValues[move.promotion] ?? 900) * 10;
+    if (move.captured || move.promotion) score -= (pieceValues[move.piece] ?? 0) / 2;
+    if (/[+#]/.test(move.san ?? '')) score += 40;
+    const to = squareCoordinates(move.to);
+    const row = size - to.rank;
+    score += (size - 1 - Math.abs(center - to.file) - Math.abs(center - row)) * 2;
+    if (variety) score += (Math.random() - 0.5) * variety * 25;
+    if (score > bestScore) {
+      bestScore = score;
+      best = move;
+    }
+  }
+  return best;
 }
 
 function releaseBotTurn(message = '') {
@@ -8421,9 +8596,10 @@ function loadPreferences() {
   }
   if (saved.customRules && typeof saved.customRules === 'object') {
     const validMovement = (type) => ['p', 'n', 'b', 'r', 'q'].includes(type);
-    const normalizeMovements = (movements, fallback) => {
+    const customPieceMovements = ['p', 'n', 'b', 'r', 'q', 'k'];
+    const normalizeMovements = (movements, fallback, allowed = ['p', 'n', 'b', 'r', 'q']) => {
       const values = Array.isArray(movements) ? movements : [movements];
-      const normalized = [...new Set(values.filter(validMovement))];
+      const normalized = [...new Set(values.filter((type) => allowed.includes(type)))];
       return normalized.length ? normalized : fallback;
     };
     const pieceMovements = {};
@@ -8449,10 +8625,11 @@ function loadPreferences() {
       ? saved.customRules.customPieces
       : legacyPiece?.enabled ? [{ ...legacyPiece, id: 'legacy-custom-piece', color: 'both' }] : [];
     const customPieces = savedPieces
-      .filter((piece) => piece && ['p', 'n', 'b', 'r', 'q'].includes(piece.replaces))
+      .filter((piece) => piece && customPieceMovements.includes(piece.replaces))
       .map((piece, index) => {
         const replaces = piece.replaces;
-        const movements = normalizeMovements(piece.movements ?? piece.movement, replaces === 'p' ? ['p'] : ['q']);
+        const fallbackMovements = replaces === 'p' ? ['p'] : replaces === 'k' ? ['k'] : ['q'];
+        const movements = normalizeMovements(piece.movements ?? piece.movement, fallbackMovements, customPieceMovements);
         const studio = piece.studio ? studioMovementPatterns(piece.studio) : null;
         return {
           id: typeof piece.id === 'string' ? piece.id : `saved-piece-${index}`,
@@ -8470,7 +8647,7 @@ function loadPreferences() {
         };
       })
       // A preset army keeps every unit; a hand-built army keeps one piece per replacement slot.
-      .filter((piece, index, pieces) => isPresetArmy || !pieces.slice(0, index).some((other) =>
+      .filter((piece, index, pieces) => isPresetArmy || piece.replaces === 'k' || !pieces.slice(0, index).some((other) =>
         !other.directOnly && !piece.directOnly
         && other.replaces === piece.replaces
         && (other.color === 'both' || piece.color === 'both' || other.color === piece.color)));
@@ -8914,7 +9091,7 @@ function setChessTypeState(state) {
   }
 }
 
-const chaosArmyVersion = 7;
+const chaosArmyVersion = 8;
 const chaosArmySize = 14;
 // Rank 1 holds the royal court and guards with the king and queen in the middle,
 // rank 2 the siege engines and constructs, rank 3 the creatures, and rank 4 the
