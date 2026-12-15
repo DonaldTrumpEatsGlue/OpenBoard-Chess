@@ -7937,11 +7937,14 @@ function applyHiddenPanels() {
   if (autoFitBoard) fitBoardToWindow(false);
 }
 
+function applyBoardMaxWidth(percent) {
+  document.querySelector('#game-page').style.setProperty('--board-max-width', `${(660 * percent) / 100}px`);
+}
+
 function setBoardSizeValue(percent) {
   const numeric = Number(percent);
-  boardSizePercent = Math.min(100, Math.max(35, Math.round((Number.isFinite(numeric) ? numeric : 100) / 5) * 5));
-  const playArea = document.querySelector('#game');
-  playArea.style.setProperty('--board-width', `${boardSizePercent}%`);
+  boardSizePercent = Math.min(200, Math.max(35, Math.round((Number.isFinite(numeric) ? numeric : 100) / 5) * 5));
+  applyBoardMaxWidth(boardSizePercent);
   const range = document.querySelector('#board-size-range');
   if (range) range.value = String(boardSizePercent);
   const output = document.querySelector('#board-size-output');
@@ -7952,12 +7955,18 @@ function fitBoardToWindow(save = true) {
   const playArea = document.querySelector('#game');
   const frame = playArea.querySelector('.board-frame');
   if (!frame || !playArea.clientWidth || !frame.offsetHeight) return;
-  const playAreaTop = playArea.getBoundingClientRect().top + window.scrollY;
-  const overhead = playArea.offsetHeight - frame.offsetHeight;
-  const availableHeight = window.innerHeight - playAreaTop - overhead - 16;
-  const targetWidth = Math.min(playArea.clientWidth, Math.max(0, availableHeight));
-  const percent = Math.floor((targetWidth / playArea.clientWidth) * 100 / 5) * 5;
-  setBoardSizeValue(Math.min(100, Math.max(35, percent)));
+  let best = 35;
+  for (let percent = 200; percent >= 35; percent -= 5) {
+    applyBoardMaxWidth(percent);
+    const rect = playArea.getBoundingClientRect();
+    const fitsWidth = document.documentElement.scrollWidth <= window.innerWidth + 1;
+    const fitsHeight = rect.bottom + window.scrollY <= window.innerHeight + 1;
+    if (fitsWidth && fitsHeight) {
+      best = percent;
+      break;
+    }
+  }
+  setBoardSizeValue(best);
   if (save) savePreferences();
 }
 
