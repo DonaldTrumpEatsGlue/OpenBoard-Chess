@@ -9496,8 +9496,8 @@ function setChessTypeState(state) {
   }
 }
 
-const chaosArmyVersion = 9;
-const chaosArmySize = 16;
+const chaosArmyVersion = 10;
+const chaosArmySize = 18;
 const chaosArmyStandardRank = ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'];
 const chaosArmyPawnRank = 6;
 // Rank 1 is the normal chess back rank, centered on the board. Ranks 2-5 hold
@@ -9632,7 +9632,7 @@ function builtInChessType(id) {
   if (id === 'chaos-chess') {
     return {
       id, name: 'Chaos Chess', builtIn: true,
-      description: 'A ready-to-play 16×16 battle. Each side starts with a normal chess back rank and a full pawn wall, with four ranks of royal, mechanical, creature, melee, siege, and magical presets between them, and all eight projectile presets can fire.',
+      description: 'A ready-to-play 18×18 battle. Each side starts with a normal chess back rank and a full pawn wall, with four ranks of royal, mechanical, creature, melee, siege, and magical presets between them, and all eight projectile presets can fire.',
       rules: chaosChessRules(), startingFen: '', startingPieceIds: {},
     };
   }
