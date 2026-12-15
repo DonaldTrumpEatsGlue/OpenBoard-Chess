@@ -867,6 +867,20 @@ function pieceImageFor(customIdentity, color) {
   return isPieceImageValue(customIdentity.image) ? customIdentity.image : '';
 }
 
+// Keep editor artwork inside its square button even when an older cached
+// stylesheet still contains the old absolutely-positioned image rule.
+function containEditorPieceImage(container, image) {
+  container.style.position = 'relative';
+  container.style.overflow = 'hidden';
+  image.style.position = 'static';
+  image.style.display = 'block';
+  image.style.width = '100%';
+  image.style.height = '100%';
+  image.style.maxWidth = '100%';
+  image.style.maxHeight = '100%';
+  image.style.objectFit = 'contain';
+}
+
 function presetArtworkFor(definition) {
   if (!definition || typeof definition !== 'object') return null;
   const presets = getPresetPieces();
@@ -8244,6 +8258,7 @@ function renderPositionEditor() {
           picture.src = image;
           picture.alt = '';
           picture.draggable = false;
+          containEditorPieceImage(button, picture);
           picture.addEventListener('error', () => {
             const symbol = document.createElement('span');
             symbol.className = piece.color === 'w' ? 'white-piece' : 'black-piece';
@@ -8398,6 +8413,7 @@ function renderPositionEditorPalette() {
         thumbnail.className = 'position-piece-image';
         thumbnail.src = definitionImage;
         thumbnail.alt = '';
+        containEditorPieceImage(button, thumbnail);
         button.append(thumbnail);
       } else {
         button.textContent = definition.symbol;
@@ -8436,6 +8452,7 @@ function renderPositionEditorPalette() {
         thumbnail.className = 'position-piece-image';
         thumbnail.src = studioImage;
         thumbnail.alt = '';
+        containEditorPieceImage(button, thumbnail);
         button.append(thumbnail);
       } else {
         button.textContent = [...piece.symbol.trim()][0] || '✦';
