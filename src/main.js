@@ -3680,7 +3680,7 @@ async function requestPlayerProfile(username = '') {
     headers.Authorization = `Bearer ${session.access_token}`;
   }
   if (!ownProfile && session?.access_token) headers.Authorization = makeAuthorizationHeader(session.access_token);
-  const response = await fetch(endpoint, { headers });
+  const response = await fetchAccountService(endpoint, { headers });
   let profile;
   try {
     profile = await response.json();
@@ -3804,7 +3804,7 @@ function renderProfileActions(profile, isOwnProfile) {
 async function updateOwnProfile(fields) {
   const session = await getValidAuthSession();
   if (!session?.access_token) throw new Error('Sign in to update your player profile.');
-  const response = await fetch(profileEndpoint('/profile/me'), {
+  const response = await fetchAccountService(profileEndpoint('/profile/me'), {
     method: 'PATCH',
     headers: {
       Authorization: makeAuthorizationHeader(session.access_token),
@@ -4176,11 +4176,19 @@ function makeAuthorizationHeader(accessToken) {
   return `${scheme} ${accessToken}`;
 }
 
+async function fetchAccountService(input, init) {
+  try {
+    return await fetch(input, init);
+  } catch {
+    throw new Error('The account service is unavailable right now. Try again later.');
+  }
+}
+
 async function requestSupabaseAuth(path, body, accessToken = '') {
   if (!supabaseUrl || !supabaseAnonKey) {
     throw new Error('Online accounts are not configured yet. The site owner must finish the free account-service setup.');
   }
-  const response = await fetch(`${supabaseUrl}/auth/v1/${path}`, {
+  const response = await fetchAccountService(`${supabaseUrl}/auth/v1/${path}`, {
     method: 'POST',
     headers: {
       apikey: supabaseAnonKey,
@@ -4224,7 +4232,7 @@ async function requestServerSignup(username, email, password) {
   endpoint.pathname = '/auth/signup';
   endpoint.search = '';
   endpoint.hash = '';
-  const response = await fetch(endpoint, {
+  const response = await fetchAccountService(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -4272,7 +4280,7 @@ async function requestUsernameSignIn(username, password) {
   endpoint.pathname = '/auth/username';
   endpoint.search = '';
   endpoint.hash = '';
-  const response = await fetch(endpoint, {
+  const response = await fetchAccountService(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ username, password }),
@@ -4309,7 +4317,7 @@ async function requestPasswordReset() {
   endpoint.search = '';
   endpoint.hash = '';
   try {
-    const response = await fetch(endpoint, {
+    const response = await fetchAccountService(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -4340,7 +4348,7 @@ async function verifyPasswordRecoveryCode() {
   endpoint.pathname = '/auth/verify-recovery';
   endpoint.search = '';
   endpoint.hash = '';
-  const response = await fetch(endpoint, {
+  const response = await fetchAccountService(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -4365,7 +4373,7 @@ async function updateRecoveredPassword(password) {
   if (!authSession?.access_token) {
     throw new Error('Your password reset link has expired. Request a new reset email.');
   }
-  const response = await fetch(`${supabaseUrl}/auth/v1/user`, {
+  const response = await fetchAccountService(`${supabaseUrl}/auth/v1/user`, {
     method: 'PUT',
     headers: {
       apikey: supabaseAnonKey,
@@ -4395,7 +4403,7 @@ async function checkUsernameAvailable(username) {
   const profileUrl = new URL(`${supabaseUrl}/rest/v1/profiles`);
   profileUrl.searchParams.set('username_key', `eq.${username.toLowerCase()}`);
   profileUrl.searchParams.set('select', 'id');
-  const response = await fetch(profileUrl, {
+  const response = await fetchAccountService(profileUrl, {
     headers: { apikey: supabaseAnonKey },
   });
   if (!response.ok) throw new Error('Could not check username availability. Try again.');
@@ -4872,7 +4880,7 @@ async function loadCommunityMembers() {
     if (country) endpoint.searchParams.set('country', country);
     if (rated) endpoint.searchParams.set('rated', 'true');
     if (sort !== 'name') endpoint.searchParams.set('sort', sort);
-    const response = await fetch(endpoint, { headers: { Accept: 'application/json' } });
+    const response = await fetchAccountService(endpoint, { headers: { Accept: 'application/json' } });
     let result;
     try {
       result = await response.json();
@@ -5031,7 +5039,7 @@ async function requestSocialApi(path, method = 'GET', body) {
   const session = await getValidAuthSession();
   if (!session?.access_token) throw new Error('Sign in to use friends and messages.');
   const endpoint = profileEndpoint(path);
-  const response = await fetch(endpoint, {
+  const response = await fetchAccountService(endpoint, {
     method,
     headers: {
       Authorization: makeAuthorizationHeader(session.access_token),

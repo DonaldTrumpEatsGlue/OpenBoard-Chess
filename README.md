@@ -54,6 +54,8 @@ The free Render room server sleeps after inactivity; its first wake can take abo
 
 Run `npm run test:online` to test public room listing, private-room exclusion, and joining a listed game.
 
+If sign-up or sign-in says the account service is unavailable, or the online server logs `fetch failed`, check the Supabase project in the `SUPABASE_URL` setting used by both Render (server variables) and GitHub Actions (repository variable). Open the project URL in a browser; if Supabase says the project is paused, restore it. If the project was deleted, create a new Supabase project, run [`supabase/schema.sql`](./supabase/schema.sql), set the Site URL and redirect URL, then update `SUPABASE_URL` and `SUPABASE_ANON_KEY` in GitHub Actions variables and `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` on Render. Redeploy the website and restart the Render service. Accounts stored in a deleted project cannot be recovered, so players must sign up again.
+
 ## Current features
 
 - Legal chess, move notation, promotion, check, and draw detection via chess.js.

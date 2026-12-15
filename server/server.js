@@ -823,6 +823,14 @@ function addAuthCorsHeaders(request, response) {
   }
 }
 
+function publicServiceError(error, fallback) {
+  const message = typeof error?.message === 'string' ? error.message.trim() : '';
+  const isNetworkFailure = error?.name === 'TimeoutError'
+    || error?.name === 'AbortError'
+    || /fetch failed|failed to fetch|networkerror|network request failed|load failed|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT/i.test(message);
+  return isNetworkFailure || !message ? fallback : message;
+}
+
 function readJsonBody(request, maxLength = 2048) {
   return new Promise((resolve, reject) => {
     let body = '';
@@ -1519,7 +1527,7 @@ async function handleMessage(socket, player, rawMessage) {
         ...(player.identity.countryCode ? { countryCode: player.identity.countryCode } : {}),
       });
     } catch (error) {
-      send(socket, { type: 'error', message: error.message || 'Account authentication failed.' });
+      send(socket, { type: 'error', message: publicServiceError(error, 'The account service is unavailable right now. Try again later.') });
     } finally {
       player.authenticating = false;
     }
@@ -2287,7 +2295,7 @@ const server = http.createServer(async (request, response) => {
       sendSocialResponse(response, 200, await loadPublicMembers({ search, countryCode, ratedOnly, sort }));
     } catch (error) {
       console.error('Members directory request failed:', error.message);
-      sendSocialResponse(response, 503, { message: error.message || 'The members directory is temporarily unavailable.' });
+      sendSocialResponse(response, 503, { message: publicServiceError(error, 'The members directory is temporarily unavailable.') });
     }
     return;
   }
@@ -2433,7 +2441,7 @@ const server = http.createServer(async (request, response) => {
 
       sendSocialResponse(response, 200, result);
     } catch (error) {
-      const message = error.message || 'The social service is temporarily unavailable.';
+      const message = publicServiceError(error, 'The social service is temporarily unavailable.');
       const statusCode = error.statusCode
         || (/sign in|sign-in expired|invalid.*token/i.test(message) ? 401 : 503);
       if (statusCode >= 500) console.error('Social request failed:', message);
@@ -2571,7 +2579,7 @@ const server = http.createServer(async (request, response) => {
       response.writeHead(503, {
         'Cache-Control': 'no-store',
         'Content-Type': 'application/json; charset=utf-8',
-      }).end(JSON.stringify({ message: error.message || 'Player profiles are temporarily unavailable.' }));
+      }).end(JSON.stringify({ message: publicServiceError(error, 'Player profiles are temporarily unavailable.') }));
     }
     return;
   }
@@ -2649,7 +2657,7 @@ const server = http.createServer(async (request, response) => {
         response.writeHead(503, {
           'Cache-Control': 'no-store',
           'Content-Type': 'application/json; charset=utf-8',
-        }).end(JSON.stringify({ message: error.message || 'Account signup is unavailable.' }));
+        }).end(JSON.stringify({ message: publicServiceError(error, 'The account service is unavailable right now. Try again later.') }));
       }
       return;
     }
@@ -2677,7 +2685,11 @@ const server = http.createServer(async (request, response) => {
         response.writeHead(error.statusCode || 503, {
           'Cache-Control': 'no-store',
           'Content-Type': 'application/json; charset=utf-8',
-        }).end(JSON.stringify({ message: error.message || 'Password recovery is unavailable.' }));
+        }).end(JSON.stringify({
+          message: error.statusCode === 400
+            ? error.message
+            : publicServiceError(error, 'The account service is unavailable right now. Try again later.'),
+        }));
       }
       return;
     }
@@ -2721,7 +2733,7 @@ const server = http.createServer(async (request, response) => {
         response.writeHead(503, {
           'Cache-Control': 'no-store',
           'Content-Type': 'application/json; charset=utf-8',
-        }).end(JSON.stringify({ message: error.message || 'Password recovery is unavailable.' }));
+        }).end(JSON.stringify({ message: publicServiceError(error, 'The account service is unavailable right now. Try again later.') }));
       }
       return;
     }
@@ -2753,7 +2765,7 @@ const server = http.createServer(async (request, response) => {
       response.writeHead(503, {
         'Cache-Control': 'no-store',
         'Content-Type': 'application/json; charset=utf-8',
-      }).end(JSON.stringify({ message: error.message || 'Username sign-in is unavailable.' }));
+      }).end(JSON.stringify({ message: publicServiceError(error, 'The account service is unavailable right now. Try again later.') }));
     }
     return;
   }
