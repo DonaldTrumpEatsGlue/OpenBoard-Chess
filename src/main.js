@@ -347,6 +347,7 @@ let rematchRequestTimeout = null;
 let joiningGameChallengeType = '';
 let resignationPending = false;
 let customRulesDialogContext = 'game';
+let gameModeDialogContext = 'game';
 let publicRooms = [];
 let publicRoomsTimer = null;
 const configuredOnlineServerUrl = document.querySelector('meta[name="openboard-server-url"]')?.content.trim() || '';
@@ -4742,6 +4743,7 @@ function updateOnlineStartingPositionSummary() {
 }
 
 function openOnlineDialog(tab = 'friends') {
+  updateGameModeSummary();
   updateOnlineStartingPositionSummary();
   selectOnlineTab(tab);
   onlineDialog.showModal();
@@ -10087,6 +10089,9 @@ function renderChessTypeDialog() {
   }
   if (![...select.options].some((option) => option.value === currentChessType)) currentChessType = 'custom-chess';
   select.value = currentChessType;
+  document.querySelector('#game-mode-play').textContent = gameModeDialogContext === 'online'
+    ? 'Use this chess type'
+    : 'Play this chess type';
   renderChessTypeDetails();
 }
 
@@ -10118,14 +10123,16 @@ function renderChessTypeDetails() {
 }
 
 function updateGameModeSummary() {
-  const element = document.querySelector('#game-mode-summary');
-  if (!element) return;
   const variant = chessTypeById(currentChessType);
   const name = variant?.name ?? chessTypeNames[currentChessType] ?? 'Custom Chess';
   const pieces = customRules.customPieces.length
     ? `${customRules.customPieces.length} custom pieces`
     : 'standard pieces';
-  element.textContent = `${name} · ${customRules.boardSize}×${customRules.boardSize} · ${pieces} ↗`;
+  const summary = `${name} · ${customRules.boardSize}×${customRules.boardSize} · ${pieces} ↗`;
+  for (const selector of ['#game-mode-summary', '#online-game-mode-summary']) {
+    const element = document.querySelector(selector);
+    if (element) element.textContent = summary;
+  }
 }
 
 function newVariantId() {
@@ -10213,19 +10220,37 @@ async function importChessVariantFile(file) {
 }
 
 document.querySelector('#game-mode-open').addEventListener('click', () => {
+  gameModeDialogContext = 'game';
   renderChessTypeDialog();
   gameModeDialog.showModal();
 });
+document.querySelector('#online-game-mode-open').addEventListener('click', () => {
+  if (onlineMode) {
+    updateOnlineStatus('Finish or disconnect from the online room before changing chess type.');
+    return;
+  }
+  gameModeDialogContext = 'online';
+  renderChessTypeDialog();
+  gameModeDialog.showModal();
+});
+gameModeDialog.addEventListener('close', () => { gameModeDialogContext = 'game'; });
 document.querySelector('#game-mode-select').addEventListener('change', renderChessTypeDetails);
 document.querySelector('#game-mode-play').addEventListener('click', () => {
+  const forOnlineLobby = gameModeDialogContext === 'online';
   if (!activateChessType(selectedChessTypeId())) return;
   gameModeDialog.close();
+  if (forOnlineLobby) {
+    const variant = chessTypeById(currentChessType);
+    updateOnlineStatus(`${variant?.name ?? 'Chess type'} selected for your next lobby.`);
+    return;
+  }
   startNewGame();
 });
 document.querySelector('#game-mode-customize').addEventListener('click', () => {
+  const forOnlineLobby = gameModeDialogContext === 'online';
   if (!activateChessType(selectedChessTypeId())) return;
   gameModeDialog.close();
-  customRulesDialogContext = 'game';
+  customRulesDialogContext = forOnlineLobby ? 'online' : 'game';
   populateCustomRulesForm();
   customRulesDialog.showModal();
 });
