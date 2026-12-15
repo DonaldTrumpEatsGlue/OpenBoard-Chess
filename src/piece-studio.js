@@ -148,7 +148,7 @@
     if (typeof value !== 'string' || !value || value.length > 200000) return false;
     return /^data:image\/(png|jpeg|webp|svg\+xml);base64,[a-z0-9+/=]+$/i.test(value)
       || /^https?:\/\/[^\s]+$/i.test(value)
-      || /^\.?\/?(pieces\/presets\/)[a-z0-9_-]+\.png$/i.test(value);
+      || /^\.?\/?pieces\/(?:presets|White|Black)\/[a-z0-9_-]+\.png(?:\?v=\d+)?$/i.test(value);
   }
 
   function activePart() {

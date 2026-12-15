@@ -1015,8 +1015,8 @@ function createPieceElement(piece, customIdentity = null, className = 'piece') {
     const side = piece.color === 'w' ? 'white' : 'black';
     const sideFolder = piece.color === 'w' ? 'White' : 'Black';
     const presetSlug = ({ archbis: 'archbishop', chancel: 'chancellor', rknight: 'knight', rqueen: 'queen', nrking: 'king' })[asset] ?? asset;
-    const presetSource = new URL(`./pieces/${sideFolder}/${side}-${presetSlug}.png?v=2`, document.baseURI).href;
-    const legacySource = new URL(`./pieces/${sideFolder}/${side}-${asset}.png?v=2`, document.baseURI).href;
+    const presetSource = new URL(`./pieces/${sideFolder}/${side}-${presetSlug}.png?v=3`, document.baseURI).href;
+    const legacySource = new URL(`./pieces/${sideFolder}/${side}-${asset}.png?v=3`, document.baseURI).href;
     const image = document.createElement('img');
     image.className = `${className} ${colorName} piece-image`;
     image.alt = '';
