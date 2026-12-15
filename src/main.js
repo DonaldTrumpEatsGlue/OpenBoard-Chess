@@ -54,10 +54,10 @@ const bots = {
   rook: { name: 'Rook', elo: 1400, depth: 3, variety: 4, difficulty: 'ADVANCED', style: 'defensive', description: 'A sturdy opponent who values safety, structure, and connected rooks.' },
   lyra: { name: 'Lyra', elo: 1600, depth: 3, variety: 3, difficulty: 'ADVANCED', style: 'positional', description: 'A strategic thinker who aims for active pieces and lasting advantages.' },
   vale: { name: 'Vale', elo: 1800, depth: 3, variety: 2, difficulty: 'EXPERT', style: 'tactical', description: 'A sharp tactician who calculates forcing moves and punishes loose pieces.' },
-  atlas: { name: 'Atlas', elo: 2000, depth: 4, variety: 3, thinkMs: 650, difficulty: 'EXPERT', style: 'positional', description: 'A resilient all-rounder who combines patient planning with accurate tactics.' },
-  nyx: { name: 'Nyx', elo: 2200, depth: 5, variety: 2, thinkMs: 850, difficulty: 'MASTER', style: 'attacking', description: 'A dangerous attacker who presses for initiative at every opportunity.' },
-  sol: { name: 'Sol', elo: 2400, depth: 5, variety: 1, thinkMs: 1000, difficulty: 'MASTER', style: 'tactical', description: 'A demanding opponent who searches for precise combinations and endgames.' },
-  quartz: { name: 'Quartz', elo: 2600, depth: 6, variety: 1, thinkMs: 1200, difficulty: 'ELITE', style: 'positional', description: 'The strongest regular profile: disciplined, calculating, and hard to dislodge.' },
+  atlas: { name: 'Atlas', elo: 2000, depth: 4, variety: 3, thinkMs: 900, difficulty: 'EXPERT', style: 'positional', description: 'A resilient all-rounder who combines patient planning with accurate tactics.' },
+  nyx: { name: 'Nyx', elo: 2200, depth: 5, variety: 2, thinkMs: 1400, difficulty: 'MASTER', style: 'attacking', description: 'A dangerous attacker who presses for initiative at every opportunity.' },
+  sol: { name: 'Sol', elo: 2400, depth: 5, variety: 1, thinkMs: 1600, difficulty: 'MASTER', style: 'tactical', description: 'A demanding opponent who searches for precise combinations and endgames.' },
+  quartz: { name: 'Quartz', elo: 2600, depth: 6, variety: 1, thinkMs: 1900, difficulty: 'ELITE', style: 'positional', description: 'The strongest regular profile: disciplined, calculating, and hard to dislodge.' },
   max: {
     name: 'MAX ENGINE',
     elo: 3200,
@@ -85,7 +85,7 @@ advancedBotNames.forEach((name, index) => {
     name,
     elo,
     depth: Math.min(7, 5 + Math.floor(index / 15)),
-    thinkMs: Math.min(2200, 850 + index * 24),
+    thinkMs: Math.min(3200, 1400 + index * 36),
     variety: index > 35 ? 1 : index > 18 ? 2 : 3,
     difficulty,
     style,
@@ -120,10 +120,10 @@ const stockfishSkillByDifficulty = {
   BEGINNER: 0,
   CASUAL: 3,
   INTERMEDIATE: 6,
-  ADVANCED: 9,
-  EXPERT: 12,
-  MASTER: 16,
-  ELITE: 19,
+  ADVANCED: 10,
+  EXPERT: 15,
+  MASTER: 20,
+  ELITE: 20,
   GRANDMASTER: 20,
   LEGEND: 20,
   MYTHIC: 20,
@@ -141,6 +141,77 @@ function botStrengthLabel(bot) {
     ? `${botEloLabel(bot)} · varies by device/search time`
     : botEloLabel(bot);
 }
+const botOpeningMemoryStorageKey = 'openboard-bot-openings-v1';
+const botOpeningMemory = (() => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(botOpeningMemoryStorageKey) || '{}');
+    return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
+  } catch (error) {
+    console.error('Could not load bot opening memory:', error);
+    return {};
+  }
+})();
+function saveBotOpeningMemory() {
+  try {
+    localStorage.setItem(botOpeningMemoryStorageKey, JSON.stringify(botOpeningMemory));
+  } catch (error) {
+    console.error('Could not save bot opening memory:', error);
+  }
+}
+function botMemoryKey(bot) {
+  return String(bot?.name ?? 'engine').toLowerCase();
+}
+function botOpeningPositionKey(bot, fen) {
+  return `${botMemoryKey(bot)}|${String(fen || '').split(' ').slice(0, 4).join(' ')}`;
+}
+function botOpeningCounts(bot, fen) {
+  const counts = botOpeningMemory[botOpeningPositionKey(bot, fen)];
+  return counts && typeof counts === 'object' ? counts : {};
+}
+function rememberBotOpeningMove(bot, fen, move) {
+  if (!bot || !fen || !move) return;
+  const uci = typeof move === 'string' ? move : `${move.from}${move.to}${move.promotion ?? ''}`;
+  if (!uci) return;
+  const key = botOpeningPositionKey(bot, fen);
+  const counts = { ...botOpeningCounts(bot, fen) };
+  counts[uci] = (counts[uci] || 0) + 1;
+  botOpeningMemory[key] = counts;
+  const keys = Object.keys(botOpeningMemory);
+  if (keys.length > 600) {
+    for (const oldKey of keys.slice(0, keys.length - 600)) delete botOpeningMemory[oldKey];
+  }
+  saveBotOpeningMemory();
+}
+function botOpeningWeight(count) {
+  const value = Number(count) || 0;
+  return 1 / (1 + value * value);
+}
+function pickWeightedEntry(entries, weightFor) {
+  if (!entries.length) return null;
+  let total = 0;
+  const weighted = entries.map((entry) => {
+    const weight = Math.max(0.0001, Number(weightFor(entry)) || 0);
+    total += weight;
+    return { entry, weight };
+  });
+  let roll = Math.random() * total;
+  for (const { entry, weight } of weighted) {
+    roll -= weight;
+    if (roll <= 0) return entry;
+  }
+  return weighted[weighted.length - 1]?.entry ?? entries[0];
+}
+function botSearchMargin(bot, opening) {
+  const elo = Number(bot?.elo) || 1200;
+  const variety = Math.max(1, Number(bot?.variety) || 1);
+  const base = opening
+    ? (elo >= 2400 ? 18 : elo >= 2000 ? 26 : elo >= 1400 ? 36 : elo >= 800 ? 55 : 90)
+    : (elo >= 2400 ? 6 : elo >= 2000 ? 9 : elo >= 1400 ? 14 : elo >= 800 ? 22 : 40);
+  return base + Math.max(0, variety - 1) * (opening ? 3 : 1);
+}
+function botIsHighElo(bot) {
+  return bot?.unrestricted === true || (Number(bot?.elo) || 0) >= 2000;
+}
 for (const level of ['GRANDMASTER', 'LEGEND', 'MYTHIC', 'UNRESTRICTED']) {
   const option = document.createElement('option');
   option.value = level;
@@ -157,6 +228,7 @@ let suggestedMove = null;
 let moveInsights = [];
 let flipped = false;
 let aiThinking = false;
+let botTurnStartFen = '';
 let gameToken = 0;
 let activeWorker = null;
 let activeWorkerWatchdog = null;
@@ -2639,6 +2711,7 @@ function playMove(from, to, promotion = 'q', customPromotionId = null) {
 function startBotTurn(message = '') {
   if (gameResult || analysisMode || onlineMode || aiThinking || isGameOver()) return false;
   aiThinking = true;
+  botTurnStartFen = game.fen();
   updateGameState();
   gameMessage.textContent = message
     ? `${message} The engine is thinking…`
@@ -2798,6 +2871,38 @@ function reportStockfishFailure(error, bot, token) {
   }
 }
 
+function stockfishCandidateValue(candidate) {
+  return candidate.scoreType === 'mate'
+    ? (candidate.scoreValue > 0
+      ? -100000 + candidate.scoreValue * 100
+      : 100000 + Math.abs(candidate.scoreValue) * 100)
+    : candidate.scoreValue;
+}
+
+function chooseStockfishMove(bot, fen, candidates, fallbackUci) {
+  const byDepth = new Map();
+  for (const candidate of candidates.values()) {
+    if (!candidate.uci || candidate.uci === '(none)' || candidate.uci === '0000') continue;
+    if (!byDepth.has(candidate.depth)) byDepth.set(candidate.depth, new Map());
+    byDepth.get(candidate.depth).set(candidate.uci, candidate);
+  }
+  if (!byDepth.size) return fallbackUci;
+  const depths = [...byDepth.keys()].sort((left, right) => right - left);
+  const chosenDepth = depths.find((depth) => byDepth.get(depth).size >= 2) ?? depths[0];
+  const scored = [...byDepth.get(chosenDepth).values()]
+    .map((candidate) => ({ ...candidate, value: stockfishCandidateValue(candidate) }))
+    .sort((left, right) => left.value - right.value);
+  const opening = game.history().length < 24;
+  const margin = botSearchMargin(bot, opening);
+  const bestValue = scored[0].value;
+  const pool = scored.filter((candidate) => candidate.value <= bestValue + margin);
+  if (!pool.length) return fallbackUci || scored[0].uci;
+  const counts = opening ? botOpeningCounts(bot, fen) : {};
+  const choice = pickWeightedEntry(pool, (candidate) => (opening ? botOpeningWeight(counts[candidate.uci] || 0) : 1)
+    * (0.75 + Math.random() * 0.5));
+  return choice?.uci || fallbackUci || scored[0].uci;
+}
+
 function requestBotMove(bot, token) {
   if (practiceGame && activePracticeOpening && practiceOpeningOnBook && game.turn() !== playerColor) {
     const expectedSan = activePracticeOpening.moves[game.history().length]?.[0];
@@ -2834,12 +2939,14 @@ function requestBotMove(bot, token) {
     applyFallbackMove(bot, token);
     return;
   }
+  const positionFen = game.fen();
   let worker;
   try {
     worker = new Worker(new URL('./stockfish/stockfish-19-single.js', document.baseURI));
     activeWorker = worker;
     let configured = false;
     let searchStarted = false;
+    const engineCandidates = new Map();
     const requestedSearchMs = bot.unrestricted
       ? Number(maxEngineTimeSelect.value) || 30000
       : Math.max(300, bot.thinkMs || 450);
@@ -2858,16 +2965,28 @@ function requestBotMove(bot, token) {
         }
         return;
       }
-      const move = { from: uciMove.slice(0, 2), to: uciMove.slice(2, 4) };
-      if (uciMove.length > 4) move.promotion = uciMove[4];
-      try {
+      const selectedUci = chooseStockfishMove(bot, positionFen, engineCandidates, uciMove);
+      const applyEngineUci = (candidateUci) => {
+        const move = { from: candidateUci.slice(0, 2), to: candidateUci.slice(2, 4) };
+        if (candidateUci.length > 4) move.promotion = candidateUci[4];
         const quality = analyzeMoveQuality(move);
         const appliedMove = makeGameMove(move);
         recordMoveInsight(appliedMove, quality);
         playMoveSound(appliedMove, 'opponent');
+      };
+      try {
+        applyEngineUci(selectedUci);
       } catch (error) {
-        reportStockfishFailure(new Error(`The engine returned an illegal move: ${error.message}`), bot, token);
-        return;
+        if (selectedUci === uciMove) {
+          reportStockfishFailure(new Error(`The engine returned an illegal move: ${error.message}`), bot, token);
+          return;
+        }
+        try {
+          applyEngineUci(uciMove);
+        } catch (fallbackError) {
+          reportStockfishFailure(new Error(`The engine returned an illegal move: ${fallbackError.message}`), bot, token);
+          return;
+        }
       }
       registerClockMove();
       finishBotTurn();
@@ -2886,20 +3005,36 @@ function requestBotMove(bot, token) {
         configured = true;
         worker.postMessage('setoption name Threads value 1');
         worker.postMessage(`setoption name Hash value ${bot.unrestricted ? 256 : 32}`);
+        worker.postMessage('setoption name MultiPV value 3');
         if (!bot.unrestricted) worker.postMessage(`setoption name Skill Level value ${stockfishSkillLevel(bot)}`);
         worker.postMessage('isready');
         return;
       }
       if (line === 'readyok' && !searchStarted) {
         searchStarted = true;
-        worker.postMessage(`position fen ${game.fen()}`);
+        engineCandidates.clear();
+        worker.postMessage(`position fen ${positionFen}`);
         worker.postMessage(bot.unrestricted
           ? `go depth 99 movetime ${maxEngineTimeSelect.value}`
           : `go movetime ${Math.max(300, bot.thinkMs || 450)}`);
         return;
       }
       if (line.startsWith('info ')) {
-        const depth = line.match(/\bdepth (\d+)\b/)?.[1];
+        const depthMatch = line.match(/\bdepth (\d+)\b/);
+        const multipvMatch = line.match(/\bmultipv (\d+)\b/);
+        const scoreMatch = line.match(/\bscore (cp|mate) (-?\d+)\b/);
+        const pvMatch = line.match(/\bpv (\S+)/);
+        if (depthMatch && multipvMatch && scoreMatch && pvMatch
+          && !/\b(lowerbound|upperbound)\b/.test(line)) {
+          engineCandidates.set(`${depthMatch[1]}|${multipvMatch[1]}`, {
+            depth: Number(depthMatch[1]),
+            index: Number(multipvMatch[1]),
+            scoreType: scoreMatch[1],
+            scoreValue: Number(scoreMatch[2]),
+            uci: pvMatch[1],
+          });
+        }
+        const depth = depthMatch?.[1];
         const nodes = line.match(/\bnodes (\d+)\b/)?.[1];
         const nps = line.match(/\bnps (\d+)\b/)?.[1];
         if (depth) {
@@ -2963,6 +3098,16 @@ function applyFallbackMove(bot, token) {
       renderBoard();
       return;
     }
+    const botElo = Number(bot.elo) || 1200;
+    const strongLocalBot = bot.unrestricted === true || botElo >= 2000;
+    const midLocalBot = botElo >= 1400;
+    const workerDepth = Math.max(1, Math.min(strongLocalBot ? 4 : midLocalBot ? 3 : (bot.depth || 1), bot.depth || 1));
+    const workerThinkMs = strongLocalBot
+      ? Math.min(Math.max(bot.thinkMs || 450, 1200), 5000)
+      : midLocalBot
+        ? Math.min(Math.max(bot.thinkMs || 450, 700), 3000)
+        : Math.min(bot.thinkMs || 450, 2500);
+    const workerMaxNodes = strongLocalBot ? 200000 : midLocalBot ? 90000 : 30000;
 
     const stopWorker = () => {
       clearActiveWorkerWatchdog();
@@ -3054,7 +3199,7 @@ function applyFallbackMove(bot, token) {
           return;
         }
         failWorker(new Error('The local engine worker timed out.'));
-      }, 10000);
+      }, Math.max(10000, workerThinkMs + 5000));
       worker.postMessage({
         command: 'search',
         id: token,
@@ -3063,9 +3208,13 @@ function applyFallbackMove(bot, token) {
         customMovementBySquare: [...customMovementBySquare],
         customPieceBySquare: [...customPieceBySquare],
         bot: {
-          depth: fallbackDepth,
-          thinkMs: Math.min(bot.thinkMs || 450, 2500),
-          maxNodes: 30000,
+          depth: workerDepth,
+          thinkMs: workerThinkMs,
+          maxNodes: workerMaxNodes,
+          elo: botElo,
+          variety: Math.max(1, Number(bot.variety) || 1),
+          openingCounts: botOpeningCounts(bot, game.fen()),
+          ply: game.history().length,
         },
       });
     } catch (error) {
@@ -3122,32 +3271,109 @@ function applyFallbackMove(bot, token) {
     : 'The engine could not produce a move. Start a new game.');
 }
 
-// A full search on 14x14 boards with dozens of leaping pieces freezes the page,
-// so big boards use a one-ply heuristic choice with no simulated replies.
+function largeBoardPositionValue(move, size, center) {
+  let score = 0;
+  if (move.captured) score += (pieceValues[move.captured] ?? 100) * 10;
+  if (move.promotion) score += (pieceValues[move.promotion] ?? 900) * 10;
+  if (move.captured || move.promotion) score -= (pieceValues[move.piece] ?? 0) / 2;
+  if (/[+#]/.test(move.san ?? '')) score += 40;
+  const to = squareCoordinates(move.to);
+  const row = size - to.rank;
+  score += (size - 1 - Math.abs(center - to.file) - Math.abs(center - row)) * 2;
+  return score;
+}
+
 function pickLargeBoardBotMove(bot) {
   const moves = getLegalMoves();
   if (!moves.length) return null;
   const size = activeBoardSize || 8;
   const center = (size - 1) / 2;
   const variety = Math.max(0, Number(bot?.variety) || 0);
-  let best = null;
-  let bestScore = -Infinity;
-  for (const move of moves) {
-    let score = 0;
-    if (move.captured) score += (pieceValues[move.captured] ?? 100) * 10;
-    if (move.promotion) score += (pieceValues[move.promotion] ?? 900) * 10;
-    if (move.captured || move.promotion) score -= (pieceValues[move.piece] ?? 0) / 2;
-    if (/[+#]/.test(move.san ?? '')) score += 40;
-    const to = squareCoordinates(move.to);
-    const row = size - to.rank;
-    score += (size - 1 - Math.abs(center - to.file) - Math.abs(center - row)) * 2;
-    if (variety) score += (Math.random() - 0.5) * variety * 25;
-    if (score > bestScore) {
-      bestScore = score;
-      best = move;
+  const elo = Number(bot?.elo) || 1200;
+  const opening = game.history().length < 24;
+  const opponent = game.turn() === 'w' ? 'b' : 'w';
+  const noisy = elo < 1600 && variety > 0;
+  const scored = moves.map((move) => ({
+    move,
+    score: largeBoardPositionValue(move, size, center) + (noisy ? (Math.random() - 0.5) * variety * 25 : 0),
+  }));
+  scored.sort((left, right) => right.score - left.score);
+  const openingFen = botTurnStartFen || game.fen();
+  const openingCounts = opening ? botOpeningCounts(bot, openingFen) : {};
+  const pickFromPool = (pool) => {
+    const choice = pickWeightedEntry(pool, (entry) => {
+      const uci = `${entry.move.from}${entry.move.to}${entry.move.promotion ?? ''}`;
+      return (opening ? botOpeningWeight(openingCounts[uci] || 0) : 1) * (0.75 + Math.random() * 0.5);
+    });
+    return choice?.move ?? null;
+  };
+
+  if (elo >= 1200) {
+    const start = performance.now();
+    const safetyBudgetMs = elo >= 2000 ? 280 : 140;
+    const replyBudgetMs = elo >= 2000 ? 900 : 350;
+    // Penalise moves that leave the moved piece on an attacked square.
+    for (const entry of scored) {
+      if (performance.now() - start > safetyBudgetMs) break;
+      const piece = game.get(entry.move.from);
+      let applied = false;
+      let safe = true;
+      try {
+        makeGameMove(entry.move, true);
+        applied = true;
+        safe = !variantSquareAttacked(entry.move.to, opponent);
+      } catch (error) {
+        safe = false;
+      } finally {
+        if (applied) { try { undoGameMove(); } catch (error) { console.error('Could not undo large-board safety check:', error); } }
+      }
+      if (!safe) entry.score -= (pieceValues[piece?.type] ?? pieceValues[entry.move.piece] ?? 100) * 6;
+    }
+    scored.sort((left, right) => right.score - left.score);
+    const replyCount = Math.min(scored.length, elo >= 2000 ? 6 : elo >= 1600 ? 4 : 2);
+    const refined = [];
+    for (let index = 0; index < replyCount; index += 1) {
+      if (index > 0 && performance.now() - start > safetyBudgetMs + replyBudgetMs) break;
+      const entry = scored[index];
+      let replyScore = 0;
+      let mateThreat = false;
+      let applied = false;
+      try {
+        makeGameMove(entry.move, true);
+        applied = true;
+        const replies = getLegalMoves();
+        if (!replies.length && isCheck()) {
+          mateThreat = true;
+        } else {
+          for (const reply of replies) {
+            let value = 0;
+            if (reply.captured) value += (pieceValues[reply.captured] ?? 100) * 10;
+            if (reply.promotion) value += (pieceValues[reply.promotion] ?? 900) * 10;
+            if (/[+#]/.test(reply.san ?? '')) value += 40;
+            if (value > replyScore) replyScore = value;
+          }
+        }
+      } catch (error) {
+        replyScore = 0;
+      } finally {
+        if (applied) { try { undoGameMove(); } catch (error) { console.error('Could not undo large-board reply check:', error); } }
+      }
+      refined.push({ ...entry, score: entry.score - replyScore - (mateThreat ? 100000 : 0) });
+    }
+    if (refined.length) {
+      refined.sort((left, right) => right.score - left.score);
+      const bestScore = refined[0].score;
+      const margin = botSearchMargin(bot, opening) * 6;
+      const pool = refined.filter((entry) => entry.score >= bestScore - margin);
+      const picked = pickFromPool(pool);
+      if (picked) return picked;
     }
   }
-  return best;
+
+  const bestScore = scored[0]?.score ?? -Infinity;
+  const margin = botSearchMargin(bot, opening) * 6;
+  const pool = scored.filter((entry) => entry.score >= bestScore - margin);
+  return pickFromPool(pool) ?? scored[0]?.move ?? moves[0];
 }
 
 function releaseBotTurn(message = '') {
@@ -3161,8 +3387,13 @@ function finishBotTurn(message = '') {
   aiThinking = false;
   practiceHintMove = null;
   practiceHintStep = 0;
+  const latestMove = game.history({ verbose: true }).at(-1);
+  if (latestMove && botTurnStartFen && game.history().length <= 24) {
+    const bot = bots[difficultySelect.value];
+    if (bot) rememberBotOpeningMove(bot, botTurnStartFen, latestMove);
+  }
+  botTurnStartFen = '';
   if (practiceMode) {
-    const latestMove = game.history({ verbose: true }).at(-1);
     if (latestMove?.color !== playerColor) practiceLastBotMove = latestMove;
   }
   updateGameState();

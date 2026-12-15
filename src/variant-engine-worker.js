@@ -358,6 +358,55 @@ function visitNode() {
   return true;
 }
 
+function isRepeatedDraw() {
+  return !customRules.noDraws
+    && (Number(game.fen().split(' ')[4]) >= 100
+      || (customMovementBySquare.size === 0 && customPieceBySquare.size === 0
+        && game.insufficient_material()));
+}
+
+function quiescence(alpha, beta, ply, qdepth) {
+  if (!visitNode()) return evaluate(ply);
+  const moves = getLegalMoves();
+  const turn = game.turn();
+  if (!moves.length) {
+    if (variantIsInCheck(turn) || customRules.noDraws) return turn === 'w' ? -100000 + ply : 100000 - ply;
+    return 0;
+  }
+  if (isRepeatedDraw()) return 0;
+  if (qdepth <= 0 || ply > 24) return evaluate(ply);
+  const maximizing = turn === 'w';
+  const inCheck = variantIsInCheck(turn);
+  const standPat = evaluate(ply);
+  if (!inCheck) {
+    if (maximizing) {
+      if (standPat >= beta) return beta;
+      if (standPat > alpha) alpha = standPat;
+    } else {
+      if (standPat <= alpha) return alpha;
+      if (standPat < beta) beta = standPat;
+    }
+  }
+  const tactical = inCheck ? moves : moves.filter((move) => move.captured || move.promotion);
+  if (!tactical.length) return standPat;
+  tactical.sort((a, b) => moveOrderScore(b) - moveOrderScore(a));
+  let best = inCheck ? (maximizing ? -Infinity : Infinity) : standPat;
+  for (const move of tactical) {
+    const snapshot = applySearchMove(move);
+    const score = quiescence(alpha, beta, ply + 1, qdepth - 1);
+    undoSearchMove(snapshot);
+    if (maximizing) {
+      if (score > best) best = score;
+      if (best > alpha) alpha = best;
+    } else {
+      if (score < best) best = score;
+      if (best < beta) beta = best;
+    }
+    if (timedOut || beta <= alpha) break;
+  }
+  return best;
+}
+
 function search(depth, alpha, beta, ply) {
   if (!visitNode()) return evaluate(ply);
   const moves = getLegalMoves();
@@ -366,11 +415,8 @@ function search(depth, alpha, beta, ply) {
     if (variantIsInCheck(turn) || customRules.noDraws) return turn === 'w' ? -100000 + ply : 100000 - ply;
     return 0;
   }
-  if (!customRules.noDraws
-    && (Number(game.fen().split(' ')[4]) >= 100
-      || (customMovementBySquare.size === 0 && customPieceBySquare.size === 0
-        && game.insufficient_material()))) return 0;
-  if (depth <= 0) return evaluate(ply);
+  if (isRepeatedDraw()) return 0;
+  if (depth <= 0) return quiescence(alpha, beta, ply, 3);
 
   moves.sort((a, b) => moveOrderScore(b) - moveOrderScore(a));
   const maximizing = turn === 'w';
@@ -395,6 +441,31 @@ function uci(move) {
   return `${move.from}${move.to}${move.promotion || ''}`;
 }
 
+function variantMargin(bot, opening) {
+  const elo = Number(bot?.elo) || 1200;
+  const variety = Math.max(1, Number(bot?.variety) || 1);
+  const base = opening
+    ? (elo >= 2400 ? 16 : elo >= 2000 ? 24 : elo >= 1400 ? 34 : elo >= 800 ? 50 : 80)
+    : (elo >= 2400 ? 5 : elo >= 2000 ? 8 : elo >= 1400 ? 12 : elo >= 800 ? 20 : 35);
+  return base + Math.max(0, variety - 1) * (opening ? 3 : 1);
+}
+
+function pickWeightedEntry(entries, weightFor) {
+  if (!entries.length) return null;
+  let total = 0;
+  const weighted = entries.map((entry) => {
+    const weight = Math.max(0.0001, Number(weightFor(entry)) || 0);
+    total += weight;
+    return { entry, weight };
+  });
+  let roll = Math.random() * total;
+  for (const { entry, weight } of weighted) {
+    roll -= weight;
+    if (roll <= 0) return entry;
+  }
+  return weighted[weighted.length - 1]?.entry ?? entries[0];
+}
+
 function searchPosition(data) {
   customRules = data.customRules;
   customMovementBySquare = new Map(data.customMovementBySquare);
@@ -413,11 +484,11 @@ function searchPosition(data) {
   let bestMove = rootMoves[0];
   let bestScore = null;
   const bot = data.bot;
-  deadline = performance.now() + Math.max(350, Math.min(2500, bot.thinkMs || 450));
-  maxNodes = Math.max(1000, Math.min(60000, bot.maxNodes || 30000));
+  deadline = performance.now() + Math.max(350, Math.min(5000, bot.thinkMs || 450));
+  maxNodes = Math.max(1000, Math.min(250000, bot.maxNodes || 30000));
   nodes = 0;
   timedOut = false;
-  const maximumDepth = Math.max(1, Math.min(3, bot.depth || 1));
+  const maximumDepth = Math.max(1, Math.min(4, bot.depth || 1));
   for (let depth = 1; depth <= maximumDepth; depth += 1) {
     const depthStartNodes = nodes;
     timedOut = false;
@@ -438,8 +509,21 @@ function searchPosition(data) {
     if (timedOut) break;
     if (scoredMoves.length) {
       scoredMoves.sort((a, b) => maximizing ? b.score - a.score : a.score - b.score);
-      bestMove = scoredMoves[0].move;
       bestScore = scoredMoves[0].score;
+      const hasVariety = Number.isFinite(Number(bot?.variety));
+      if (!hasVariety) {
+        bestMove = scoredMoves[0].move;
+      } else {
+        const opening = Number(data.ply ?? 0) < 24;
+        const margin = variantMargin(bot, opening);
+        const pool = scoredMoves.filter((entry) => Math.abs(entry.score - bestScore) <= margin);
+        const counts = opening && bot.openingCounts && typeof bot.openingCounts === 'object' ? bot.openingCounts : {};
+        const choice = pickWeightedEntry(pool, (entry) => {
+          const count = Number(counts[uci(entry.move)]) || 0;
+          return (opening ? 1 / (1 + count * count) : 1) * (0.75 + Math.random() * 0.5);
+        });
+        bestMove = choice?.move ?? scoredMoves[0].move;
+      }
     }
     self.postMessage({
       id: data.id,
