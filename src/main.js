@@ -8515,6 +8515,11 @@ function loadPreferences() {
   if (currentChessType === 'chaos-chess' && Number(saved.customRules?.chaosVersion) !== chaosArmyVersion) {
     customRules = chaosChessRules();
   }
+  // Normal Chess always uses its own 8×8 rules, not leftover custom board settings.
+  if (currentChessType === 'normal-chess') {
+    const normalVariant = chessTypeById('normal-chess');
+    if (normalVariant) customRules = chessTypeRules(normalVariant);
+  }
   updatePuzzleProgress();
   playColorSelect.value = playerColor;
   flipped = playerColor === 'b';
@@ -8909,8 +8914,8 @@ function setChessTypeState(state) {
   }
 }
 
-const chaosArmyVersion = 6;
-const chaosArmySize = 12;
+const chaosArmyVersion = 7;
+const chaosArmySize = 14;
 // Rank 1 holds the royal court and guards with the king and queen in the middle,
 // rank 2 the siege engines and constructs, rank 3 the creatures, and rank 4 the
 // ranged, magical, and melee units. The pawn wall is a separate rank in front of
@@ -9028,7 +9033,7 @@ function builtInChessType(id) {
   if (id === 'chaos-chess') {
     return {
       id, name: 'Chaos Chess', builtIn: true,
-      description: 'A ready-to-play 12×12 battle. Four ranks of royal, mechanical, creature, melee, siege, and magical presets stand behind a pawn wall, and all eight projectile presets can fire.',
+      description: 'A ready-to-play 14×14 battle. Four ranks of royal, mechanical, creature, melee, siege, and magical presets stand behind a pawn wall, and all eight projectile presets can fire.',
       rules: chaosChessRules(), startingFen: '', startingPieceIds: {},
     };
   }
@@ -9048,7 +9053,10 @@ function chessTypeById(id) {
 
 function chessTypeStoredState(variant) {
   if (variant.id === 'chaos-chess' && chaosRulesAreStale(variant.id)) return null;
-  return getChessTypeState()[variant.id] ?? null;
+  const stored = getChessTypeState()[variant.id] ?? null;
+  // Normal Chess is always 8×8; ignore saved rules with a larger board.
+  if (variant.id === 'normal-chess' && Number(stored?.rules?.boardSize) !== 8) return null;
+  return stored;
 }
 
 function chessTypeRules(variant) {
