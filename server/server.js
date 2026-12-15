@@ -132,6 +132,7 @@ function normalizeStudioMovement(value) {
     promotion: value.promotion === true,
     projectile: normalizeProjectileConfig(value.projectile) ?? false,
     infection: value.infection === true,
+    infectionArea: value.infectionArea === 'plus' ? 'plus' : 'square',
     crush: value.crush === true,
   };
 }
@@ -421,7 +422,10 @@ function roomPassTurn(room) {
 
 function roomApplyInfections(room, color, square, definition = null) {
   if (definition?.studio?.infection !== true) return;
-  for (const neighbor of roomAdjacentSquares(square)) {
+  const neighbors = definition?.studio?.infectionArea === 'plus'
+    ? roomOrthogonalSquares(square)
+    : roomAdjacentSquares(square);
+  for (const neighbor of neighbors) {
     const target = room.chess.get(neighbor);
     if (!target || target.color === color || target.type === 'k') continue;
     room.chess.remove(neighbor);

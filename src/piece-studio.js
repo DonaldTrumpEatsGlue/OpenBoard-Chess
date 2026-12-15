@@ -134,6 +134,7 @@
       && (piece.description === undefined || typeof piece.description === 'string')
       && (piece.captureMode === undefined || ['both', 'move', 'capture', 'attack'].includes(piece.captureMode))
       && ['mirror', 'jump', 'royal', 'promotion', 'infection', 'preset'].every((property) => piece[property] === undefined || typeof piece[property] === 'boolean')
+      && (piece.infectionArea === undefined || ['plus', 'square'].includes(piece.infectionArea))
       && (piece.projectile === undefined || typeof piece.projectile === 'boolean' || normalizeStudioProjectile(piece.projectile) !== null)
       && (piece.image === undefined || isCustomImageValue(piece.image))
       && (piece.images === undefined || Boolean(piece.images && typeof piece.images === 'object'
@@ -597,7 +598,12 @@
     const ability = document.createElement('p');
     ability.className = 'studio-preset-rule';
     const projectile = normalizeStudioProjectile(piece.projectile);
-    ability.textContent = `Ability: ${piece.ability ?? 'Standard movement'}${piece.infection ? '. Infection: adjacent enemy pieces change sides when it captures' : ''}${projectile ? `. Projectile: ${projectile.type}, ${projectile.range === 0 ? 'unlimited range' : `up to ${projectile.range} squares`}` : ''}.`;
+    const infectionText = piece.infection
+      ? (piece.infectionArea === 'plus'
+        ? '. Infection: enemies next to it on a rank or file change sides when it captures'
+        : '. Infection: adjacent enemy pieces change sides when it captures')
+      : '';
+    ability.textContent = `Ability: ${piece.ability ?? 'Standard movement'}${infectionText}${projectile ? `. Projectile: ${projectile.type}, ${projectile.range === 0 ? 'unlimited range' : `up to ${projectile.range} squares`}` : ''}.`;
     const actions = document.createElement('div');
     actions.className = 'studio-preset-actions';
     const duplicate = document.createElement('button');

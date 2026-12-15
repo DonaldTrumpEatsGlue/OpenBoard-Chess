@@ -1665,6 +1665,7 @@ function studioMovementPatterns(piece) {
     promotion: piece.promotion === true,
     projectile: normalizeProjectileConfig(piece.projectile) ?? false,
     infection: piece.infection === true,
+    infectionArea: piece.infectionArea === 'plus' ? 'plus' : 'square',
     crush: piece.crush === true,
   };
 }
@@ -2036,8 +2037,12 @@ function hasInfectionPiece() {
 
 function applyInfections(capturingColor, square) {
   if (!pieceHasInfection(square)) return [];
+  const definition = customPieceDefinition(customPieceBySquare.get(square));
+  const neighbors = definition?.studio?.infectionArea === 'plus'
+    ? orthogonalNeighbors(square)
+    : adjacentSquares(square);
   const converted = [];
-  for (const neighbor of adjacentSquares(square)) {
+  for (const neighbor of neighbors) {
     const target = game.get(neighbor);
     if (!target || target.color === capturingColor || target.type === 'k') continue;
     game.remove(neighbor);

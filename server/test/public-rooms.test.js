@@ -2402,6 +2402,65 @@ test('multiple kings and placed custom pieces keep their identities and royal sa
   }
 });
 
+test('Serpent poison infects only the plus neighbours of its capture', async () => {
+  const host = await connect(undefined, 'SerpentHost');
+  const guest = await connect(undefined, 'SerpentGuest');
+  const customVariant = {
+    boardSize: 8,
+    noDraws: false,
+    pieceMovements: {
+      p: { w: ['p'], b: ['p'] },
+      n: { w: ['n'], b: ['n'] },
+      b: { w: ['b'], b: ['b'] },
+      r: { w: ['r'], b: ['r'] },
+      q: { w: ['q'], b: ['q'] },
+    },
+    customPieces: [{
+      id: 'serpent-piece',
+      name: 'Serpent',
+      symbol: 'S',
+      replaces: 'b',
+      color: 'both',
+      movements: ['b'],
+      studio: {
+        movementType: 'slide',
+        captureMode: 'both',
+        range: 7,
+        mirror: false,
+        jump: false,
+        promotion: false,
+        vectors: [
+          { dx: 1, dy: 1 }, { dx: 1, dy: -1 },
+          { dx: -1, dy: 1 }, { dx: -1, dy: -1 },
+        ],
+        infection: true,
+        infectionArea: 'plus',
+      },
+    }],
+  };
+  try {
+    const room = await request(host, {
+      type: 'create-room',
+      lobbyName: 'Serpent poison test',
+      variant: customVariant,
+      initialFen: '7k/8/2ppp3/2ppp3/2ppB3/8/8/K7 w - - 0 1',
+      initialPieceIds: { e4: 'serpent-piece' },
+    });
+    assert.equal(room.type, 'room-created');
+    const hostStart = waitForMessage(host, (message) => message.type === 'game-start');
+    const guestStart = request(guest, { type: 'join-room', code: room.code });
+    await Promise.all([hostStart, guestStart]);
+
+    const move = await request(host, { type: 'move', from: 'e4', to: 'd5' });
+    assert.equal(move.type, 'move');
+    assert.match(move.fen, /^7k\/8\/2pPp3\/2PBP3\/2pP4\/8\/8\/K7 b/);
+    assert.deepEqual([...move.infected].sort(), ['c5', 'd4', 'd6', 'e5']);
+  } finally {
+    host.close();
+    guest.close();
+  }
+});
+
 test('custom Studio pieces do not trigger standard insufficient-material draws', async () => {
   const host = await connect(undefined, 'StudioDrawHost');
   const guest = await connect(undefined, 'StudioDrawGuest');
