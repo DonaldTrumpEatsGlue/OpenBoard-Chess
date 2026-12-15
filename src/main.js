@@ -8909,17 +8909,21 @@ function setChessTypeState(state) {
   }
 }
 
-const chaosArmyVersion = 5;
-const chaosArmySize = 20;
-// Rank 1 holds the royal, command, and heavy units, rank 2 the creatures and melee
-// units, and rank 3 the eight ranged, siege, and magical units. The pawn wall is a
-// separate rank in front of them. Every Chaos preset design appears once per side.
+const chaosArmyVersion = 6;
+const chaosArmySize = 12;
+// Rank 1 holds the royal court and guards with the king and queen in the middle,
+// rank 2 the siege engines and constructs, rank 3 the creatures, and rank 4 the
+// ranged, magical, and melee units. The pawn wall is a separate rank in front of
+// them. Every Chaos preset design appears once per side.
 const chaosArmyRanks = [
-  ['knight', 'samurai', 'chariot', 'clocktower', 'clocktower_alt', 'bastion', 'automaton', 'ship', 'ram', 'gargoyle',
-    'king', 'queen', 'noble', 'paladin', 'templar', 'chancellor', 'archbishop', 'valkyrie', 'bishop', 'rook'],
-  ['angel', 'camel', 'centaur', 'elephant', 'griffin', 'grim_reaper', 'hound', 'lion', 'pegasus', 'phoenix',
-    'sea_serpent', 'serpent', 'star', 'jester', 'halberdier', 'monk', 'spearpawn', 'unicorn', 'viking', 'hound'],
-  ['archer', 'witch', 'ballista', 'cannon', 'catapult', 'anvil', 'dragon', 'astral_globe'],
+  ['rook', 'samurai', 'knight', 'bishop', 'valkyrie', 'templar',
+    'king', 'queen', 'paladin', 'chancellor', 'archbishop', 'noble'],
+  ['bastion', 'clocktower', 'clocktower_alt', 'chariot', 'automaton', 'ship',
+    'ram', 'gargoyle', 'dragon', 'anvil', 'cannon', 'catapult'],
+  ['angel', 'griffin', 'pegasus', 'phoenix', 'serpent', 'sea_serpent',
+    'lion', 'hound', 'centaur', 'camel', 'elephant', 'grim_reaper'],
+  ['archer', 'witch', 'ballista', 'jester', 'halberdier', 'monk',
+    'spearpawn', 'star', 'unicorn', 'viking', 'astral_globe'],
 ];
 let chaosArmyCache = null;
 
@@ -9024,7 +9028,7 @@ function builtInChessType(id) {
   if (id === 'chaos-chess') {
     return {
       id, name: 'Chaos Chess', builtIn: true,
-      description: 'A ready-to-play 20×20 battle. Three ranks of royal, mechanical, creature, melee, siege, and magical presets stand behind a pawn wall, and all eight projectile presets can fire.',
+      description: 'A ready-to-play 12×12 battle. Four ranks of royal, mechanical, creature, melee, siege, and magical presets stand behind a pawn wall, and all eight projectile presets can fire.',
       rules: chaosChessRules(), startingFen: '', startingPieceIds: {},
     };
   }
