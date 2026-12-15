@@ -813,6 +813,13 @@ function configureStartingPosition() {
   // pieces and pawns must keep their native chess movement.
   const presetArmy = presetArmyFor(customRules);
   const size = game.board().length;
+  if (typeof game.setPawnStartRows === 'function') {
+    // Chaos Chess pawns start on rank 6 (White) and rank 13 (Black), not on
+    // the standard rank 2 and rank 7. They keep their first-move double step.
+    game.setPawnStartRows(presetArmy && size === chaosArmySize
+      ? { w: size - chaosArmyPawnRank, b: chaosArmyPawnRank - 1 }
+      : { w: size - 2, b: 1 });
+  }
   for (let rank = 1; rank <= size; rank += 1) {
     for (let file = 0; file < size; file += 1) {
       const square = `${String.fromCharCode(97 + file)}${rank}`;

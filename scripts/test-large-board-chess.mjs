@@ -128,6 +128,56 @@ assert(!blockedCastles.some((move) => move.flags.includes('q')),
 assert(blockedCastles.some((move) => move.flags.includes('k')),
   'a blocker on the queenside must not stop kingside castling');
 
+const chaosPawnGame = new LargeBoardChess(18);
+for (const row of chaosPawnGame.squares) row.fill(null);
+chaosPawnGame.put({ type: 'k', color: 'w' }, 'j1');
+chaosPawnGame.put({ type: 'k', color: 'b' }, 'j18');
+chaosPawnGame.put({ type: 'p', color: 'w' }, 'a6');
+chaosPawnGame.put({ type: 'p', color: 'b' }, 'a13');
+chaosPawnGame.put({ type: 'p', color: 'w' }, 'b6');
+chaosPawnGame.put({ type: 'p', color: 'w' }, 'b8');
+assert.equal(chaosPawnGame.setPawnStartRows({ w: 18 - 6, b: 6 - 1 }), true);
+assert.deepEqual([...chaosPawnGame.moves({ square: 'a6', verbose: true }).map((move) => move.to)].sort(),
+  ['a7', 'a8'], 'a Chaos pawn on rank 6 must double-step on its first move');
+assert.deepEqual([...chaosPawnGame.moves({ square: 'b6', verbose: true }).map((move) => move.to)].sort(),
+  ['b7'], 'a blocked Chaos pawn must not double-step');
+const chaosDouble = chaosPawnGame.moves({ square: 'a6', verbose: true }).find((move) => move.to === 'a8');
+chaosPawnGame.move(chaosDouble);
+assert(!chaosPawnGame.moves({ square: 'a8', verbose: true }).some((move) => move.to === 'a10'),
+  'a Chaos pawn must lose the double step after moving');
+chaosPawnGame.undo();
+assert(chaosPawnGame.moves({ square: 'a6', verbose: true }).some((move) => move.to === 'a8'),
+  'undo must restore the Chaos pawn double step');
+const blackTurnFen = chaosPawnGame.fen().split(' ');
+blackTurnFen[1] = 'b';
+assert.equal(chaosPawnGame.load(blackTurnFen.join(' ')), true);
+assert.deepEqual([...chaosPawnGame.moves({ square: 'a13', verbose: true }).map((move) => move.to)].sort(),
+  ['a11', 'a12'], 'a black Chaos pawn on rank 13 must double-step on its first move');
+
+const chaosSpearGame = new LargeBoardChess(18);
+for (const row of chaosSpearGame.squares) row.fill(null);
+chaosSpearGame.put({ type: 'k', color: 'w' }, 'j1');
+chaosSpearGame.put({ type: 'k', color: 'b' }, 'j18');
+chaosSpearGame.put({ type: 'p', color: 'w' }, 'd5');
+chaosSpearGame.setCustomMovement('d5', {
+  vectors: [{ dx: 0, dy: 1, mode: 'both' }, { dx: -1, dy: 1, mode: 'both' }, { dx: 1, dy: 1, mode: 'both' }],
+  movementType: 'step',
+  captureMode: 'both',
+  range: 1,
+  mirror: true,
+  jump: false,
+  promotion: true,
+  pawnStep: true,
+});
+assert(chaosSpearGame.moves({ square: 'd5', verbose: true }).some((move) => move.to === 'd7'),
+  'a custom pawn on rank 5 must double-step on its first move');
+chaosSpearGame.move(chaosSpearGame.moves({ square: 'd5', verbose: true }).find((move) => move.to === 'd7'));
+assert(!chaosSpearGame.moves({ square: 'd7', verbose: true }).some((move) => move.to === 'd9'),
+  'a custom Chaos pawn must lose the double step after moving');
+chaosSpearGame.undo();
+assert(chaosSpearGame.moves({ square: 'd5', verbose: true }).some((move) => move.to === 'd7'),
+  'undo must restore the custom Chaos pawn double step');
+
 const enPassantGame = new LargeBoardChess(10);
 for (const [from, to] of [
   ['e2', 'e4'], ['a9', 'a8'],

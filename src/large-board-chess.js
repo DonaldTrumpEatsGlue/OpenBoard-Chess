@@ -38,6 +38,7 @@
       this.customMovements.clear();
       this.castlingRights = { w: { k: true, q: true }, b: { k: true, q: true } };
       this.enPassantSquare = null;
+      this.pawnStartRows = { w: this.size - 2, b: 1 };
 
       const extraCount = this.coreOffset;
       const outer = expansionPieces.slice(0, extraCount).reverse();
@@ -111,6 +112,15 @@
       this.customMovements.clear();
     }
 
+    setPawnStartRows(rows) {
+      const white = Number(rows?.w);
+      const black = Number(rows?.b);
+      if (!Number.isInteger(white) || !Number.isInteger(black)
+        || white < 0 || white >= this.size || black < 0 || black >= this.size) return false;
+      this.pawnStartRows = { w: white, b: black };
+      return true;
+    }
+
     setCustomMovement(square, definition) {
       const position = this.squareToPosition(square);
       if (!position) throw new Error('Invalid square for a custom movement rule.');
@@ -181,9 +191,10 @@
       const nextRow = position.row + direction;
       if (this.isInside(nextRow, position.col) && !this.squares[nextRow][position.col]) {
         moves.push(this.makeMove(from, nextRow, position.col, piece, null));
-        const startRow = piece.color === 'w' ? this.size - 2 : 1;
+        const startRow = this.pawnStartRows?.[piece.color] ?? (piece.color === 'w' ? this.size - 2 : 1);
         const doubleRow = nextRow + direction;
-        if (position.row === startRow && !this.squares[doubleRow][position.col]) {
+        if (position.row === startRow && this.isInside(doubleRow, position.col)
+          && !this.squares[doubleRow][position.col]) {
           moves.push(this.makeMove(from, doubleRow, position.col, piece, null));
         }
       }
@@ -257,12 +268,10 @@
         }
       }
       if (!attacksOnly && definition.pawnStep === true && definition.moved !== true) {
-        const homeRow = piece.color === 'w' ? this.size - 2 : 1;
         const direction = piece.color === 'w' ? -1 : 1;
         const oneRow = position.row + direction;
         const twoRow = position.row + direction * 2;
-        if (position.row === homeRow && this.isInside(oneRow, position.col)
-          && this.isInside(twoRow, position.col)
+        if (this.isInside(oneRow, position.col) && this.isInside(twoRow, position.col)
           && !this.squares[oneRow][position.col] && !this.squares[twoRow][position.col]) {
           destinations.set(`${twoRow},${position.col}`, this.makeMove(from, twoRow, position.col, piece, null, 'b'));
         }
