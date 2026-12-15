@@ -8180,6 +8180,9 @@ function positionEditorCustomPieceAt(square, piece) {
   if (explicitDefinition && (explicitDefinition.studio
     ? explicitDefinition.color === 'both' || explicitDefinition.color === piece.color
     : isMatchingReplacement(explicitDefinition))) return explicitDefinition;
+  // A generated preset army lists every custom unit by square; other pieces
+  // stay normal pieces in the board editor too.
+  if (presetArmyFor(customRules)) return null;
   return customRules.customPieces.find((definition) => !definition.directOnly && isMatchingReplacement(definition));
 }
 
