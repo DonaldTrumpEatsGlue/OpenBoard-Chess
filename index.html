@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#17231f" />
     <meta name="description" content="A free, original chess game with a built-in local AI opponent." />
     <title>Openboard — Play Chess</title>
-    <link rel="stylesheet" href="./src/style.css?v=66" />
+    <link rel="stylesheet" href="./src/style.css?v=67" />
   </head>
   <body>
     <div id="app">
@@ -135,6 +135,16 @@
             <time class="clock" id="human-clock" hidden>05:00</time>
           </div>
           <p class="game-message" id="game-message" role="status">Your game is ready. Make a move as White.</p>
+          <div class="board-controls" id="board-controls" aria-label="Game actions">
+            <div class="action-row">
+              <button class="primary-button" id="new-game">New game <span aria-hidden="true">↗</span></button>
+              <button class="icon-button" id="undo" aria-label="Take back last move" title="Take back last move">↶</button>
+              <button class="icon-button" id="redo" aria-label="Redo move" title="Redo move">↷</button>
+              <button class="icon-button" id="flip" aria-label="Flip board" title="Flip board">⇅</button>
+              <button class="icon-button" id="fire-projectile" aria-label="Fire a projectile" title="Fire a projectile" aria-pressed="false" hidden>◎</button>
+            </div>
+            <div class="secondary-actions"><button id="offer-draw">Offer draw</button><button id="resign">Resign</button><button id="export-pgn">Copy PGN</button></div>
+          </div>
           <section class="practice-coach" id="practice-coach" aria-labelledby="practice-coach-title" hidden>
             <div class="practice-coach-heading">
               <span class="practice-coach-avatar" aria-hidden="true">✦</span>
@@ -157,14 +167,6 @@
             <span class="live-indicator"><i></i> LOCAL</span>
           </div>
 
-          <div class="action-row">
-            <button class="primary-button" id="new-game">New game <span aria-hidden="true">↗</span></button>
-            <button class="icon-button" id="undo" aria-label="Take back last move" title="Take back last move">↶</button>
-            <button class="icon-button" id="redo" aria-label="Redo move" title="Redo move">↷</button>
-            <button class="icon-button" id="flip" aria-label="Flip board" title="Flip board">⇅</button>
-            <button class="icon-button" id="fire-projectile" aria-label="Fire a projectile" title="Fire a projectile" aria-pressed="false" hidden>◎</button>
-          </div>
-          <div class="secondary-actions"><button id="offer-draw">Offer draw</button><button id="resign">Resign</button><button id="export-pgn">Copy PGN</button></div>
           <p class="puzzle-progress" id="puzzle-progress" aria-live="polite">0 puzzles solved · 13 mate-in-one puzzles</p>
           <button type="button" class="suggest-move-button" id="suggest-move"><span>Suggest a move</span><span aria-hidden="true">✦</span></button>
           <div class="online-game-actions" id="online-game-actions" hidden>

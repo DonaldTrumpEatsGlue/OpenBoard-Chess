@@ -6237,7 +6237,7 @@ function configureOnlineControls(active, spectating = false) {
     '#piece-studio-open',
     '#custom-rules-open',
     '.game-panel > .panel-header',
-    '.game-panel > .action-row',
+    '.board-controls > .action-row',
     '.game-panel > .puzzle-progress',
     '.game-panel > .opponent-card',
     '.game-insights',

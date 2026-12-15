@@ -27,6 +27,7 @@ body[data-interface-theme="light"] .player-details span, body[data-interface-the
 body[data-interface-theme="light"] .icon-button, body[data-interface-theme="light"] .secondary-actions button { color: #304337; border-color: #233c2c26; background: #ffffff9e; }
 body[data-interface-theme="light"] .clock { color: #24352b; background: #fff; }
 body[data-interface-theme="light"] .game-message { color: #46603f; }
+body[data-interface-theme="light"] .board-controls { border-color: #21382620; background: #ffffffa8; }
 body[data-interface-theme="light"] .game-insights { border-color: #223b2720; background: #ffffffb8; }
 body[data-interface-theme="light"] .game-insights > strong { color: #27382d; }
 body[data-interface-theme="light"] .game-insights > p:not(.eyebrow) { color: #68796d; }
@@ -192,15 +193,18 @@ body[data-interface-theme="light"] .practice-field select { color: #27382d; bord
 h2 { margin: 0; font-family: Manrope, sans-serif; font-size: 19px; letter-spacing: -.5px; }
 .live-indicator { display: flex; align-items: center; gap: 7px; color: #abb9a8; font-size: 9px; font-weight: 700; letter-spacing: .1em; }
 .live-indicator i { width: 6px; height: 6px; border-radius: 100%; background: var(--lime); box-shadow: 0 0 8px #c8e36a80; }
-.action-row { display: grid; grid-template-columns: 1fr repeat(3, 38px); gap: 7px; padding: 18px 0 10px; }
+.board-controls { display: grid; gap: 8px; margin-top: 12px; padding: 12px; border: 1px solid #ffffff10; border-radius: 10px; background: #ffffff05; }
+.board-controls[hidden] { display: none; }
+.action-row { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 40px); gap: 7px; }
+.action-row:has(#fire-projectile:not([hidden])) { grid-template-columns: minmax(0, 1fr) repeat(4, 40px); }
 .primary-button, .icon-button { height: 40px; border: 1px solid transparent; border-radius: 8px; cursor: pointer; transition: background .15s, transform .15s; }
 .primary-button { display: flex; align-items: center; justify-content: space-between; padding: 0 13px; color: #1b281d; background: var(--lime); font-size: 12px; font-weight: 700; }
 .primary-button:hover { background: #d6ed83; transform: translateY(-1px); }
 .primary-button span { font-size: 16px; }
 .icon-button { color: #e1e9df; border-color: #ffffff19; background: #ffffff06; font-size: 21px; }
 .icon-button:hover { background: #ffffff14; }
-.secondary-actions { display: flex; gap: 7px; margin-bottom: 14px; }
-.secondary-actions button { flex: 1; padding: 7px 4px; border: 1px solid #ffffff15; border-radius: 6px; color: #acb8ae; background: #ffffff05; font-size: 9px; cursor: pointer; }
+.secondary-actions { display: flex; gap: 7px; }
+.secondary-actions button { flex: 1; min-height: 36px; padding: 7px 4px; border: 1px solid #ffffff15; border-radius: 6px; color: #acb8ae; background: #ffffff05; font-size: 10px; cursor: pointer; }
 .secondary-actions button:hover { color: #edf2eb; background: #ffffff10; }
 .puzzle-progress { margin: -8px 0 12px; color: var(--muted); font-size: 9px; text-align: right; }
 .suggest-move-button { width: 100%; min-height: 39px; margin: -5px 0 15px; padding: 0 12px; display: flex; align-items: center; justify-content: space-between; border: 1px solid #c8e36a4a; border-radius: 7px; color: #e8eee6; background: #c8e36a0b; font-size: 10px; font-weight: 600; cursor: pointer; }
@@ -299,9 +303,8 @@ dialog p { color: var(--muted); font-size: 12px; }
 #game-page.is-spectating #custom-rules-open,
 #game-page.is-spectating #practice-coach,
 #game-page.is-spectating .opponent-card,
+#game-page.is-spectating .board-controls,
 #game-page.is-spectating .game-panel > .panel-header,
-#game-page.is-spectating .game-panel > .action-row,
-#game-page.is-spectating .game-panel > .secondary-actions,
 #game-page.is-spectating .game-panel > .puzzle-progress,
 #game-page.is-spectating .game-panel > .suggest-move-button,
 #game-page.is-spectating .game-insights,
@@ -312,7 +315,7 @@ dialog p { color: var(--muted); font-size: 12px; }
 #game-page.is-online-game #online-open,
 #game-page.is-online-game #piece-studio-open,
 #game-page.is-online-game #custom-rules-open,
-#game-page.is-online-game .game-panel > .action-row,
+#game-page.is-online-game .board-controls > .action-row,
 #game-page.is-online-game .game-panel > .panel-header,
 #game-page.is-online-game .game-panel > .opponent-card,
 #game-page.is-online-game .play-area > .practice-coach,
@@ -941,6 +944,9 @@ body[data-interface-theme="light"] .academy-move-note { color: #344539 !importan
 @media (max-width: 850px) {
   .layout { width: min(660px, calc(100% - 32px)); margin-top: 35px; grid-template-columns: 1fr; gap: 22px; }
   .game-panel { min-height: 420px; margin-top: 0; }
+  .board-controls { margin-top: 10px; padding: 12px; }
+  .board-controls .primary-button, .board-controls .icon-button { height: 44px; }
+  .secondary-actions button { min-height: 42px; font-size: 11px; }
   .moves-section { min-height: 170px; }
   #tutorial-dialog { inset: auto 12px 12px; width: auto; max-height: 42vh; transform: none; }
   .academy-workspace { grid-template-columns: 1fr; grid-template-rows: minmax(100px, 180px) minmax(0, 1fr); }
@@ -960,7 +966,11 @@ body[data-interface-theme="light"] .academy-move-note { color: #344539 !importan
   .game-heading { gap: 10px; }
   .match-settings { gap: 6px; }
   .match-settings select { min-width: 80px; }
-  .secondary-actions button { font-size: 8px; }
+  .board-controls { padding: 10px; gap: 7px; }
+  .action-row { grid-template-columns: minmax(0, 1fr) repeat(3, 38px); }
+  .action-row:has(#fire-projectile:not([hidden])) { grid-template-columns: minmax(0, 1fr) repeat(4, 36px); }
+  .board-controls .primary-button { padding: 0 10px; font-size: 11px; }
+  .secondary-actions button { min-height: 42px; font-size: 10px; }
   .directory-filters { grid-template-columns: 1fr; }
   .sound-event-list { max-height: 48vh; }
   .piece-movement-grid, .custom-piece-row { grid-template-columns: 1fr 1fr; }
