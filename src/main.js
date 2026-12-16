@@ -227,6 +227,10 @@ let pendingPremove = null;
 let drawnArrows = [];
 let boardArrowDrag = null;
 let arrowBoardFen = '';
+let reviewPly = null;
+let reviewGame = null;
+let reviewLastMove = null;
+let reviewExitAt = 0;
 let suggestedMove = null;
 let moveInsights = [];
 let flipped = false;
@@ -1828,13 +1832,18 @@ function squareAt(row, col, size = game.board().length) {
 }
 
 function renderBoard() {
-  const displayGame = tutorialDemoGame || game;
+  if (reviewGame && (reviewPly === null || reviewPly >= game.history().length
+    || !gamePositionSnapshots[reviewPly])) {
+    clearMoveReview();
+  }
+  const reviewing = Boolean(reviewGame);
+  const displayGame = reviewGame || tutorialDemoGame || game;
   const size = displayGame.board().length;
   if (drawnArrows.length && arrowBoardFen !== displayGame.fen()) {
     drawnArrows = [];
     boardArrowDrag = null;
   }
-  const premoveWindow = !tutorialDemoGame && canQueuePremove();
+  const premoveWindow = !tutorialDemoGame && !reviewing && canQueuePremove();
   const rows = [...Array(size).keys()];
   const cols = [...Array(size).keys()];
   if (flipped) {
@@ -1844,20 +1853,21 @@ function renderBoard() {
   boardElement.style.setProperty('--board-size', size);
   clearProjectileAnimation();
   boardElement.replaceChildren();
-  const gameOver = tutorialDemoGame ? displayGame.game_over() : isGameOver();
-  const currentCheck = tutorialDemoGame ? displayGame.in_check() : isCheck();
-  const checkedKingSquares = tutorialDemoGame ? [] : variantKingSquaresInCheck(displayGame.turn());
-  const verboseHistory = displayGame.history({ verbose: true });
-  const lastMoveTo = verboseHistory.at(-1)?.to;
-  const boardGrade = !tutorialDemoGame && lastMoveTo
+  const gameOver = reviewing ? false : tutorialDemoGame ? displayGame.game_over() : isGameOver();
+  const currentCheck = reviewing ? false : tutorialDemoGame ? displayGame.in_check() : isCheck();
+  const checkedKingSquares = reviewing || tutorialDemoGame ? [] : variantKingSquaresInCheck(displayGame.turn());
+  const verboseHistory = reviewing ? [] : displayGame.history({ verbose: true });
+  const lastMoveFrom = reviewing ? reviewLastMove?.from : verboseHistory.at(-1)?.from;
+  const lastMoveTo = reviewing ? reviewLastMove?.to : verboseHistory.at(-1)?.to;
+  const boardGrade = !tutorialDemoGame && !reviewing && lastMoveTo
     ? moveGradeFor(game.history(), game.history({ verbose: true }), game.history().length - 1)?.grade ?? null
     : null;
-  const selectedMoves = selectedSquare && !tutorialDemoGame && !fireMode
+  const selectedMoves = selectedSquare && !tutorialDemoGame && !reviewing && !fireMode
     ? (premoveWindow ? getPremoveMoves(selectedSquare) : getLegalMoves({ square: selectedSquare }))
     : [];
   const captureTargets = new Set(selectedMoves.filter((move) => move.captured).map((move) => move.to));
   const fireLineSquares = new Set();
-  if (!tutorialDemoGame && fireMode) {
+  if (!tutorialDemoGame && !reviewing && fireMode) {
     const shooters = selectedSquare && pieceHasProjectile(selectedSquare) && game.get(selectedSquare)?.color === game.turn()
       ? [selectedSquare]
       : [...customPieceBySquare.keys()].filter((sq) => {
@@ -1873,16 +1883,16 @@ function renderBoard() {
     cols.forEach((file, colIndex) => {
       const square = squareAt(rank, file, size);
       const piece = displayGame.get(square);
-      const customIdentity = piece && !tutorialDemoGame ? customPieceAt(square) : null;
+      const customIdentity = piece && !tutorialDemoGame && !reviewing ? customPieceAt(square) : null;
       const button = document.createElement('button');
       button.type = 'button';
       button.className = `square ${(rank + file) % 2 === 0 ? 'light' : 'dark'}`;
       button.dataset.square = square;
       button.setAttribute('role', 'gridcell');
       const isTutorialDestination = tutorialDemoLegalTargets.includes(square);
-      const isLegalDestination = !tutorialDemoGame && legalTargets.includes(square);
+      const isLegalDestination = !tutorialDemoGame && !reviewing && legalTargets.includes(square);
       const isCaptureDestination = captureTargets.has(square);
-      const isProjectileLine = !tutorialDemoGame && fireMode && fireLineSquares.has(square);
+      const isProjectileLine = !tutorialDemoGame && !reviewing && fireMode && fireLineSquares.has(square);
       const pieceDescription = piece ? `${piece.color === 'w' ? 'white' : 'black'} ${customIdentity?.name ?? piece.type}` : '';
       const destinationDescription = isTutorialDestination
         ? 'legal move destination'
@@ -1911,11 +1921,12 @@ function renderBoard() {
       const squareGrade = lastMoveTo === square ? boardGrade : null;
       if (squareGrade) button.classList.add('graded-move');
       if (lastMoveTo === square) button.classList.add('last-move');
+      if (lastMoveFrom === square && reviewing) button.classList.add('review-from');
       if (selectedSquare === square) button.classList.add('selected');
-      if (!tutorialDemoGame && infectedSquares.has(square)) button.classList.add('infected');
-      if (!tutorialDemoGame && fireMode && piece && piece.color === game.turn() && pieceHasProjectile(square)) button.classList.add('fire-ready');
-      if (!tutorialDemoGame && fireMode && selectedSquare === square) button.classList.add('fire-source');
-      if (!tutorialDemoGame && fireMode && selectedSquare
+      if (!tutorialDemoGame && !reviewing && infectedSquares.has(square)) button.classList.add('infected');
+      if (!tutorialDemoGame && !reviewing && fireMode && piece && piece.color === game.turn() && pieceHasProjectile(square)) button.classList.add('fire-ready');
+      if (!tutorialDemoGame && !reviewing && fireMode && selectedSquare === square) button.classList.add('fire-source');
+      if (!tutorialDemoGame && !reviewing && fireMode && selectedSquare
         && projectileTargetSquares(selectedSquare).has(square)) button.classList.add('projectile-target');
       if (pendingPremove?.from === square) button.classList.add('premove-from');
       if (pendingPremove?.to === square) button.classList.add('premove-to');
@@ -1938,7 +1949,7 @@ function renderBoard() {
       }
       if (piece) {
         button.append(createPieceElement(piece, customIdentity));
-        if (!tutorialDemoGame && infectedSquares.has(square)) {
+        if (!tutorialDemoGame && !reviewing && infectedSquares.has(square)) {
           const infectionBadge = document.createElement('span');
           infectionBadge.className = 'infection-badge';
           infectionBadge.setAttribute('aria-hidden', 'true');
@@ -1952,7 +1963,7 @@ function renderBoard() {
         destination.setAttribute('aria-hidden', 'true');
         button.append(destination);
       }
-      button.draggable = Boolean(!tutorialDemoGame && piece && piece.color === playerColor && !gameResult
+      button.draggable = Boolean(!tutorialDemoGame && !reviewing && piece && piece.color === playerColor && !gameResult
         && (!aiThinking || premoveWindow));
       button.addEventListener('dragstart', (event) => {
         if (!button.draggable) return;
@@ -1985,10 +1996,10 @@ function renderBoard() {
     renderCapturedPieces();
     const fireButton = document.querySelector('#fire-projectile');
     const canFireHere = Boolean(selectedSquare && pieceHasProjectile(selectedSquare));
-    fireButton.hidden = customRules.projectiles?.enabled !== true
+    fireButton.hidden = reviewing || customRules.projectiles?.enabled !== true
       || (!fireMode && !canFireHere && !anyOwnProjectilePiece());
     fireButton.setAttribute('aria-pressed', String(fireMode));
-    fireButton.disabled = Boolean(gameOver || gameResult || aiThinking
+    fireButton.disabled = Boolean(reviewing || gameOver || gameResult || aiThinking
       || (onlineMode && (!onlineReady || onlineSpectating || game.turn() !== playerColor))
       || (!analysisMode && !puzzleMode && game.turn() !== playerColor)
       || (!canFireHere && !anyOwnProjectilePiece()));
@@ -2087,7 +2098,14 @@ function finishBoardArrow(event) {
 }
 
 boardElement.addEventListener('contextmenu', (event) => event.preventDefault());
+boardElement.addEventListener('click', () => {
+  if (reviewGame) exitMoveReview(true);
+});
 boardElement.addEventListener('pointerdown', (event) => {
+  if (event.button === 0 && reviewGame) {
+    exitMoveReview(true);
+    return;
+  }
   if (event.button !== 2 || tutorialDemoGame) return;
   const square = boardSquareFromPointer(event);
   if (!square) return;
@@ -2633,15 +2651,87 @@ function botFireProjectile(action) {
   return true;
 }
 
+function clearMoveReview() {
+  reviewPly = null;
+  reviewGame = null;
+  reviewLastMove = null;
+}
+
+function positionForReviewPly(ply) {
+  const snapshot = gamePositionSnapshots[ply];
+  if (snapshot?.fen) return snapshot.fen;
+  if (activeBoardSize === 8 && typeof Chess !== 'undefined') {
+    try {
+      const replay = new Chess(activeInitialFen || standardStartingFen);
+      for (const san of game.history().slice(0, ply)) replay.move(san);
+      return replay.fen();
+    } catch (error) {
+      return '';
+    }
+  }
+  return '';
+}
+
+function exitMoveReview(fromUser = false) {
+  if (!reviewGame && reviewPly === null) return;
+  clearMoveReview();
+  reviewExitAt = fromUser ? performance.now() : 0;
+  updateGameState();
+  renderBoard();
+}
+
+function enterMoveReview(ply) {
+  const history = game.history({ verbose: true });
+  if (!Number.isInteger(ply) || ply < 1 || ply >= history.length) {
+    exitMoveReview(true);
+    return;
+  }
+  if (reviewPly === ply) {
+    exitMoveReview(true);
+    return;
+  }
+  const fen = positionForReviewPly(ply);
+  if (!fen) return;
+  let board;
+  try {
+    if (activeBoardSize === 8) {
+      board = new Chess(fen);
+    } else {
+      board = new window.OpenboardLargeChess(activeBoardSize);
+      if (!board.load(fen)) return;
+    }
+  } catch (error) {
+    console.error('Could not open the reviewed position:', error);
+    return;
+  }
+  reviewPly = ply;
+  reviewGame = board;
+  const last = history[ply - 1];
+  reviewLastMove = last ? { from: last.from, to: last.to } : null;
+  selectedSquare = null;
+  legalTargets = [];
+  drawnArrows = [];
+  boardArrowDrag = null;
+  arrowBoardFen = '';
+  fireMode = false;
+  if (!gameResult) {
+    gameMessage.textContent = `Reviewing move ${Math.ceil(ply / 2)}${ply % 2 ? '.' : '…'} ${last?.san ?? ''}. Click the board or make a move to return to the game.`;
+  }
+  renderBoard();
+}
+
 function renderMoves() {
-  const history = game.history();
+  let history = game.history();
   const verboseHistory = game.history({ verbose: true });
+  if (reviewPly !== null && reviewPly >= history.length) clearMoveReview();
+  history = game.history();
   document.querySelector('#move-count').textContent = `${history.length} ${history.length === 1 ? 'move' : 'moves'}`;
   updateGameInsights(history);
   if (!history.length && !shotLog.length) {
     moveListElement.innerHTML = '<div class="empty-moves">Moves will appear here as you play.</div>';
     return;
   }
+  const previousScrollTop = moveListElement.scrollTop;
   moveListElement.replaceChildren();
   const timeline = [];
   for (let index = 0; index < history.length; index += 2) {
@@ -2672,7 +2762,7 @@ function renderMoves() {
   timeline
     .sort((left, right) => left.key - right.key)
     .forEach((entry) => moveListElement.append(entry.element));
-  moveListElement.scrollTop = moveListElement.scrollHeight;
+  moveListElement.scrollTop = reviewPly !== null ? previousScrollTop : moveListElement.scrollHeight;
 }
 
 function gradeIconUrl(label) {
@@ -2701,9 +2791,18 @@ function moveGradeFor(history, verboseHistory, ply) {
 }
 
 function renderMoveCell(history, verboseHistory, ply) {
-  const cell = document.createElement('span');
-  if (!history[ply]) return cell;
+  if (!history[ply]) return document.createElement('span');
+  const cell = document.createElement('button');
+  cell.type = 'button';
+  cell.className = 'move-cell';
+  cell.setAttribute('aria-label', `Review the position after move ${Math.ceil((ply + 1) / 2)}. ${history[ply]}`);
+  if (reviewPly === ply + 1) {
+    cell.classList.add('reviewing');
+    cell.setAttribute('aria-pressed', 'true');
+  }
+  cell.addEventListener('click', () => enterMoveReview(ply + 1));
   const san = document.createElement('span');
+  san.className = 'move-san';
   san.textContent = history[ply];
   cell.append(san);
   const { grade, detail } = moveGradeFor(history, verboseHistory, ply);
@@ -2740,26 +2839,139 @@ function updateGameInsights(history = game.history()) {
   document.querySelector('#opening-notes-latest').textContent = latestElement.textContent;
 }
 
+function isStandardQualitySearch() {
+  if (activeBoardSize !== 8 || typeof Chess === 'undefined') return false;
+  if (customRules.customPieces?.length || customRules.projectiles?.enabled === true) return false;
+  if (customMovementBySquare.size || customPieceBySquare.size) return false;
+  return JSON.stringify(customRules.pieceMovements) === JSON.stringify(defaultCustomRules.pieceMovements);
+}
+
+let qualityNodes = 0;
+const qualityNodeBudget = 60000;
+
+function qualityEvaluate(shadow) {
+  if (shadow.in_checkmate()) return shadow.turn() === 'w' ? -100000 : 100000;
+  if (shadow.in_stalemate() || shadow.in_draw()) return 0;
+  let score = 0;
+  const board = shadow.board();
+  for (let row = 0; row < 8; row += 1) {
+    for (let col = 0; col < 8; col += 1) {
+      const piece = board[row][col];
+      if (!piece) continue;
+      const sign = piece.color === 'w' ? 1 : -1;
+      const advancement = piece.color === 'w' ? 6 - row : row - 1;
+      const center = 7 - Math.abs(3.5 - row) - Math.abs(3.5 - col);
+      let positional = 0;
+      if (piece.type === 'p') positional = advancement * 7;
+      if (piece.type === 'n' || piece.type === 'b') positional = center * 4;
+      if (piece.type === 'k') positional = center * 2;
+      score += sign * (pieceValues[piece.type] + positional);
+    }
+  }
+  return score;
+}
+
+function qualityOrderMoves(moves) {
+  return moves.sort((a, b) => {
+    const aValue = a.captured ? pieceValues[a.captured] * 10 - pieceValues[a.piece] : 0;
+    const bValue = b.captured ? pieceValues[b.captured] * 10 - pieceValues[b.piece] : 0;
+    return bValue - aValue;
+  });
+}
+
+// Look at captures and check replies so a hanging piece or a missed capture
+// counts against the move. This keeps the quick grades from calling sound
+// moves blunders.
+function qualityQuiescence(shadow, alpha, beta, depth) {
+  qualityNodes += 1;
+  if (shadow.in_checkmate()) return shadow.turn() === 'w' ? -100000 - depth : 100000 + depth;
+  if (shadow.in_stalemate() || shadow.in_draw()) return 0;
+  const inCheck = shadow.in_check();
+  const standPat = qualityEvaluate(shadow) * (shadow.turn() === 'w' ? 1 : -1);
+  if (!inCheck) {
+    if (standPat >= beta) return beta;
+    if (standPat > alpha) alpha = standPat;
+    if (depth <= 0 || qualityNodes >= qualityNodeBudget) return alpha;
+  } else if (depth <= 0 || qualityNodes >= qualityNodeBudget) {
+    return standPat;
+  }
+  const moves = qualityOrderMoves(shadow.moves({ verbose: true })
+    .filter((candidate) => inCheck || candidate.captured || candidate.promotion));
+  for (const candidate of moves) {
+    if (qualityNodes >= qualityNodeBudget) break;
+    shadow.move(candidate);
+    const score = -qualityQuiescence(shadow, -beta, -alpha, depth - 1);
+    shadow.undo();
+    if (score >= beta) return beta;
+    if (score > alpha) alpha = score;
+  }
+  return alpha;
+}
+
+function standardQualityScores(candidates) {
+  const shadow = new Chess(game.fen());
+  const scores = new Map();
+  qualityNodes = 0;
+  for (const candidate of candidates) {
+    const move = { from: candidate.from, to: candidate.to };
+    if (candidate.promotion) move.promotion = candidate.promotion;
+    let applied = null;
+    try {
+      applied = shadow.move(move);
+    } catch (error) {
+      applied = null;
+    }
+    if (!applied) continue;
+    const score = -qualityQuiescence(shadow, -Infinity, Infinity, 2);
+    shadow.undo();
+    scores.set(`${candidate.from}${candidate.to}${candidate.promotion ?? ''}`, score);
+  }
+  return scores;
+}
+
 function analyzeMoveQuality(move) {
   const candidates = getLegalMoves();
-  const scores = candidates.map((candidate) => ({
-    candidate,
-    score: estimateMoveImpact(candidate, game.history().length + 1),
-  }));
-  if (!scores.length) return null;
-  scores.sort((left, right) => right.score - left.score);
-  const chosen = scores.find(({ candidate }) => candidate.from === move.from
+  if (!candidates.length) return null;
+  const chosen = candidates.find((candidate) => candidate.from === move.from
     && candidate.to === move.to
     && (candidate.promotion ?? 'q') === (move.promotion ?? 'q'));
   if (!chosen) return null;
-  const bestScore = scores[0]?.score ?? chosen.score;
+  const chosenKey = `${chosen.from}${chosen.to}${chosen.promotion ?? ''}`;
+  let scores = null;
+  if (isStandardQualitySearch()) {
+    try {
+      const scoreMap = standardQualityScores(candidates);
+      if (scoreMap.size) {
+        scores = candidates
+          .map((candidate) => ({
+            key: `${candidate.from}${candidate.to}${candidate.promotion ?? ''}`,
+            score: scoreMap.get(`${candidate.from}${candidate.to}${candidate.promotion ?? ''}`),
+          }))
+          .filter((entry) => Number.isFinite(entry.score));
+      }
+    } catch (error) {
+      console.error('Could not run the quick move review:', error);
+      scores = null;
+    }
+  }
+  if (!scores?.length) {
+    scores = candidates.map((candidate) => ({
+      key: `${candidate.from}${candidate.to}${candidate.promotion ?? ''}`,
+      score: estimateMoveImpact(candidate, game.history().length + 1),
+    }));
+  }
+  scores.sort((left, right) => right.score - left.score);
+  const bestScore = scores[0]?.score ?? 0;
   const nextBestScore = scores[1]?.score ?? bestScore;
-  const loss = Math.max(0, bestScore - chosen.score);
+  const chosenScore = scores.find((entry) => entry.key === chosenKey)?.score ?? bestScore;
+  const loss = Math.max(0, bestScore - chosenScore);
   return {
     grade: window.OpenboardGameInsights.classifyMove({
       loss,
       bestGap: bestScore - nextBestScore,
       soundSacrifice: false,
+      scoreBefore: bestScore,
+      scoreAfter: chosenScore,
     }),
     loss,
   };
@@ -2770,12 +2982,11 @@ function estimateMoveImpact(move, plyCount) {
   const promotion = move.promotion ? { type: move.promotion, color: piece.color } : piece;
   const capturedSquare = move.flags.includes('e') ? enPassantCapturedSquare(move) : move.to;
   const capturedPiece = game.get(capturedSquare);
-  const moverSign = piece.color === 'w' ? 1 : -1;
   const materialAndPositionChange = piecePositionValue(promotion, move.to, plyCount, move.promotion ? null : move.from)
     - piecePositionValue(piece, move.from, plyCount - 1)
     + (capturedPiece ? pieceValues[capturedPiece.type] : 0);
   const checkBonus = move.san?.includes('+') || move.san?.includes('#') ? 40 : 0;
-  return moverSign * materialAndPositionChange + checkBonus;
+  return materialAndPositionChange + checkBonus;
 }
 
 function recordMoveInsight(move, quality) {
@@ -2792,6 +3003,14 @@ function recordMoveInsight(move, quality) {
 }
 
 function onSquareClick(square) {
+  if (reviewGame) {
+    exitMoveReview(true);
+    return;
+  }
+  if (reviewExitAt && performance.now() - reviewExitAt < 350) {
+    reviewExitAt = 0;
+    return;
+  }
   if (onlineSpectating) return;
   const premoving = canQueuePremove();
   if ((aiThinking && !premoving) || gameResult || isGameOver()
@@ -2960,6 +3179,7 @@ function askPromotion(from, to) {
 }
 
 function playMove(from, to, promotion = 'q', customPromotionId = null) {
+  if (reviewPly !== null) clearMoveReview();
   if (onlineSpectating) return;
   if (onlineMode && (!onlineReady || onlineSocket?.readyState !== WebSocket.OPEN || game.turn() !== playerColor)) return;
   const quality = analyzeMoveQuality({ from, to, promotion });
@@ -3212,8 +3432,8 @@ function reportStockfishFailure(error, bot, token) {
 function stockfishCandidateValue(candidate) {
   return candidate.scoreType === 'mate'
     ? (candidate.scoreValue > 0
-      ? -100000 + candidate.scoreValue * 100
-      : 100000 + Math.abs(candidate.scoreValue) * 100)
+      ? 100000 - candidate.scoreValue * 100
+      : -100000 + Math.abs(candidate.scoreValue) * 100)
     : candidate.scoreValue;
 }
 
@@ -3227,13 +3447,15 @@ function chooseStockfishMove(bot, fen, candidates, fallbackUci) {
   if (!byDepth.size) return fallbackUci;
   const depths = [...byDepth.keys()].sort((left, right) => right - left);
   const chosenDepth = depths.find((depth) => byDepth.get(depth).size >= 2) ?? depths[0];
+  // UCI scores are from the engine's side, so the highest value is the best move.
   const scored = [...byDepth.get(chosenDepth).values()]
     .map((candidate) => ({ ...candidate, value: stockfishCandidateValue(candidate) }))
-    .sort((left, right) => left.value - right.value);
+    .sort((left, right) => right.value - left.value);
+  if (bot.unrestricted) return scored[0]?.uci || fallbackUci || scored[0]?.uci;
   const opening = game.history().length < 24;
   const margin = botSearchMargin(bot, opening);
   const bestValue = scored[0].value;
-  const pool = scored.filter((candidate) => candidate.value <= bestValue + margin);
+  const pool = scored.filter((candidate) => candidate.value >= bestValue - margin);
   if (!pool.length) return fallbackUci || scored[0].uci;
   const counts = opening ? botOpeningCounts(bot, fen) : {};
   const choice = pickWeightedEntry(pool, (candidate) => (opening ? botOpeningWeight(counts[candidate.uci] || 0) : 1)
@@ -3586,6 +3808,7 @@ function applyFallbackMove(bot, token) {
           thinkMs: workerThinkMs,
           maxNodes: workerMaxNodes,
           elo: botElo,
+          unrestricted: bot.unrestricted === true,
           variety: Math.max(1, Number(bot.variety) || 1),
           openingCounts: botOpeningCounts(bot, game.fen()),
           ply: game.history().length,
@@ -3740,6 +3963,7 @@ function pickLargeBoardBotMove(bot) {
     }
     if (refined.length) {
       refined.sort((left, right) => right.score - left.score);
+      if (bot?.unrestricted) return refined[0]?.move ?? null;
       const bestScore = refined[0].score;
       const margin = botSearchMargin(bot, opening) * 6;
       const pool = refined.filter((entry) => entry.score >= bestScore - margin);
@@ -3762,6 +3986,7 @@ function releaseBotTurn(message = '') {
 }
 
 function finishBotTurn(message = '') {
+  if (reviewPly !== null) clearMoveReview();
   aiThinking = false;
   practiceHintMove = null;
   practiceHintStep = 0;
@@ -6670,6 +6895,7 @@ function setOnlineGameState(active, spectating = false, preserveVariant = false)
 }
 
 function applyOnlineMove(message) {
+  if (reviewPly !== null) clearMoveReview();
   if (!onlineReady || (!onlineSpectating && message.color === playerColor)) return;
   if (message.color !== game.turn()) {
     updateOnlineStatus('The server sent a move out of turn. Rejoin this room to resynchronize.');
@@ -6719,6 +6945,7 @@ function applyOnlineMove(message) {
 }
 
 function applyOnlineShot(message) {
+  if (reviewPly !== null) clearMoveReview();
   if (!onlineReady) return;
   if (!onlineSpectating && message.color === playerColor) return;
   if (customRules.projectiles?.enabled !== true) return;
@@ -7638,6 +7865,7 @@ function finishOnlineGameFromServer(message) {
 }
 
 function markGameResult(soundEvent = 'draw', humanScore = null, termination = 'draw') {
+  if (reviewPly !== null) clearMoveReview();
   if (gameResult) return;
   gameResult = true;
   const score = humanScore ?? (soundEvent === 'victory' ? 1 : soundEvent === 'defeat' ? 0 : 0.5);
@@ -7655,6 +7883,8 @@ function startNewGame() {
   drawnArrows = [];
   boardArrowDrag = null;
   arrowBoardFen = '';
+  clearMoveReview();
+  reviewExitAt = 0;
   if (gameOverDialog.open) gameOverDialog.close();
   document.querySelector('#game-over-dock').hidden = true;
   if (resignConfirmDialog.open) resignConfirmDialog.close();
@@ -8049,6 +8279,7 @@ document.querySelector('#new-game').addEventListener('click', () => {
   updatePracticeCoach('start');
 });
 document.querySelector('#undo').addEventListener('click', () => {
+  if (reviewPly !== null) clearMoveReview();
   if (aiThinking || !gameStateHistory.length) return;
   for (let count = 0; count < 2 && gameStateHistory.length; count += 1) {
     const undone = undoGameMove();
@@ -8064,6 +8295,7 @@ document.querySelector('#undo').addEventListener('click', () => {
   resumeBotTurn();
 });
 document.querySelector('#redo').addEventListener('click', () => {
+  if (reviewPly !== null) clearMoveReview();
   if (aiThinking || redoMoves.length === 0) return;
   for (let count = 0; count < 2 && redoMoves.length; count += 1) {
     replayGameAction(redoMoves.pop());

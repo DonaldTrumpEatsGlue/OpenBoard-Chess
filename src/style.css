@@ -244,10 +244,17 @@ h2 { margin: 0; font-family: Manrope, sans-serif; font-size: 19px; letter-spacin
 .move-list { overflow: auto; max-height: 275px; scrollbar-color: #526457 transparent; scrollbar-width: thin; }
 .empty-moves { padding: 20px 8px; color: #9ba99e; font-size: 11px; text-align: center; }
 .move-row { display: grid; grid-template-columns: 35px 1fr 1fr; min-height: 35px; align-items: center; border-bottom: 1px solid #ffffff09; color: #dfe7df; font-size: 11px; }
+.move-cell { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; padding: 5px 3px; border: 0; border-radius: 5px; color: inherit; background: transparent; font: inherit; text-align: left; cursor: pointer; }
+.move-cell:hover { background: #ffffff0d; }
+.move-cell.reviewing { color: var(--lime); background: #c8e36a18; }
+.move-cell .move-san { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .move-number { color: #8e9c91; }
 .move-row.shot-row { display: flex; gap: 8px; color: #ffb347; font-size: 10.5px; }
 .move-row.shot-row .move-number { color: #ffb347; }
 .latest-move { color: var(--lime); font-weight: 700; }
+.square.review-from { box-shadow: inset 0 0 0 3px #f0c86a99; }
+body[data-interface-theme="light"] .move-cell:hover { background: #243d2a12; }
+body[data-interface-theme="light"] .move-cell.reviewing { color: #27382d; background: #c8e36a42; }
 .online-chats { display: grid; gap: 10px; margin: 15px 0 2px; }
 .online-chats[hidden] { display: none; }
 .online-chat { min-width: 0; padding: 12px; border: 1px solid #ffffff12; border-radius: 9px; background: #10191455; }

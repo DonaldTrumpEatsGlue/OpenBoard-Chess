@@ -511,7 +511,7 @@ function searchPosition(data) {
       scoredMoves.sort((a, b) => maximizing ? b.score - a.score : a.score - b.score);
       bestScore = scoredMoves[0].score;
       const hasVariety = Number.isFinite(Number(bot?.variety));
-      if (!hasVariety) {
+      if (bot?.unrestricted === true || !hasVariety) {
         bestMove = scoredMoves[0].move;
       } else {
         const opening = Number(data.ply ?? 0) < 24;

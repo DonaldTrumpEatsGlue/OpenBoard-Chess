@@ -2,6 +2,17 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-16-fair-grades-stronger-max-review',
+    date: 'December 16, 2026',
+    title: 'Fair move grades, a stronger MAX ENGINE, and move review',
+    changes: [
+      'Move grades now look at captures and checks and use win chances, so sound moves are no longer marked as blunders.',
+      'MAX ENGINE now picks the best Stockfish move, not the weakest of its top lines.',
+      'Click a move in the move list to see the board at that move.',
+      'The board returns to the live game when you click it or try to move, or when your opponent moves.',
+    ],
+  },
+  {
     id: '2026-12-16-board-arrows',
     date: 'December 16, 2026',
     title: 'Draw arrows on the board',

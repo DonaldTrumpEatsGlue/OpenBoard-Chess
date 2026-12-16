@@ -134,11 +134,29 @@
     return best;
   }
 
-  function classifyMove({ loss = 0, bestGap = 0, soundSacrifice = false } = {}) {
+  function winPercentForCentipawns(centipawns) {
+    const value = Math.max(-100000, Math.min(100000, Number(centipawns) || 0));
+    if (value >= 99000) return 100;
+    if (value <= -99000) return 0;
+    return 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * value)) - 1);
+  }
+
+  function classifyMove({ loss = 0, bestGap = 0, soundSacrifice = false, scoreBefore = null, scoreAfter = null } = {}) {
     const cpLoss = Math.max(0, Number(loss) || 0);
     const cpGap = Math.max(0, Number(bestGap) || 0);
     if (soundSacrifice && cpLoss <= 25) return grades.brilliant;
     if (cpGap >= 180 && cpLoss <= 20) return grades.great;
+    if (Number.isFinite(scoreBefore) && Number.isFinite(scoreAfter)) {
+      // In an already winning position, losing some points does not change the
+      // result much. Grade by win-chance drop so those moves are not blunders.
+      const drop = Math.max(0, winPercentForCentipawns(scoreBefore) - winPercentForCentipawns(scoreAfter));
+      if (drop <= 1.5) return grades.best;
+      if (drop <= 4) return grades.excellent;
+      if (drop <= 10) return grades.good;
+      if (drop <= 16) return grades.inaccuracy;
+      if (drop <= 28) return grades.mistake;
+      return grades.blunder;
+    }
     if (cpLoss <= 10) return grades.best;
     if (cpLoss <= 35) return grades.excellent;
     if (cpLoss <= 90) return grades.good;
@@ -176,6 +194,7 @@
 
   root.OpenboardGameInsights = Object.freeze({
     classifyMove,
+    winPercentForCentipawns,
     getMoveContext,
     openingForHistory,
     bookOpeningForMove,
