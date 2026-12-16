@@ -6,7 +6,7 @@ window.OpenboardAnnouncements = [
     date: 'December 16, 2026',
     title: 'All new badge icons are now in use',
     changes: [
-      'The board badge now uses the 128x128 PNG sprite for all nine new classifications.',
+      'The board badge uses the 128x128 PNG sprite when it exists, and falls back to the SVG icon when a PNG sprite is missing.',
       'The move list uses the matching small SVG icon for all nine classifications.',
       'Checkmate moves now grade correctly for both colors, so the Fatal badge works when a move allows forced mate.',
     ],

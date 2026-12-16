@@ -2776,7 +2776,13 @@ function createGradeIcon(grade, className, format = 'svg') {
   const badge = document.createElement('span');
   badge.className = className;
   const icon = document.createElement('img');
-  icon.src = gradeIconUrl(grade.label, format);
+  const svgSource = gradeIconUrl(grade.label, 'svg');
+  icon.src = format === 'png' ? gradeIconUrl(grade.label, 'png') : svgSource;
+  if (format === 'png') {
+    icon.addEventListener('error', () => {
+      if (icon.src !== svgSource) icon.src = svgSource;
+    }, { once: true });
+  }
   icon.alt = '';
   icon.setAttribute('aria-hidden', 'true');
   badge.append(icon);

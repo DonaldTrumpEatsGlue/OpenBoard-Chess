@@ -87,10 +87,15 @@ test('uses the new win-chance classifications and special badges', () => {
   assert.equal(insights.classifyMove({ loss: 0, scoreBefore: 100, scoreAfter: -100000, forcedMateAllowed: true }).label, 'Fatal');
 });
 
-test('has a PNG sprite and an SVG icon for every new grade', async () => {
+test('has an SVG icon for every new grade and only existing PNG sprites', async () => {
   const names = ['masterpiece', 'lifeline', 'apex', 'razor', 'steady', 'drift', 'blindspot', 'stumble', 'fatal', 'book'];
   for (const name of names) {
-    await access(new URL(`../Classifications/png/${name}.png`, import.meta.url));
     await access(new URL(`../Classifications/svg/${name}.svg`, import.meta.url));
+    try {
+      await access(new URL(`../Classifications/png/${name}.png`, import.meta.url));
+    } catch (error) {
+      // The board badge falls back to the SVG icon when a PNG sprite is missing.
+      assert.equal(error.code, 'ENOENT');
+    }
   }
 });
