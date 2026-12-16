@@ -2,6 +2,18 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-16-chaos-search-and-grades-fix',
+    date: 'December 16, 2026',
+    title: 'Stronger large-board search and clearer move grades',
+    changes: [
+      'MAX ENGINE and other bots on large boards now search much faster. They see more moves ahead, so they spot threats and captures earlier.',
+      'The position estimate now values each custom piece by how it moves, and bots develop pieces toward the centre instead of only pushing pawns in the opening.',
+      'A checkmate move is always graded Apex. It can no longer be marked Blindspot or Fatal.',
+      'Move notes in custom games no longer repeat the move 1 opening note on later moves.',
+      'The engine worker file now has a version in its URL. This makes browsers load the new engine code after an update.',
+    ],
+  },
+  {
     id: '2026-12-16-chaos-max-engine-search',
     date: 'December 16, 2026',
     title: 'MAX ENGINE now searches properly on large custom boards',

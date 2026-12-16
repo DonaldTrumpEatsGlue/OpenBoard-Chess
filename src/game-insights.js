@@ -120,7 +120,7 @@
       : reply
         ? `${root[1]} Black replied ${reply}; this move order does not match a named line in the opening guide.`
         : root[1];
-    return { name, theme, matchedPlies: history.length };
+    return { name, theme, matchedPlies: history.length, general: true };
   }
 
   function bookOpeningForMove(history, ply) {
@@ -203,7 +203,7 @@
       book: Boolean(line),
       bookName: line?.name ?? null,
       bookTheme: line?.theme ?? null,
-      theme: line?.theme ?? (currentOpening?.matchedPlies === history.length
+      theme: line?.theme ?? (!currentOpening?.general && currentOpening?.matchedPlies === history.length
         ? currentOpening.theme
         : moveTheme(move)),
     };

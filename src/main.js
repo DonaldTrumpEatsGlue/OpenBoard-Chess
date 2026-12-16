@@ -3091,14 +3091,27 @@ function recordMoveInsight(move, quality) {
   const history = game.history();
   const ply = history.length - 1;
   const context = window.OpenboardGameInsights.getMoveContext(history, ply, move);
-  const grade = context.book
-    ? { label: 'Book', icon: '📖', description: context.bookTheme ?? 'A recognized move in a standard opening line.' }
-    : quality?.grade ?? null;
-  const detail = context.book
-    ? `${context.bookName}: ${context.bookTheme}`
-    : `${context.theme.replace(/[.!?]+$/, '')}. ${grade?.description ?? 'No quick estimate is available for this move.'}`;
-  moveInsights[ply] = { color: move.color, san: move.san, grade, detail, theme: context.theme };
-  if (!context.book && quality?.fenBefore && isStandardQualitySearch()) {
+  const checkmate = isCheckmate();
+  const checkmateGrade = { id: 'apex', label: 'Apex', icon: '★', description: 'Checkmate. This move wins the game at once.' };
+  const grade = checkmate
+    ? checkmateGrade
+    : context.book
+      ? { label: 'Book', icon: '📖', description: context.bookTheme ?? 'A recognized move in a standard opening line.' }
+      : quality?.grade ?? null;
+  const detail = checkmate
+    ? 'Checkmate. This move wins the game at once.'
+    : context.book
+      ? `${context.bookName}: ${context.bookTheme}`
+      : `${context.theme.replace(/[.!?]+$/, '')}. ${grade?.description ?? 'No quick estimate is available for this move.'}`;
+  moveInsights[ply] = {
+    color: move.color,
+    san: move.san,
+    grade,
+    detail,
+    theme: context.theme,
+    ...(checkmate ? { evalWhite: move.color === 'w' ? 100000 : -100000 } : {}),
+  };
+  if (!checkmate && !context.book && quality?.fenBefore && isStandardQualitySearch()) {
     scheduleStockfishGrade({
       ply,
       fenBefore: quality.fenBefore,
@@ -4044,7 +4057,7 @@ function applyFallbackMove(bot, token) {
   if (activeBoardSize >= 8) {
     let worker;
     try {
-      worker = new Worker(new URL('./src/variant-engine-worker.js', document.baseURI));
+      worker = new Worker(new URL('./src/variant-engine-worker.js?v=2', document.baseURI));
       activeWorker = worker;
     } catch (error) {
       console.error('The local engine could not start:', error);

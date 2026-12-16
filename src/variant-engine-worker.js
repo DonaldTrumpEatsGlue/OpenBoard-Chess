@@ -1,5 +1,5 @@
 importScripts('../vendor/chess.js');
-importScripts('./large-board-chess.js');
+importScripts('./large-board-chess.js?v=4');
 
 const pieceValues = { p: 100, n: 320, b: 335, r: 500, q: 900, k: 0 };
 let game;
@@ -13,6 +13,10 @@ let deadline;
 let maxNodes;
 let nodes;
 let timedOut;
+let squareNames = null;
+let squareIndex = null;
+let rootPly = 0;
+let customValues = new Map();
 
 function squareAt(row, col) {
   return `${String.fromCharCode(97 + col)}${gameSize - row}`;
@@ -37,68 +41,60 @@ function studioForEngine(definition) {
 
 const studioAttackSpecCache = new WeakMap();
 
+function buildStudioAttackSpec(studio, flipRow) {
+  const steps = [];
+  const slides = [];
+  const slideIndex = new Map();
+  const parts = Array.isArray(studio.parts) && studio.parts.length
+    ? studio.parts
+    : [{ movementType: studio.movementType, range: studio.range, vectors: studio.vectors, jump: studio.jump }];
+  for (const part of parts) {
+    const slide = part.movementType === 'slide';
+    for (const vector of part.vectors ?? []) {
+      const mode = vector.mode ?? studio.captureMode ?? 'both';
+      if (mode === 'move') continue;
+      let dx = vector.dx;
+      let dy = vector.dy;
+      const jump = part.jump === true || studio.jump === true;
+      if (slide) {
+        let a = Math.abs(dx);
+        let b = Math.abs(dy);
+        while (b) [a, b] = [b, a % b];
+        const divisor = a || 1;
+        dx /= divisor;
+        dy /= divisor;
+      }
+      const rowStep = flipRow ? dy : -dy;
+      if (slide) {
+        const key = `${dx},${rowStep}`;
+        const existing = slideIndex.get(key);
+        if (existing) {
+          existing.range = Math.max(existing.range, part.range);
+          if (jump) existing.jump = true;
+        } else {
+          const entry = { dx, rowStep, range: part.range, jump };
+          slides.push(entry);
+          slideIndex.set(key, entry);
+        }
+      } else if (!steps.some((entry) => entry.dx === dx && entry.rowStep === rowStep)) {
+        steps.push({ dx, rowStep });
+      }
+    }
+  }
+  return { steps, slides };
+}
+
 function studioAttackSpec(definition, color) {
   const studio = definition?.studio;
   if (!studio) return null;
   let cached = studioAttackSpecCache.get(studio);
   if (!cached) {
-    const steps = new Set();
-    const slides = new Map();
-    const parts = Array.isArray(studio.parts) && studio.parts.length
-      ? studio.parts
-      : [{ movementType: studio.movementType, range: studio.range, vectors: studio.vectors, jump: studio.jump }];
-    for (const part of parts) {
-      const slide = part.movementType === 'slide';
-      for (const vector of part.vectors ?? []) {
-        const mode = vector.mode ?? studio.captureMode ?? 'both';
-        if (mode === 'move') continue;
-        let dx = vector.dx;
-        let dy = vector.dy;
-        const jump = part.jump === true || studio.jump === true;
-        if (slide) {
-          let a = Math.abs(dx);
-          let b = Math.abs(dy);
-          while (b) [a, b] = [b, a % b];
-          const divisor = a || 1;
-          dx /= divisor;
-          dy /= divisor;
-          const key = `${dx},${-dy}`;
-          const existing = slides.get(key);
-          slides.set(key, {
-            range: Math.max(part.range, existing?.range ?? 1),
-            jump,
-          });
-        } else {
-          steps.add(`${dx},${-dy}`);
-        }
-      }
-    }
-    cached = { white: { steps, slides }, black: null };
+    cached = { white: buildStudioAttackSpec(studio, false), black: null };
     studioAttackSpecCache.set(studio, cached);
   }
   if (color === 'w') return cached.white;
   if (!cached.black) {
-    const mirror = studio.mirror === true ? -1 : 1;
-    if (mirror === 1) {
-      cached.black = cached.white;
-    } else {
-      const steps = new Set();
-      const slides = new Map();
-      for (const key of cached.white.steps) {
-        const [dx, rowStep] = key.split(',').map(Number);
-        steps.add(`${dx},${-rowStep}`);
-      }
-      for (const [key, value] of cached.white.slides) {
-        const [dx, rowStep] = key.split(',').map(Number);
-        const nextKey = `${dx},${-rowStep}`;
-        const existing = slides.get(nextKey);
-        slides.set(nextKey, {
-          range: Math.max(value.range, existing?.range ?? 1),
-          jump: value.jump,
-        });
-      }
-      cached.black = { steps, slides };
-    }
+    cached.black = studio.mirror === true ? buildStudioAttackSpec(studio, true) : cached.white;
   }
   return cached.black;
 }
@@ -109,16 +105,24 @@ function studioPieceAttacks(definition, piece, fromRow, fromCol, targetRow, targ
   const dc = targetCol - fromCol;
   const dr = targetRow - fromRow;
   if (dc === 0 && dr === 0) return false;
-  if (spec.steps.has(`${dc},${dr}`)) return true;
+  for (const step of spec.steps) {
+    if (step.dx === dc && step.rowStep === dr) return true;
+  }
   let a = Math.abs(dc);
   let b = Math.abs(dr);
   while (b) [a, b] = [b, a % b];
   const distance = a || 1;
-  const slide = spec.slides.get(`${dc / distance},${dr / distance}`);
+  const colStep = dc / distance;
+  const rowStep = dr / distance;
+  let slide = null;
+  for (const entry of spec.slides) {
+    if (entry.dx === colStep && entry.rowStep === rowStep) {
+      slide = entry;
+      break;
+    }
+  }
   if (!slide || distance > slide.range) return false;
   if (!slide.jump) {
-    const rowStep = dr / distance;
-    const colStep = dc / distance;
     for (let step = 1; step < distance; step += 1) {
       if (board[fromRow + rowStep * step][fromCol + colStep * step]) return false;
     }
@@ -184,30 +188,44 @@ function attacksBoardSquare(board, fromRow, fromCol, toRow, toCol, color, patter
   return true;
 }
 
-function variantSquareAttacked(square, attackerColor) {
-  if (!largeBoard && game.is_attacked(square, attackerColor)) return true;
-  const board = boardGrid();
+function squareAttackedAt(targetRow, targetCol, attackerColor, grid = null) {
+  const board = grid ?? boardGrid();
   const size = gameSize;
-  const target = parseSquare(square);
-  if (!target) return false;
-  const targetRow = size - target.rank;
-  const targetCol = target.col;
   for (let row = 0; row < size; row += 1) {
+    const boardRow = board[row];
     for (let col = 0; col < size; col += 1) {
-      const piece = board[row][col];
+      const piece = boardRow[col];
       if (!piece || piece.color !== attackerColor) continue;
-      const from = squareAt(row, col);
+      const from = squareNames[row][col];
       const definition = customDefinitionAt(from);
       if (definition?.studio) {
-        if (largeBoard && studioPieceAttacks(definition, piece, row, col, targetRow, targetCol, board)) return true;
+        if (studioPieceAttacks(definition, piece, row, col, targetRow, targetCol, board)) return true;
         continue;
       }
-      if (movementPatternsFor(from, piece).some((pattern) => attacksBoardSquare(
-        board, row, col, targetRow, targetCol, piece.color, pattern,
-      ))) return true;
+      let patterns;
+      if (definition) {
+        patterns = definition.movements ?? [piece.type];
+      } else {
+        const movement = customMovementBySquare.get(from);
+        if (movement) patterns = movement.movements;
+        else {
+          const configured = customRules.pieceMovements[piece.type];
+          patterns = Array.isArray(configured) ? configured : configured?.[piece.color] ?? [piece.type];
+        }
+      }
+      for (const pattern of patterns) {
+        if (attacksBoardSquare(board, row, col, targetRow, targetCol, piece.color, pattern)) return true;
+      }
     }
   }
   return false;
+}
+
+function variantSquareAttacked(square, attackerColor) {
+  if (!largeBoard && game.is_attacked(square, attackerColor)) return true;
+  const target = parseSquare(square);
+  if (!target) return false;
+  return squareAttackedAt(gameSize - target.rank, target.col, attackerColor);
 }
 
 function projectileConfigFor(square) {
@@ -347,10 +365,11 @@ function variantIsInCheck(color) {
   const board = boardGrid();
   const size = gameSize;
   for (let row = 0; row < size; row += 1) {
+    const boardRow = board[row];
     for (let col = 0; col < size; col += 1) {
-      const piece = board[row][col];
+      const piece = boardRow[col];
       if (piece?.type === 'k' && piece.color === color) {
-        return variantSquareAttacked(squareAt(row, col), color === 'w' ? 'b' : 'w');
+        return squareAttackedAt(row, col, color === 'w' ? 'b' : 'w', board);
       }
     }
   }
@@ -413,15 +432,101 @@ function undoSearchMove(snapshot) {
 function getLegalMoves(options = {}) {
   const board = boardGrid();
   const size = gameSize;
+  const turnColor = game.turn();
   const squares = [];
+  let kingRow = -1;
+  let kingCol = -1;
   for (let row = 0; row < size; row += 1) {
+    const boardRow = board[row];
     for (let col = 0; col < size; col += 1) {
-      if (board[row][col]?.color === game.turn()) squares.push(squareAt(row, col));
+      const piece = boardRow[col];
+      if (!piece || piece.color !== turnColor) continue;
+      squares.push(squareNames[row][col]);
+      if (piece.type === 'k') {
+        kingRow = row;
+        kingCol = col;
+      }
     }
   }
   const legal = [];
   const seen = new Set();
   const offset = (size - 8) / 2;
+  const capturesOnly = options.capturesOnly === true;
+  const attackerColor = turnColor === 'w' ? 'b' : 'w';
+  if (largeBoard) {
+    for (const square of squares) {
+      const fromPos = squareIndex.get(square);
+      const piece = board[fromPos.row][fromPos.col];
+      if (!piece || piece.color !== turnColor) continue;
+      for (const pattern of movementPatternsFor(square, piece)) {
+        const before = piece;
+        if (before.type !== pattern) board[fromPos.row][fromPos.col] = { type: pattern, color: before.color };
+        const movingPiece = board[fromPos.row][fromPos.col];
+        const candidates = game.moves({ square, verbose: true, capturesOnly });
+        for (const candidate of candidates) {
+          const toPos = squareIndex.get(candidate.to);
+          if (!toPos) continue;
+          const targetPiece = board[toPos.row][toPos.col];
+          if (targetPiece?.type === 'k') continue;
+          const castling = candidate.flags.includes('k') || candidate.flags.includes('q');
+          if (capturesOnly && !castling && !candidate.captured && !candidate.promotion) continue;
+          const key = `${candidate.from}${candidate.to}${candidate.promotion ?? ''}`;
+          if (seen.has(key)) continue;
+          if (castling) {
+            if (variantIsInCheck(candidate.color)) continue;
+            const rank = candidate.color === 'w' ? '1' : String(size);
+            const files = candidate.flags.includes('k')
+              ? [offset + 5, offset + 6]
+              : [offset + 3, offset + 2];
+            let attacked = false;
+            for (const file of files) {
+              if (squareAttackedAt(size - Number(rank), file, candidate.color === 'w' ? 'b' : 'w', board)) {
+                attacked = true;
+                break;
+              }
+            }
+            if (attacked) continue;
+          }
+          const capturedSquare = candidate.flags.includes('e') ? enPassantCapturedSquare(candidate) : candidate.to;
+          const capturedPos = squareIndex.get(capturedSquare);
+          const capturedPiece = capturedPos ? board[capturedPos.row][capturedPos.col] : null;
+          let rookFromPos = null;
+          let rookToPos = null;
+          let rookPiece = null;
+          if (castling) {
+            const rankRow = piece.color === 'w' ? size - 1 : 0;
+            const kingSide = candidate.flags.includes('k');
+            rookFromPos = { row: rankRow, col: offset + (kingSide ? 7 : 0) };
+            rookToPos = { row: rankRow, col: offset + (kingSide ? 5 : 3) };
+            rookPiece = board[rookFromPos.row][rookFromPos.col];
+          }
+          board[fromPos.row][fromPos.col] = null;
+          if (capturedPiece && capturedPos) board[capturedPos.row][capturedPos.col] = null;
+          board[toPos.row][toPos.col] = movingPiece;
+          if (rookPiece && rookFromPos && rookToPos) {
+            board[rookFromPos.row][rookFromPos.col] = null;
+            board[rookToPos.row][rookToPos.col] = rookPiece;
+          }
+          const targetKingRow = movingPiece.type === 'k' ? toPos.row : kingRow;
+          const targetKingCol = movingPiece.type === 'k' ? toPos.col : kingCol;
+          const safe = targetKingRow >= 0 && !squareAttackedAt(targetKingRow, targetKingCol, attackerColor, board);
+          if (rookPiece && rookFromPos && rookToPos) {
+            board[rookToPos.row][rookToPos.col] = null;
+            board[rookFromPos.row][rookFromPos.col] = rookPiece;
+          }
+          board[toPos.row][toPos.col] = targetPiece ?? null;
+          if (capturedPiece && capturedPos) board[capturedPos.row][capturedPos.col] = capturedPiece;
+          board[fromPos.row][fromPos.col] = movingPiece;
+          if (safe) {
+            legal.push(candidate);
+            seen.add(key);
+          }
+        }
+        if (before.type !== pattern) board[fromPos.row][fromPos.col] = before;
+      }
+    }
+    return legal;
+  }
   for (const square of squares) {
     const piece = game.get(square);
     if (!piece || piece.color !== game.turn()) continue;
@@ -435,7 +540,7 @@ function getLegalMoves(options = {}) {
       for (const candidate of candidates) {
         if (game.get(candidate.to)?.type === 'k') continue;
         const castling = candidate.flags.includes('k') || candidate.flags.includes('q');
-        if (options.capturesOnly && !castling && !candidate.captured && !candidate.promotion) continue;
+        if (capturesOnly && !castling && !candidate.captured && !candidate.promotion) continue;
         const key = `${candidate.from}${candidate.to}${candidate.promotion ?? ''}`;
         if (seen.has(key)) continue;
         if (castling) {
@@ -449,8 +554,6 @@ function getLegalMoves(options = {}) {
             candidate.color === 'w' ? 'b' : 'w',
           ))) continue;
         }
-        // Checking the king only needs square occupancy, so place the pieces
-        // directly on the board instead of a full move and undo.
         const capturedSquare = candidate.flags.includes('e') ? enPassantCapturedSquare(candidate) : candidate.to;
         const movingPiece = game.get(candidate.from);
         const capturedPiece = game.get(capturedSquare);
@@ -491,28 +594,67 @@ function getLegalMoves(options = {}) {
   return legal;
 }
 
+function estimateCustomValue(definition) {
+  const studio = definition?.studio;
+  if (!studio) return pieceValues[definition?.replaces] ?? 300;
+  const parts = Array.isArray(studio.parts) && studio.parts.length
+    ? studio.parts
+    : [{ movementType: studio.movementType, range: studio.range, vectors: studio.vectors }];
+  let value = 0;
+  for (const part of parts) {
+    const vectors = (part.vectors ?? []).filter((vector) => (vector.mode ?? studio.captureMode ?? 'both') !== 'move');
+    if (part.movementType === 'slide') {
+      const factor = Math.max(1, Math.min(7, part.range || 1)) / 7;
+      for (const vector of vectors) {
+        const orthogonal = vector.dx === 0 || vector.dy === 0;
+        value += (orthogonal ? 125 : 84) * factor;
+      }
+    } else {
+      const leaper = vectors.some((vector) => Math.max(Math.abs(vector.dx), Math.abs(vector.dy)) > 1);
+      value += vectors.length * (leaper ? 36 : 16);
+    }
+  }
+  const base = pieceValues[definition?.replaces] ?? 100;
+  return Math.round(Math.max(base * 0.6, Math.min(1150, value)));
+}
+
 function evaluate(ply) {
   const board = boardGrid();
   const size = gameSize;
   const center = (size - 1) / 2;
+  const opening = rootPly + ply < 24;
   let score = 0;
   for (let row = 0; row < size; row += 1) {
+    const boardRow = board[row];
     for (let col = 0; col < size; col += 1) {
-      const piece = board[row][col];
+      const piece = boardRow[col];
       if (!piece) continue;
-      const square = squareAt(row, col);
+      const square = squareNames ? squareNames[row][col] : squareAt(row, col);
       const sign = piece.color === 'w' ? 1 : -1;
-      const movement = customMovementBySquare.get(square);
-      const customDefinition = customDefinitionAt(square);
+      const movement = customMovementBySquare.size ? customMovementBySquare.get(square) : null;
+      const customId = customPieceBySquare.size ? customPieceBySquare.get(square) : null;
+      const customDefinition = customId ? customDefinitions.get(customId) : null;
       const originalType = customDefinition?.replaces ?? movement?.original ?? piece.type;
-      const advancement = piece.color === 'w' ? size - 2 - row : row - 1;
-      const centerDistance = Math.abs(center - col) + Math.abs(center - row);
-      const centerBonus = Math.max(0, 1 - centerDistance / (size - 1)) * 7;
+      let value;
+      if (customId && customValues.has(customId)) value = customValues.get(customId);
+      else value = pieceValues[originalType] ?? pieceValues[piece.type] ?? 0;
+      const progress = Math.max(0, 1 - (Math.abs(center - col) + Math.abs(center - row)) / (size - 1));
       let positional = 0;
-      if (originalType === 'p') positional = advancement * 7;
-      if (originalType === 'n' || originalType === 'b') positional = centerBonus * 4;
-      if (originalType === 'k' && ply > 24) positional = centerBonus * 2;
-      score += sign * ((pieceValues[originalType] ?? pieceValues[piece.type] ?? 0) + positional);
+      if (originalType === 'p') {
+        if (!opening) {
+          const advancement = piece.color === 'w' ? size - 2 - row : row - 1;
+          positional = Math.max(0, advancement) * 4 + progress * 4;
+        } else {
+          positional = progress * 4;
+        }
+      } else if (originalType === 'k') {
+        positional = progress * (opening ? 6 : 10);
+      } else {
+        positional = progress * (originalType === 'q' ? 10 : 22);
+        const home = piece.color === 'w' ? size - 1 : 0;
+        if (row === home && ['n', 'b', 'r', 'q'].includes(originalType)) positional -= opening ? 12 : 4;
+      }
+      score += sign * (value + positional);
     }
   }
   return score;
@@ -522,6 +664,15 @@ function moveOrderScore(move) {
   let score = move.captured ? 10000 + (pieceValues[move.captured] || 0) * 10 - (pieceValues[move.piece] || 0) : 0;
   if (move.promotion) score += 8000 + (pieceValues[move.promotion] || 0);
   if (/[+#]/.test(move.san)) score += 500;
+  if (!move.captured && !move.promotion && squareIndex) {
+    const pos = squareIndex.get(move.to);
+    if (pos) {
+      const size = gameSize;
+      const center = (size - 1) / 2;
+      const centerDistance = Math.abs(center - pos.col) + Math.abs(center - pos.row);
+      score += Math.max(0, 1 - centerDistance / (size - 1)) * 24;
+    }
+  }
   return score;
 }
 
@@ -658,6 +809,16 @@ function searchPosition(data) {
     || fen.split(' ')[0]?.split('/').length || 8;
   gameSize = size;
   largeBoard = size !== 8;
+  squareNames = Array.from({ length: size }, (_, row) => Array.from({ length: size }, (_, col) => squareAt(row, col)));
+  squareIndex = new Map();
+  for (let row = 0; row < size; row += 1) {
+    for (let col = 0; col < size; col += 1) squareIndex.set(squareNames[row][col], { row, col });
+  }
+  rootPly = Number(data.ply) || 0;
+  customValues = new Map();
+  for (const definition of customRules.customPieces ?? []) {
+    if (definition?.studio) customValues.set(definition.id, estimateCustomValue(definition));
+  }
   if (largeBoard) {
     if (typeof OpenboardLargeChess !== 'function') {
       throw new Error('The large-board rules are not available.');

@@ -139,15 +139,15 @@
       return sources.flatMap((from) => {
         const piece = this.get(from);
         if (!piece || piece.color !== this.turnColor) return [];
-        return this.pseudoMoves(from, piece).map((move) => options.verbose ? move : move.san);
+        return this.pseudoMoves(from, piece, false, options.capturesOnly === true).map((move) => options.verbose ? move : move.san);
       });
     }
 
-    pseudoMoves(from, piece, attacksOnly = false) {
+    pseudoMoves(from, piece, attacksOnly = false, capturesOnly = false) {
       const position = this.squareToPosition(from);
       if (!position) return [];
       const custom = this.customMovements.get(from);
-      if (custom) return this.customMoves(from, piece, position, custom, attacksOnly);
+      if (custom) return this.customMoves(from, piece, position, custom, attacksOnly, capturesOnly);
       const directions = {
         n: [[1, 2], [2, 1], [-1, 2], [-2, 1], [1, -2], [2, -1], [-1, -2], [-2, -1]],
         k: [[1, 1], [1, 0], [1, -1], [0, 1], [0, -1], [-1, 1], [-1, 0], [-1, -1]],
@@ -155,7 +155,7 @@
         r: [[1, 0], [-1, 0], [0, 1], [0, -1]],
         q: [[1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0], [-1, 0], [0, 1], [0, -1]],
       };
-      if (piece.type === 'p') return this.pawnMoves(from, piece, position, attacksOnly);
+      if (piece.type === 'p') return this.pawnMoves(from, piece, position, attacksOnly, capturesOnly);
       const vectors = directions[piece.type] ?? [];
       const range = ['b', 'r', 'q'].includes(piece.type) ? this.size : 1;
       const moves = vectors.flatMap(([dx, dy]) => {
@@ -166,19 +166,19 @@
           if (!this.isInside(row, col)) break;
           const target = this.squares[row][col];
           if (target?.color === piece.color) break;
-          if (attacksOnly || !target || target.color !== piece.color) {
+          if (attacksOnly || !capturesOnly || target) {
             targets.push(this.makeMove(from, row, col, piece, target));
           }
           if (target) break;
         }
         return targets;
       });
-      return piece.type === 'k' && !attacksOnly
+      return piece.type === 'k' && !attacksOnly && !capturesOnly
         ? [...moves, ...this.castlingMoves(from, piece, position)]
         : moves;
     }
 
-    pawnMoves(from, piece, position, attacksOnly) {
+    pawnMoves(from, piece, position, attacksOnly, capturesOnly = false) {
       const direction = piece.color === 'w' ? -1 : 1;
       if (attacksOnly) {
         return [-1, 1].flatMap((dx) => {
@@ -190,12 +190,15 @@
       const moves = [];
       const nextRow = position.row + direction;
       if (this.isInside(nextRow, position.col) && !this.squares[nextRow][position.col]) {
-        moves.push(this.makeMove(from, nextRow, position.col, piece, null));
-        const startRow = this.pawnStartRows?.[piece.color] ?? (piece.color === 'w' ? this.size - 2 : 1);
-        const doubleRow = nextRow + direction;
-        if (position.row === startRow && this.isInside(doubleRow, position.col)
-          && !this.squares[doubleRow][position.col]) {
-          moves.push(this.makeMove(from, doubleRow, position.col, piece, null));
+        const promotes = nextRow === 0 || nextRow === this.size - 1;
+        if (!capturesOnly || promotes) {
+          moves.push(this.makeMove(from, nextRow, position.col, piece, null));
+          const startRow = this.pawnStartRows?.[piece.color] ?? (piece.color === 'w' ? this.size - 2 : 1);
+          const doubleRow = nextRow + direction;
+          if (!capturesOnly && position.row === startRow && this.isInside(doubleRow, position.col)
+            && !this.squares[doubleRow][position.col]) {
+            moves.push(this.makeMove(from, doubleRow, position.col, piece, null));
+          }
         }
       }
       for (const dx of [-1, 1]) {
@@ -230,7 +233,7 @@
       });
     }
 
-    customMoves(from, piece, position, definition, attacksOnly) {
+    customMoves(from, piece, position, definition, attacksOnly, capturesOnly = false) {
       const destinations = new Map();
       const parts = Array.isArray(definition.parts) && definition.parts.length
         ? definition.parts
@@ -257,7 +260,7 @@
             const target = this.squares[row][col];
             if (attacksOnly) {
               destinations.set(`${row},${col}`, this.makeMove(from, row, col, piece, target));
-            } else if (!target && isMove) {
+            } else if (!target && isMove && !capturesOnly) {
               destinations.set(`${row},${col}`, this.makeMove(from, row, col, piece, null));
             } else if (target && target.color !== piece.color && (mode === 'both' || mode === 'capture')) {
               destinations.set(`${row},${col}`, this.makeMove(from, row, col, piece, target));
@@ -267,7 +270,7 @@
           }
         }
       }
-      if (!attacksOnly && definition.pawnStep === true && definition.moved !== true) {
+      if (!attacksOnly && !capturesOnly && definition.pawnStep === true && definition.moved !== true) {
         const direction = piece.color === 'w' ? -1 : 1;
         const oneRow = position.row + direction;
         const twoRow = position.row + direction * 2;
@@ -304,12 +307,15 @@
       if (!piece) throw new Error('There is no piece on the source square.');
       const captured = this.squares[toPosition.row][toPosition.col];
       const snapshot = {
-        squares: this.board(),
+        squares: this.squares.map((row) => row.slice()),
         turnColor: this.turnColor,
         halfmoveClock: this.halfmoveClock,
         fullmoveNumber: this.fullmoveNumber,
         customMovements: new Map(this.customMovements),
-        castlingRights: structuredClone(this.castlingRights),
+        castlingRights: {
+          w: { ...this.castlingRights.w },
+          b: { ...this.castlingRights.b },
+        },
         enPassantSquare: this.enPassantSquare,
       };
       const flags = move.flags ?? (captured ? 'c' : 'n');
@@ -366,12 +372,15 @@
     undo() {
       const entry = this.movesHistory.pop();
       if (!entry) return null;
-      this.squares = entry.snapshot.squares.map((row) => row.map((piece) => piece && { ...piece }));
+      this.squares = entry.snapshot.squares.map((row) => row.slice());
       this.turnColor = entry.snapshot.turnColor;
       this.halfmoveClock = entry.snapshot.halfmoveClock;
       this.fullmoveNumber = entry.snapshot.fullmoveNumber;
       this.customMovements = new Map(entry.snapshot.customMovements);
-      this.castlingRights = structuredClone(entry.snapshot.castlingRights);
+      this.castlingRights = {
+        w: { ...entry.snapshot.castlingRights.w },
+        b: { ...entry.snapshot.castlingRights.b },
+      };
       this.enPassantSquare = entry.snapshot.enPassantSquare;
       return entry.move;
     }
