@@ -2961,6 +2961,7 @@ function isMaterialSacrifice(move) {
 }
 
 function analyzeMoveQuality(move) {
+  const fenBefore = game.fen();
   const candidates = getLegalMoves();
   if (!candidates.length) return null;
   const chosen = candidates.find((candidate) => candidate.from === move.from
@@ -3012,6 +3013,7 @@ function analyzeMoveQuality(move) {
       forcedMateAllowed: chosenScore <= -99000,
     }),
     loss,
+    fenBefore,
   };
 }
 
@@ -3037,7 +3039,270 @@ function recordMoveInsight(move, quality) {
   const detail = context.book
     ? `${context.bookName}: ${context.bookTheme}`
     : `${context.theme.replace(/[.!?]+$/, '')}. ${grade?.description ?? 'No quick estimate is available for this move.'}`;
-  moveInsights[ply] = { color: move.color, san: move.san, grade, detail };
+  moveInsights[ply] = { color: move.color, san: move.san, grade, detail, theme: context.theme };
+  if (!context.book && quality?.fenBefore && isStandardQualitySearch()) {
+    scheduleStockfishGrade({
+      ply,
+      fenBefore: quality.fenBefore,
+      move: { from: move.from, to: move.to, promotion: move.promotion ?? null },
+      generation: insightGeneration,
+    });
+  }
+}
+
+// Stockfish move review. The quick local grade shows first, then a real engine
+// search replaces it with a proper grade. This makes Apex mean the best move.
+const GRADE_SEARCH_DEPTH = 12;
+const GRADE_SEARCH_MOVETIME = 450;
+const GRADE_MULTIPV = 5;
+const GRADE_IDLE_MS = 20000;
+const GRADE_MAX_PENDING = 6;
+
+let gradeEngine = null;
+let gradeQueue = Promise.resolve();
+let gradePending = 0;
+let gradeIdleTimer = 0;
+let insightGeneration = 0;
+
+function resetMoveInsights() {
+  insightGeneration += 1;
+  moveInsights = [];
+}
+
+function stopGradeEngine() {
+  if (gradeIdleTimer) {
+    window.clearTimeout(gradeIdleTimer);
+    gradeIdleTimer = 0;
+  }
+  if (gradeEngine) {
+    try {
+      gradeEngine.worker.terminate();
+    } catch (error) {
+      console.error('Could not stop the move review engine:', error);
+    }
+    gradeEngine = null;
+  }
+}
+
+function scheduleGradeEngineStop() {
+  if (gradeIdleTimer) window.clearTimeout(gradeIdleTimer);
+  gradeIdleTimer = window.setTimeout(() => {
+    gradeIdleTimer = 0;
+    if (gradePending === 0) stopGradeEngine();
+  }, GRADE_IDLE_MS);
+}
+
+function getGradeEngine() {
+  if (gradeEngine) return gradeEngine;
+  const worker = new Worker(new URL('./stockfish/stockfish-19-single.js', document.baseURI));
+  const engine = { worker, ready: null, onLine: null };
+  engine.ready = new Promise((resolve, reject) => {
+    let ready = false;
+    worker.onmessage = ({ data }) => {
+      const line = String(data).trim();
+      if (!ready) {
+        if (line === 'uciok') {
+          worker.postMessage('setoption name Threads value 1');
+          worker.postMessage('setoption name Hash value 16');
+          worker.postMessage(`setoption name MultiPV value ${GRADE_MULTIPV}`);
+          worker.postMessage('isready');
+        } else if (line === 'readyok') {
+          ready = true;
+          resolve();
+        }
+        return;
+      }
+      if (engine.onLine) engine.onLine(line);
+    };
+    worker.onerror = (error) => {
+      if (gradeEngine === engine) gradeEngine = null;
+      reject(error);
+    };
+  });
+  engine.ready.catch(() => {});
+  gradeEngine = engine;
+  worker.postMessage('uci');
+  return engine;
+}
+
+function runGradeSearch(engine, fen) {
+  return new Promise((resolve, reject) => {
+    const lines = new Map();
+    let settled = false;
+    let timer = 0;
+    const orderedLines = () => [...lines.entries()]
+      .sort((left, right) => left[0] - right[0])
+      .map(([, entry]) => entry);
+    const finish = (value) => {
+      if (settled) return;
+      settled = true;
+      engine.onLine = null;
+      window.clearTimeout(timer);
+      resolve(value);
+    };
+    timer = window.setTimeout(() => {
+      if (settled) return;
+      try {
+        engine.worker.terminate();
+      } catch (error) {
+        // The worker may already be gone.
+      }
+      if (gradeEngine === engine) gradeEngine = null;
+      finish({ lines: orderedLines() });
+    }, GRADE_SEARCH_MOVETIME + 5000);
+    engine.onLine = (line) => {
+      if (line.startsWith('info ')) {
+        const depthMatch = line.match(/\bdepth (\d+)\b/);
+        const multipvMatch = line.match(/\bmultipv (\d+)\b/);
+        const scoreMatch = line.match(/\bscore (cp|mate) (-?\d+)\b/);
+        const pvMatch = line.match(/\bpv (\S+)/);
+        if (!depthMatch || !scoreMatch || !pvMatch || /\b(lowerbound|upperbound)\b/.test(line)) return;
+        lines.set(Number(multipvMatch?.[1] ?? 1), {
+          depth: Number(depthMatch[1]),
+          scoreType: scoreMatch[1],
+          scoreValue: Number(scoreMatch[2]),
+          uci: pvMatch[1],
+        });
+        return;
+      }
+      const bestMove = line.match(/^bestmove (\S+)/);
+      if (bestMove) finish({ bestMove: bestMove[1], lines: orderedLines() });
+    };
+    try {
+      engine.worker.postMessage(`position fen ${fen}`);
+      engine.worker.postMessage(`go depth ${GRADE_SEARCH_DEPTH} movetime ${GRADE_SEARCH_MOVETIME}`);
+    } catch (error) {
+      window.clearTimeout(timer);
+      engine.onLine = null;
+      reject(error);
+    }
+  });
+}
+
+function gradeScoreValue(line) {
+  if (!line) return null;
+  if (line.scoreType === 'mate') {
+    return line.scoreValue > 0
+      ? 100000 - line.scoreValue * 100
+      : -100000 + Math.abs(line.scoreValue) * 100;
+  }
+  return line.scoreValue;
+}
+
+function isSacrificeInFen(fen, move) {
+  try {
+    const chess = new Chess(fen);
+    const piece = chess.get(move.from);
+    if (!piece) return false;
+    let captured = chess.get(move.to);
+    if (!captured && piece.type === 'p' && move.from[0] !== move.to[0]) {
+      captured = chess.get(`${move.to[0]}${move.from[1]}`);
+    }
+    const movedValue = pieceValues[piece.type] ?? 0;
+    const capturedValue = captured ? (pieceValues[captured.type] ?? 0) : 0;
+    if (movedValue <= capturedValue) return false;
+    const request = { from: move.from, to: move.to };
+    if (move.promotion) request.promotion = move.promotion;
+    if (!chess.move(request)) return false;
+    return chess.moves({ verbose: true }).some((reply) => reply.captured && reply.to === move.to);
+  } catch (error) {
+    return false;
+  }
+}
+
+async function gradeMoveWithStockfish(engine, { ply, fenBefore, move, generation }) {
+  const beforeChess = new Chess(fenBefore);
+  const uci = `${move.from}${move.to}${move.promotion ?? ''}`;
+  const applied = beforeChess.move({ from: move.from, to: move.to, promotion: move.promotion ?? 'q' });
+  if (!applied) return;
+  const fenAfter = beforeChess.fen();
+  const beforeResult = await runGradeSearch(engine, fenBefore);
+  const bestLine = beforeResult.lines[0];
+  const bestScore = gradeScoreValue(bestLine);
+  if (!Number.isFinite(bestScore)) return;
+  const secondBestScore = beforeResult.lines[1] ? gradeScoreValue(beforeResult.lines[1]) : null;
+  const chosenLine = beforeResult.lines.find((line) => line.uci === uci);
+  let scoreAfter;
+  if (chosenLine) {
+    scoreAfter = gradeScoreValue(chosenLine);
+  } else {
+    const afterChess = new Chess(fenAfter);
+    if (afterChess.in_checkmate()) scoreAfter = 100000;
+    else if (afterChess.in_stalemate() || afterChess.in_draw()) scoreAfter = 0;
+    else {
+      const afterResult = await runGradeSearch(engine, fenAfter);
+      const replyLine = afterResult.lines[0];
+      const replyScore = gradeScoreValue(replyLine);
+      if (!Number.isFinite(replyScore)) return;
+      scoreAfter = -replyScore;
+    }
+  }
+  if (!Number.isFinite(scoreAfter)) return;
+  if (generation !== insightGeneration) return;
+  if (game.history()[ply] !== applied.san) return;
+  const loss = Math.max(0, bestScore - scoreAfter);
+  const previousGrade = moveInsights[ply - 1]?.grade ?? null;
+  const opponentBlundered = ['stumble', 'fatal', 'blindspot'].includes(previousGrade?.id ?? '');
+  const grade = window.OpenboardGameInsights.classifyMove({
+    loss,
+    bestGap: Number.isFinite(secondBestScore) ? bestScore - secondBestScore : 0,
+    soundSacrifice: false,
+    scoreBefore: bestScore,
+    scoreAfter,
+    secondBestScore,
+    isTopMove: loss <= 0.5,
+    sacrifice: isSacrificeInFen(fenBefore, move),
+    opponentBlundered,
+    forcedMateAllowed: scoreAfter <= -99000,
+  });
+  const current = moveInsights[ply];
+  if (!current) return;
+  const theme = String(current.theme ?? '').replace(/[.!?]+$/, '');
+  moveInsights[ply] = {
+    ...current,
+    grade,
+    detail: `${theme ? `${theme}. ` : ''}${grade.description}`,
+  };
+  refreshMoveGradeDisplay(ply);
+}
+
+function refreshMoveGradeDisplay(ply) {
+  renderMoves();
+  if (ply !== game.history().length - 1) return;
+  const badge = document.querySelector('.board-grade');
+  const grade = moveGradeFor(game.history(), game.history({ verbose: true }), ply)?.grade;
+  if (!badge || !grade) return;
+  const fresh = createGradeIcon(grade, 'board-grade', 'png');
+  fresh.title = `${grade.label}: ${grade.description ?? ''}`.trim();
+  badge.replaceWith(fresh);
+}
+
+function scheduleStockfishGrade({ ply, fenBefore, move, generation }) {
+  if (!isStandardQualitySearch()) return;
+  if (gradePending >= GRADE_MAX_PENDING) return;
+  gradePending += 1;
+  const run = async () => {
+    try {
+      if (generation !== insightGeneration) return;
+      const engine = getGradeEngine();
+      await engine.ready;
+      await gradeMoveWithStockfish(engine, { ply, fenBefore, move, generation });
+    } catch (error) {
+      console.error('Stockfish move review failed:', error);
+      if (gradeEngine) {
+        try {
+          gradeEngine.worker.terminate();
+        } catch (terminateError) {
+          console.error('Could not stop the move review engine:', terminateError);
+        }
+        gradeEngine = null;
+      }
+    } finally {
+      gradePending -= 1;
+      scheduleGradeEngineStop();
+    }
+  };
+  gradeQueue = gradeQueue.then(run, run);
 }
 
 function onSquareClick(square) {
@@ -3752,8 +4017,10 @@ function applyFallbackMove(bot, token) {
       const reason = String(error?.message || error || 'Unknown worker error').slice(0, 160);
       const legalMoves = getLegalMoves().sort((left, right) => moveOrderScore(right) - moveOrderScore(left));
       let appliedMove = null;
+      let appliedQuality = null;
       for (const move of legalMoves) {
         try {
+          appliedQuality = analyzeMoveQuality(move);
           appliedMove = makeGameMove(move, true);
           break;
         } catch (fallbackError) {
@@ -3762,7 +4029,7 @@ function applyFallbackMove(bot, token) {
       }
       if (appliedMove) {
         try {
-          recordMoveInsight(appliedMove, analyzeMoveQuality(appliedMove));
+          recordMoveInsight(appliedMove, appliedQuality);
         } catch (insightError) {
           console.error('Could not record the fallback move insight:', insightError);
         }
@@ -3895,8 +4162,9 @@ function applyFallbackMove(bot, token) {
   const fallbackMoves = getLegalMoves().sort((left, right) => moveOrderScore(right) - moveOrderScore(left));
   for (const candidate of fallbackMoves) {
     try {
+      const quality = analyzeMoveQuality(candidate);
       const appliedMove = makeGameMove(candidate, true);
-      recordMoveInsight(appliedMove, analyzeMoveQuality(appliedMove));
+      recordMoveInsight(appliedMove, quality);
       playMoveSound(appliedMove, 'opponent');
       registerClockMove();
       finishBotTurn();
@@ -7980,7 +8248,7 @@ function startNewGame() {
     offlineRatingRecorded = false;
     configureStartingPosition();
     gameResult = false;
-    moveInsights = [];
+    resetMoveInsights();
     suggestedMove = null;
     pendingPremove = null;
     selectedSquare = null;
@@ -8012,7 +8280,7 @@ function startNewGame() {
   gameResult = false;
   analysisMode = false;
   puzzleMode = false;
-  moveInsights = [];
+  resetMoveInsights();
   suggestedMove = null;
   pendingPremove = null;
   selectedSquare = null;
@@ -8323,6 +8591,7 @@ document.querySelector('#undo').addEventListener('click', () => {
     const undone = undoGameMove();
     if (undone) redoMoves.push(undone);
   }
+  insightGeneration += 1;
   moveInsights.length = game.history().length;
   gameResult = false;
   suggestedMove = null;
@@ -10996,7 +11265,7 @@ function startPuzzle(requestedIndex) {
   }
   puzzleCurrentIndex = index;
   game.clearCustomMovements();
-  moveInsights = [];
+  resetMoveInsights();
   customMovementBySquare = new Map();
   customPieceBySquare = new Map();
   gameStateHistory = [];
@@ -12652,7 +12921,7 @@ document.querySelector('#load-position').addEventListener('click', () => {
   configureStartingPosition();
   analysisMode = true;
   gameResult = false;
-  moveInsights = [];
+  resetMoveInsights();
   suggestedMove = null;
   selectedSquare = null;
   legalTargets = [];

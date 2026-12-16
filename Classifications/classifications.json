@@ -17,8 +17,22 @@
     "id": "apex",
     "label": "Apex",
     "color": "#38b764",
-    "winLossMax": 9.0,
-    "trigger": "Top move or sound move that keeps almost all of the winning chances (0% - 9.0% Win% loss) in the quick local estimate"
+    "winLossMax": 0.5,
+    "trigger": "Best move, or a move that loses 0% - 0.5% win chance"
+  },
+  {
+    "id": "excellent",
+    "label": "Excellent",
+    "color": "#5fd38d",
+    "winLossMax": 2.0,
+    "trigger": "Very strong move that loses 0.5% - 2.0% win chance"
+  },
+  {
+    "id": "good",
+    "label": "Good",
+    "color": "#9fbf8f",
+    "winLossMax": 5.0,
+    "trigger": "Sound move that loses 2.0% - 5.0% win chance"
   },
   {
     "id": "blindspot",
@@ -32,13 +46,13 @@
     "label": "Stumble",
     "color": "#e67322",
     "winLossMax": 18.0,
-    "trigger": "Serious mistake dropping 9.0% - 18.0% Win%"
+    "trigger": "Mistake that drops 5.0% - 18.0% win chance"
   },
   {
     "id": "fatal",
     "label": "Fatal",
     "color": "#d62828",
     "winLossMax": 100.0,
-    "trigger": "Game-losing blunder (> 18.0% Win% loss) or allowing forced checkmate"
+    "trigger": "Game-losing blunder (> 18.0% win chance loss) or allowing forced checkmate"
   }
 ]

@@ -2,6 +2,19 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-16-stockfish-move-review',
+    date: 'December 16, 2026',
+    title: 'Move grades now use Stockfish and Apex is rare',
+    changes: [
+      'Move grades in standard chess now come from a Stockfish search, not the shallow local estimate.',
+      'Apex now marks only the best move (0% to 0.5% win chance lost).',
+      'New Excellent (0.5% to 2% win chance lost) and Good (2% to 5% win chance lost) grades use the existing icons.',
+      'Stumble now covers 5% to 18% win chance lost; Fatal is over 18% or a forced mate.',
+      'Réti Opening moves Nf3, ...d5, and e3 now show as Book.',
+      'Custom variant games still use the quick local estimate.',
+    ],
+  },
+  {
     id: '2026-12-16-remove-duplicate-grades',
     date: 'December 16, 2026',
     title: 'Razor, Steady, and Drift badges removed',

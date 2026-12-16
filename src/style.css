@@ -73,6 +73,8 @@ button { -webkit-tap-highlight-color: transparent; }
 .move-grade-masterpiece { color: #00d4c8; }
 .move-grade-lifeline { color: #4a7cff; }
 .move-grade-apex { color: #38b764; }
+.move-grade-excellent { color: #5fd38d; }
+.move-grade-good { color: #9fbf8f; }
 .move-grade-blindspot { color: #ff6b57; }
 .move-grade-stumble { color: #e67322; }
 .move-grade-fatal { color: #d62828; }

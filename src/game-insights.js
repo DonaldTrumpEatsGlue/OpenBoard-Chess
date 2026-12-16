@@ -37,17 +37,21 @@
     { name: 'St. George Defense · ...c5 setup', identifyAt: 4, moves: ['e4', 'a6', 'Bb5', 'c5'], book: false, theme: "White develops the bishop with Bb5; Black's ...c5 challenges the center. This is an offbeat St. George setup, not a standard named main line." },
     { name: 'English Opening', identifyAt: 1, moves: ['c4'], book: false, theme: "White controls the center from the flank and keeps the pawn structure flexible." },
     { name: 'Réti Opening · ...a5', identifyAt: 2, moves: ['Nf3', 'a5'], book: false, theme: "White's Nf3 keeps the center flexible; Black's ...a5 takes queenside space but does not establish a named defense." },
-    { name: 'Réti Opening', identifyAt: 1, moves: ['Nf3'], book: false, theme: "White develops the knight flexibly, controls central squares, and can choose a later d4 or c4 setup." },
+    { name: 'Réti Opening', identifyAt: 1, moves: ['Nf3'], book: true, theme: "White develops the knight flexibly, controls central squares, and can choose a later d4 or c4 setup." },
+    { name: 'Réti Opening · ...d5', identifyAt: 2, moves: ['Nf3', 'd5'], theme: "Black takes central space with ...d5; White can build a flexible setup with e3, g3, or c4." },
+    { name: 'Réti Opening · ...e3 setup', identifyAt: 3, moves: ['Nf3', 'd5', 'e3'], theme: "White builds a solid center with e3 and prepares to develop the f1-bishop; Black can choose ...e6 or ...Nf6." },
     { name: 'Réti Opening', identifyAt: 3, moves: ['Nf3', 'd5', 'c4'], theme: "White pressures the center from the flank rather than occupying it immediately." },
     { name: 'Queen’s Pawn Game', identifyAt: 1, moves: ['d4'], book: false, theme: "White claims central space and prepares a flexible development." },
   ];
 
   const grades = {
-    masterpiece: { id: 'masterpiece', label: 'Masterpiece', icon: '💎', description: 'A material sacrifice that is also the only winning move in this quick local position estimate.' },
-    lifeline: { id: 'lifeline', label: 'Lifeline', icon: '🛟', description: 'The only defensive move that saves a drawn or lost position in this quick local position estimate.' },
-    apex: { id: 'apex', label: 'Apex', icon: '★', description: 'The top move, or a sound move that keeps almost all of the winning chances (0% to 9% win chance lost), in this quick local position estimate.' },
+    masterpiece: { id: 'masterpiece', label: 'Masterpiece', icon: '💎', description: 'A material sacrifice that is also the only winning move.' },
+    lifeline: { id: 'lifeline', label: 'Lifeline', icon: '🛟', description: 'The only defensive move that saves a drawn or lost position.' },
+    apex: { id: 'apex', label: 'Apex', icon: '★', description: 'The best move in this position, or a move that loses almost nothing (0% to 0.5% win chance lost).' },
+    excellent: { id: 'excellent', label: 'Excellent', icon: '✦', description: 'A very strong move that loses only 0.5% to 2% win chance.' },
+    good: { id: 'good', label: 'Good', icon: '✓', description: 'A sound move that loses 2% to 5% win chance.' },
     blindspot: { id: 'blindspot', label: 'Blindspot', icon: '👁', description: 'The opponent just made a serious error, but this move missed the winning reply.' },
-    stumble: { id: 'stumble', label: 'Stumble', icon: '⚠', description: 'A serious mistake that drops 9% to 18% win chance.' },
+    stumble: { id: 'stumble', label: 'Stumble', icon: '⚠', description: 'A mistake that drops 5% to 18% win chance.' },
     fatal: { id: 'fatal', label: 'Fatal', icon: '✖', description: 'A game-losing move that drops more than 18% win chance or allows forced mate.' },
   };
 
@@ -161,16 +165,20 @@
       const soleBest = secondBest !== null && before - secondBest >= 15;
       const soleSave = secondBest !== null && before - secondBest >= 12;
       if (forcedMateAllowed || scoreAfter <= -99000) return grades.fatal;
-      if (opponentBlundered && before >= 65 && drop >= 9) return grades.blindspot;
+      if (opponentBlundered && before >= 65 && drop >= 5) return grades.blindspot;
       if (sacrifice && soleBest && before >= 65 && drop <= 1.5) return grades.masterpiece;
       if (before <= 50 && soleSave && drop <= 1.5) return grades.lifeline;
       if (drop > 18) return grades.fatal;
-      if (isTopMove || drop <= 9) return grades.apex;
+      if (isTopMove || drop <= 0.5) return grades.apex;
+      if (drop <= 2) return grades.excellent;
+      if (drop <= 5) return grades.good;
       return grades.stumble;
     }
     if (soundSacrifice && cpLoss <= 25) return grades.masterpiece;
-    if (cpLoss <= 180) return grades.apex;
-    if (cpLoss <= 350) return grades.stumble;
+    if (cpLoss <= 15) return grades.apex;
+    if (cpLoss <= 40) return grades.excellent;
+    if (cpLoss <= 90) return grades.good;
+    if (cpLoss <= 200) return grades.stumble;
     return grades.fatal;
   }
 

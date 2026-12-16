@@ -65,20 +65,30 @@ test('marks only moves that continue a recognized book line', () => {
   assert.equal(insights.getMoveContext(['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'd6'], 5, {}).book, false);
 });
 
+test('marks Réti book moves and leaves off-book replies for engine grading', () => {
+  assert.equal(insights.getMoveContext(['Nf3'], 0, {}).book, true);
+  assert.equal(insights.getMoveContext(['Nf3', 'd5'], 1, {}).book, true);
+  assert.equal(insights.getMoveContext(['Nf3', 'd5', 'e3'], 2, {}).book, true);
+  assert.equal(insights.getMoveContext(['Nf3', 'd5', 'e3', 'e6'], 3, {}).book, false);
+});
+
 test('classifies move quality conservatively from centipawn loss', () => {
   assert.equal(insights.classifyMove({ loss: 0 }).label, 'Apex');
-  assert.equal(insights.classifyMove({ loss: 25 }).label, 'Apex');
-  assert.equal(insights.classifyMove({ loss: 70 }).label, 'Apex');
-  assert.equal(insights.classifyMove({ loss: 250 }).label, 'Stumble');
+  assert.equal(insights.classifyMove({ loss: 10 }).label, 'Apex');
+  assert.equal(insights.classifyMove({ loss: 25 }).label, 'Excellent');
+  assert.equal(insights.classifyMove({ loss: 70 }).label, 'Good');
+  assert.equal(insights.classifyMove({ loss: 150 }).label, 'Stumble');
+  assert.equal(insights.classifyMove({ loss: 250 }).label, 'Fatal');
   assert.equal(insights.classifyMove({ loss: 400 }).label, 'Fatal');
   assert.equal(insights.classifyMove({ loss: 10, soundSacrifice: true }).label, 'Masterpiece');
 });
 
-test('uses the new win-chance classifications and special badges', () => {
+test('uses the win-chance classifications and makes Apex the best move only', () => {
   assert.equal(insights.classifyMove({ loss: 0, scoreBefore: 100, scoreAfter: 100, isTopMove: true }).label, 'Apex');
-  assert.equal(insights.classifyMove({ loss: 10, scoreBefore: 300, scoreAfter: 280 }).label, 'Apex');
-  assert.equal(insights.classifyMove({ loss: 50, scoreBefore: 300, scoreAfter: 250 }).label, 'Apex');
-  assert.equal(insights.classifyMove({ loss: 70, scoreBefore: 300, scoreAfter: 230 }).label, 'Apex');
+  assert.equal(insights.classifyMove({ loss: 10, scoreBefore: 300, scoreAfter: 280 }).label, 'Excellent');
+  assert.equal(insights.classifyMove({ loss: 50, scoreBefore: 300, scoreAfter: 250 }).label, 'Good');
+  assert.equal(insights.classifyMove({ loss: 70, scoreBefore: 300, scoreAfter: 230 }).label, 'Stumble');
+  assert.notEqual(insights.classifyMove({ loss: 50, scoreBefore: 300, scoreAfter: 250 }).label, 'Apex');
   for (const removed of ['Razor', 'Steady', 'Drift']) {
     assert.notEqual(insights.classifyMove({ loss: 50, scoreBefore: 300, scoreAfter: 250 }).label, removed);
   }
@@ -90,8 +100,8 @@ test('uses the new win-chance classifications and special badges', () => {
   assert.equal(insights.classifyMove({ loss: 0, scoreBefore: 100, scoreAfter: -100000, forcedMateAllowed: true }).label, 'Fatal');
 });
 
-test('has an SVG icon for every new grade and only existing PNG sprites', async () => {
-  const names = ['masterpiece', 'lifeline', 'apex', 'blindspot', 'stumble', 'fatal', 'book'];
+test('has an SVG icon for every grade and only existing PNG sprites', async () => {
+  const names = ['masterpiece', 'lifeline', 'apex', 'excellent', 'good', 'blindspot', 'stumble', 'fatal', 'book'];
   for (const name of names) {
     await access(new URL(`../Classifications/svg/${name}.svg`, import.meta.url));
     try {
