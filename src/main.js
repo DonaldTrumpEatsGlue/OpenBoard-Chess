@@ -2888,7 +2888,8 @@ function playMove(from, to, promotion = 'q', customPromotionId = null) {
 }
 
 function startBotTurn(message = '') {
-  if (gameResult || analysisMode || onlineMode || aiThinking || isGameOver()) return false;
+  if (gameResult || analysisMode || onlineMode || aiThinking || isGameOver()
+    || game.turn() === playerColor) return false;
   fireMode = false;
   selectedSquare = null;
   legalTargets = [];
@@ -2901,7 +2902,7 @@ function startBotTurn(message = '') {
   renderBoard();
   const token = gameToken;
   window.setTimeout(() => {
-    if (token !== gameToken || gameResult || !aiThinking) return;
+    if (token !== gameToken || gameResult || !aiThinking || game.turn() === playerColor) return;
     try {
       requestBotMove(bots[difficultySelect.value], token);
     } catch (error) {
@@ -3014,6 +3015,10 @@ function findBestMove(bot) {
 function reportStockfishFailure(error, bot, token) {
   console.error('Stockfish could not complete its move:', error);
   if (token !== gameToken || gameResult || isGameOver()) return;
+  if (!analysisMode && (game.turn() === playerColor || !aiThinking)) {
+    releaseBotTurn('The engine stopped because the turn changed. You have control.');
+    return;
+  }
   const fallbackDepth = Math.max(1, Math.min(bot.depth || 2, 2));
   let move;
   try {
@@ -3086,6 +3091,11 @@ function chooseStockfishMove(bot, fen, candidates, fallbackUci) {
 }
 
 function requestBotMove(bot, token) {
+  if (token !== gameToken || gameResult || !aiThinking) return;
+  if (!analysisMode && game.turn() === playerColor) {
+    releaseBotTurn('The engine stopped because it is your turn. You have control.');
+    return;
+  }
   if (practiceGame && activePracticeOpening && practiceOpeningOnBook && game.turn() !== playerColor) {
     const expectedSan = activePracticeOpening.moves[game.history().length]?.[0];
     if (expectedSan) {
@@ -3138,6 +3148,10 @@ function requestBotMove(bot, token) {
         activeWorker = null;
       }
       if (token !== gameToken || isGameOver() || gameResult) {
+        return;
+      }
+      if (!analysisMode && (game.turn() === playerColor || !aiThinking)) {
+        releaseBotTurn('The engine stopped because the turn changed. You have control.');
         return;
       }
       if (!uciMove || uciMove === '(none)' || uciMove === '0000') {
@@ -3285,6 +3299,10 @@ function botSearchBudget(bot) {
 
 function applyFallbackMove(bot, token) {
   if (token !== gameToken || gameResult) return;
+  if (!analysisMode && (game.turn() === playerColor || !aiThinking)) {
+    releaseBotTurn('The engine stopped because the turn changed. You have control.');
+    return;
+  }
   const maxDepth = activeBoardSize >= 16 ? 1 : activeBoardSize >= 12 ? 2 : 3;
   const fallbackDepth = Math.max(1, Math.min(bot.depth, maxDepth));
   if (activeBoardSize === 8) {
@@ -3456,6 +3474,10 @@ function applyFallbackMove(bot, token) {
       restoreGameState(positionSnapshot);
       gameStateHistory.length = historySnapshot;
     }
+  }
+  if (!analysisMode && (game.turn() === playerColor || !aiThinking)) {
+    releaseBotTurn('The engine stopped because the turn changed. You have control.');
+    return;
   }
   // Never leave the turn stuck and the clock running on a bot that cannot move.
   const fallbackMoves = getLegalMoves().sort((left, right) => moveOrderScore(right) - moveOrderScore(left));

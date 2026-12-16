@@ -2,6 +2,16 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-16-engine-color-guard',
+    date: 'December 16, 2026',
+    title: 'The engine only moves for the opponent',
+    changes: [
+      'The engine now checks every turn that it is not your color.',
+      'If the turn changes while the engine thinks, the engine stops and gives control back to you.',
+      'The engine can no longer play a fallback move for your side.',
+    ],
+  },
+  {
     id: '2026-12-16-fire-turn-lock',
     date: 'December 16, 2026',
     title: 'Fire mode now waits for your turn',
