@@ -2,6 +2,16 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-16-fire-mode-paths',
+    date: 'December 16, 2026',
+    title: 'Fire mode shows empty squares where shots can go',
+    changes: [
+      'When you turn on fire mode, dots show the empty squares along every firing line.',
+      'Enemy pieces in range still show a dashed circle.',
+      'Click a piece that can fire to see only its firing line.',
+    ],
+  },
+  {
     id: '2026-12-16-fire-mode-highlights',
     date: 'December 16, 2026',
     title: 'Fire mode shows every piece that can fire',

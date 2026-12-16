@@ -1841,10 +1841,22 @@ function renderBoard() {
   const currentCheck = tutorialDemoGame ? displayGame.in_check() : isCheck();
   const checkedKingSquares = tutorialDemoGame ? [] : variantKingSquaresInCheck(displayGame.turn());
   const lastMoveTo = displayGame.history({ verbose: true }).at(-1)?.to;
-  const selectedMoves = selectedSquare && !tutorialDemoGame
+  const selectedMoves = selectedSquare && !tutorialDemoGame && !fireMode
     ? (premoveWindow ? getPremoveMoves(selectedSquare) : getLegalMoves({ square: selectedSquare }))
     : [];
   const captureTargets = new Set(selectedMoves.filter((move) => move.captured).map((move) => move.to));
+  const fireLineSquares = new Set();
+  if (!tutorialDemoGame && fireMode) {
+    const shooters = selectedSquare && pieceHasProjectile(selectedSquare) && game.get(selectedSquare)?.color === game.turn()
+      ? [selectedSquare]
+      : [...customPieceBySquare.keys()].filter((sq) => {
+          const shooter = game.get(sq);
+          return shooter && shooter.color === game.turn() && pieceHasProjectile(sq);
+        });
+    for (const shooter of shooters) {
+      for (const target of projectileLineSquares(shooter)) fireLineSquares.add(target);
+    }
+  }
 
   rows.forEach((rank, rowIndex) => {
     cols.forEach((file, colIndex) => {
@@ -1859,12 +1871,15 @@ function renderBoard() {
       const isTutorialDestination = tutorialDemoLegalTargets.includes(square);
       const isLegalDestination = !tutorialDemoGame && legalTargets.includes(square);
       const isCaptureDestination = captureTargets.has(square);
+      const isProjectileLine = !tutorialDemoGame && fireMode && fireLineSquares.has(square);
       const pieceDescription = piece ? `${piece.color === 'w' ? 'white' : 'black'} ${customIdentity?.name ?? piece.type}` : '';
       const destinationDescription = isTutorialDestination
         ? 'legal move destination'
         : isLegalDestination
           ? `legal ${isCaptureDestination ? 'capture' : 'move'} destination`
-          : '';
+          : isProjectileLine
+            ? 'projectile path'
+            : '';
       button.setAttribute('aria-label', [square, pieceDescription, destinationDescription].filter(Boolean).join(', '));
       if (tutorialDemoHighlights.includes(square)) button.classList.add('tutorial-highlight');
       if (suggestedMove?.from === square) button.classList.add('suggested-from');
@@ -1896,6 +1911,12 @@ function renderBoard() {
         const target = document.createElement('span');
         target.className = piece || isCaptureDestination ? 'move-target capture-target' : 'move-target';
         button.append(target);
+      }
+      if (isProjectileLine) {
+        const dot = document.createElement('span');
+        dot.className = 'projectile-line-dot';
+        dot.setAttribute('aria-hidden', 'true');
+        button.append(dot);
       }
       if (piece) {
         button.append(createPieceElement(piece, customIdentity));
@@ -2216,6 +2237,38 @@ function projectileTargetSquares(square) {
     }
   }
   return targets;
+}
+
+function projectileLineSquares(square) {
+  const squares = new Set();
+  const piece = game.get(square);
+  const config = pieceProjectileConfig(square);
+  if (!piece || !config || !pieceHasProjectile(square)) return squares;
+  const range = projectileRangeFor(square);
+  const size = game.board().length;
+  const { file, rank } = squareCoordinates(square);
+  for (const direction of projectileDirections(square)) {
+    for (let distance = 1; distance <= range; distance += 1) {
+      const target = squareForCoordinates(file + direction.dx * distance, rank + direction.dy * distance, size);
+      if (!target) break;
+      const occupant = game.get(target);
+      if (!occupant) {
+        squares.add(target);
+        continue;
+      }
+      if (occupant.color === piece.color) {
+        if (config.blocked) break;
+        continue;
+      }
+      if (occupant.type === 'k') break;
+      if (config.targets !== 'any' && occupant.type !== config.targets) {
+        if (config.blocked) break;
+        continue;
+      }
+      if (config.blocked) break;
+    }
+  }
+  return squares;
 }
 
 let projectileAnimation = null;
@@ -2595,7 +2648,7 @@ function onSquareClick(square) {
       if (selection?.color === game.turn() && pieceHasProjectile(square)) {
         selectedSquare = square;
         legalTargets = [...projectileTargetSquares(square)];
-        gameMessage.textContent = 'Choose a highlighted enemy piece to fire at, or click the piece again to cancel.';
+        gameMessage.textContent = 'Dots show the firing line. Choose a highlighted enemy piece to fire at, or click the piece again to cancel.';
         renderBoard();
         return;
       }
@@ -2618,7 +2671,7 @@ function onSquareClick(square) {
     if (candidate?.color === game.turn() && pieceHasProjectile(square)) {
       selectedSquare = square;
       legalTargets = [...projectileTargetSquares(square)];
-      gameMessage.textContent = 'Choose a highlighted enemy piece to fire at, or click the piece again to cancel.';
+      gameMessage.textContent = 'Dots show the firing line. Choose a highlighted enemy piece to fire at, or click the piece again to cancel.';
       renderBoard();
       return;
     }
@@ -7839,7 +7892,7 @@ document.querySelector('#fire-projectile').addEventListener('click', () => {
   selectedSquare = null;
   legalTargets = [];
   gameMessage.textContent = fireMode
-    ? 'Fire mode. Highlighted pieces can fire. Click one to see its targets.'
+    ? 'Fire mode. Highlighted pieces can fire. Dots show where shots can go. Click a piece to see its targets.'
     : 'Fire mode off.';
   renderBoard();
 });
