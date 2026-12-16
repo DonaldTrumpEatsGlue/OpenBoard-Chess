@@ -1970,7 +1970,9 @@ function renderBoard() {
     fireButton.hidden = customRules.projectiles?.enabled !== true
       || (!fireMode && !canFireHere && !anyOwnProjectilePiece());
     fireButton.setAttribute('aria-pressed', String(fireMode));
-    fireButton.disabled = Boolean(gameOver || gameResult || (onlineMode && game.turn() !== playerColor)
+    fireButton.disabled = Boolean(gameOver || gameResult || aiThinking
+      || (onlineMode && (!onlineReady || onlineSpectating || game.turn() !== playerColor))
+      || (!analysisMode && !puzzleMode && game.turn() !== playerColor)
       || (!canFireHere && !anyOwnProjectilePiece()));
   }
 }
@@ -2447,18 +2449,20 @@ function performProjectileShot(from, to) {
 
 function fireProjectile(from, to) {
   if (onlineSpectating || gameResult) return false;
+  if (!analysisMode && (aiThinking || game.turn() !== playerColor)) return false;
   if (onlineMode && (!onlineReady || onlineSocket?.readyState !== WebSocket.OPEN || game.turn() !== playerColor)) return false;
   if (!pieceHasProjectile(from)) return false;
   if (!projectileTargetSquares(from).has(to)) return false;
   const victim = game.get(to);
   const shooter = game.get(from);
-  if (!victim || !shooter || victim.color === shooter.color) return false;
+  if (!victim || !shooter || shooter.color !== game.turn() || victim.color === shooter.color) return false;
   const projectileType = pieceProjectileConfig(from)?.type ?? 'bolt';
   const shotResult = performProjectileShot(from, to);
   if (!shotResult) return false;
   recordProjectileShot(from, to, victim.type, shooter);
   fireMode = false;
   selectedSquare = null;
+  pendingPremove = null;
   legalTargets = [];
   if (onlineMode) onlineSocket.send(JSON.stringify({ type: 'shot', from, to }));
   playSound('capture');
@@ -2482,7 +2486,8 @@ function botFireProjectile(action) {
   if (!projectileTargetSquares(action.from).has(action.to)) return false;
   const shooter = game.get(action.from);
   const victim = game.get(action.to);
-  if (!shooter || !victim || victim.color === shooter.color) return false;
+  if (!shooter || !victim || shooter.color !== game.turn() || victim.color === shooter.color) return false;
+  if (!analysisMode && game.turn() === playerColor) return false;
   const projectileType = pieceProjectileConfig(action.from)?.type ?? 'bolt';
   const shotResult = performProjectileShot(action.from, action.to);
   if (!shotResult) return false;
@@ -2642,6 +2647,7 @@ function onSquareClick(square) {
     || (onlineMode && (!onlineReady || onlineSocket?.readyState !== WebSocket.OPEN))
     || (!analysisMode && !puzzleMode && game.turn() !== playerColor && !premoving)) return;
   if (fireMode) {
+    if (!analysisMode && (aiThinking || premoving || game.turn() !== playerColor)) return;
     const shooter = selectedSquare;
     if (!shooter) {
       const selection = game.get(square);
@@ -2756,6 +2762,7 @@ function canQueuePremove() {
 
 function queuePremove(from, to, promotion = 'q', customPromotionId = null) {
   pendingPremove = { from, to, promotion, customPromotionId };
+  fireMode = false;
   selectedSquare = null;
   legalTargets = [];
   gameMessage.textContent = 'Premove queued. Click its source or destination to cancel.';
@@ -2882,6 +2889,9 @@ function playMove(from, to, promotion = 'q', customPromotionId = null) {
 
 function startBotTurn(message = '') {
   if (gameResult || analysisMode || onlineMode || aiThinking || isGameOver()) return false;
+  fireMode = false;
+  selectedSquare = null;
+  legalTargets = [];
   aiThinking = true;
   botTurnStartFen = game.fen();
   updateGameState();
@@ -3305,6 +3315,10 @@ function applyFallbackMove(bot, token) {
     const failWorker = (error) => {
       stopWorker();
       if (token !== gameToken || gameResult) return;
+      if (!analysisMode && (game.turn() === playerColor || !aiThinking)) {
+        releaseBotTurn('The local engine stopped because the turn changed. You have control.');
+        return;
+      }
       console.error('The local engine could not complete its move:', error);
       const reason = String(error?.message || error || 'Unknown worker error').slice(0, 160);
       const legalMoves = getLegalMoves().sort((left, right) => moveOrderScore(right) - moveOrderScore(left));
@@ -3340,6 +3354,11 @@ function applyFallbackMove(bot, token) {
     worker.onmessage = ({ data }) => {
       if (token !== gameToken || gameResult) {
         stopWorker();
+        return;
+      }
+      if (!analysisMode && (game.turn() === playerColor || !aiThinking)) {
+        stopWorker();
+        releaseBotTurn('The local engine stopped because the turn changed. You have control.');
         return;
       }
       if (data.type === 'info') {
@@ -7879,6 +7898,7 @@ document.querySelector('#flip').addEventListener('click', () => {
 });
 document.querySelector('#fire-projectile').addEventListener('click', () => {
   if (customRules.projectiles?.enabled !== true) return;
+  if (gameResult || (!analysisMode && !puzzleMode && (aiThinking || game.turn() !== playerColor))) return;
   if (!fireMode && selectedSquare && pieceHasProjectile(selectedSquare)) {
     fireMode = true;
     legalTargets = [...projectileTargetSquares(selectedSquare)];

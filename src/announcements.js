@@ -2,6 +2,16 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-16-fire-turn-lock',
+    date: 'December 16, 2026',
+    title: 'Fire mode now waits for your turn',
+    changes: [
+      'You can no longer enter fire mode or fire a shot while the engine is thinking.',
+      'The engine can no longer make a move for your color if the turn changes.',
+      'A queued premove is cleared when you fire a projectile.',
+    ],
+  },
+  {
     id: '2026-12-16-centaur-archer',
     date: 'December 16, 2026',
     title: 'Centaur fires arrows',
