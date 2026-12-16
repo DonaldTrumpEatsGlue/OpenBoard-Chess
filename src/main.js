@@ -224,6 +224,9 @@ const botAvatarColors = ['#d3a771', '#9dbea4', '#91a5d5', '#81ad91', '#d2bd75', 
 let selectedSquare = null;
 let legalTargets = [];
 let pendingPremove = null;
+let drawnArrows = [];
+let boardArrowDrag = null;
+let arrowBoardFen = '';
 let suggestedMove = null;
 let moveInsights = [];
 let flipped = false;
@@ -1827,6 +1830,10 @@ function squareAt(row, col, size = game.board().length) {
 function renderBoard() {
   const displayGame = tutorialDemoGame || game;
   const size = displayGame.board().length;
+  if (drawnArrows.length && arrowBoardFen !== displayGame.fen()) {
+    drawnArrows = [];
+    boardArrowDrag = null;
+  }
   const premoveWindow = !tutorialDemoGame && canQueuePremove();
   const rows = [...Array(size).keys()];
   const cols = [...Array(size).keys()];
@@ -1986,7 +1993,118 @@ function renderBoard() {
       || (!analysisMode && !puzzleMode && game.turn() !== playerColor)
       || (!canFireHere && !anyOwnProjectilePiece()));
   }
+  renderBoardArrows();
 }
+
+function displayCenterForSquare(square, size) {
+  const { file, rank } = squareCoordinates(square);
+  const displayCol = flipped ? size - 1 - file : file;
+  const displayRow = flipped ? rank - 1 : size - rank;
+  return { x: displayCol + 0.5, y: displayRow + 0.5 };
+}
+
+function renderBoardArrows() {
+  const size = (tutorialDemoGame || game).board().length;
+  let overlay = boardElement.querySelector(':scope > .board-arrows');
+  if (!overlay) {
+    overlay = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    overlay.setAttribute('class', 'board-arrows');
+    overlay.setAttribute('aria-hidden', 'true');
+    boardElement.append(overlay);
+  }
+  overlay.setAttribute('viewBox', `0 0 ${size} ${size}`);
+  overlay.replaceChildren();
+  const arrows = [...drawnArrows];
+  if (boardArrowDrag?.to && boardArrowDrag.to !== boardArrowDrag.from) {
+    arrows.push({ from: boardArrowDrag.from, to: boardArrowDrag.to, preview: true });
+  }
+  if (!arrows.length) return;
+  const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+  const marker = document.createElementNS('http://www.w3.org/2000/svg', 'marker');
+  marker.setAttribute('id', 'board-drawn-arrowhead');
+  marker.setAttribute('viewBox', '0 0 10 10');
+  marker.setAttribute('markerWidth', '4');
+  marker.setAttribute('markerHeight', '4');
+  marker.setAttribute('markerUnits', 'strokeWidth');
+  marker.setAttribute('refX', '9');
+  marker.setAttribute('refY', '5');
+  marker.setAttribute('orient', 'auto');
+  const head = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  head.setAttribute('d', 'M0,0 L10,5 L0,10 Z');
+  head.setAttribute('fill', '#d2ee72');
+  marker.append(head);
+  defs.append(marker);
+  overlay.append(defs);
+  for (const arrow of arrows) {
+    if (arrow.from === arrow.to) continue;
+    const from = displayCenterForSquare(arrow.from, size);
+    const to = displayCenterForSquare(arrow.to, size);
+    const shadow = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    shadow.setAttribute('class', 'board-arrow-shadow');
+    shadow.setAttribute('x1', String(from.x));
+    shadow.setAttribute('y1', String(from.y));
+    shadow.setAttribute('x2', String(to.x));
+    shadow.setAttribute('y2', String(to.y));
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('class', arrow.preview ? 'board-arrow-preview' : 'board-arrow-line');
+    line.setAttribute('x1', String(from.x));
+    line.setAttribute('y1', String(from.y));
+    line.setAttribute('x2', String(to.x));
+    line.setAttribute('y2', String(to.y));
+    line.setAttribute('marker-end', 'url(#board-drawn-arrowhead)');
+    overlay.append(shadow, line);
+  }
+}
+
+function boardSquareFromPointer(event) {
+  const rect = boardElement.getBoundingClientRect();
+  const size = (tutorialDemoGame || game).board().length;
+  const x = (event.clientX - rect.left) / rect.width;
+  const y = (event.clientY - rect.top) / rect.height;
+  if (x < 0 || x >= 1 || y < 0 || y >= 1) return '';
+  const displayCol = Math.floor(x * size);
+  const displayRow = Math.floor(y * size);
+  const file = flipped ? size - 1 - displayCol : displayCol;
+  const rank = flipped ? displayRow + 1 : size - displayRow;
+  return squareForCoordinates(file, rank, size);
+}
+
+function finishBoardArrow(event) {
+  if (!boardArrowDrag || event.pointerId !== boardArrowDrag.pointerId) return;
+  const { from, to } = boardArrowDrag;
+  boardArrowDrag = null;
+  if (event.type !== 'pointercancel' && from && to) {
+    if (from === to) {
+      drawnArrows = [];
+    } else {
+      const index = drawnArrows.findIndex((arrow) => arrow.from === from && arrow.to === to);
+      if (index >= 0) drawnArrows.splice(index, 1);
+      else drawnArrows.push({ from, to });
+    }
+    arrowBoardFen = (tutorialDemoGame || game).fen();
+  }
+  renderBoardArrows();
+}
+
+boardElement.addEventListener('contextmenu', (event) => event.preventDefault());
+boardElement.addEventListener('pointerdown', (event) => {
+  if (event.button !== 2 || tutorialDemoGame) return;
+  const square = boardSquareFromPointer(event);
+  if (!square) return;
+  event.preventDefault();
+  boardArrowDrag = { from: square, to: square, pointerId: event.pointerId };
+  boardElement.setPointerCapture?.(event.pointerId);
+  renderBoardArrows();
+});
+boardElement.addEventListener('pointermove', (event) => {
+  if (!boardArrowDrag || event.pointerId !== boardArrowDrag.pointerId) return;
+  const square = boardSquareFromPointer(event);
+  if (!square || square === boardArrowDrag.to) return;
+  boardArrowDrag.to = square;
+  renderBoardArrows();
+});
+boardElement.addEventListener('pointerup', finishBoardArrow);
+boardElement.addEventListener('pointercancel', finishBoardArrow);
 
 function renderCapturedPieces() {
   const history = game.history({ verbose: true });
@@ -6360,7 +6478,13 @@ document.querySelector('#site-sidebar').addEventListener('click', (event) => {
   if (actionButton && !actionButton.disabled) runSidebarAction(actionButton.dataset.menuAction);
 });
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') closeSidebar();
+  if (event.key !== 'Escape') return;
+  closeSidebar();
+  if (drawnArrows.length || boardArrowDrag) {
+    drawnArrows = [];
+    boardArrowDrag = null;
+    renderBoardArrows();
+  }
 });
 
 function isCustomVariantActive() {
@@ -7528,6 +7652,9 @@ function markGameResult(soundEvent = 'draw', humanScore = null, termination = 'd
 }
 
 function startNewGame() {
+  drawnArrows = [];
+  boardArrowDrag = null;
+  arrowBoardFen = '';
   if (gameOverDialog.open) gameOverDialog.close();
   document.querySelector('#game-over-dock').hidden = true;
   if (resignConfirmDialog.open) resignConfirmDialog.close();

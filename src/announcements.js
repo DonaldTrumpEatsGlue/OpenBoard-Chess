@@ -2,6 +2,26 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-16-board-arrows',
+    date: 'December 16, 2026',
+    title: 'Draw arrows on the board',
+    changes: [
+      'Hold the right mouse button and drag from one square to another to draw an arrow.',
+      'Right-click without dragging or press Escape to clear all arrows.',
+      'Arrows work on every board size, follow the board flip, and clear when the position changes.',
+    ],
+  },
+  {
+    id: '2026-12-16-all-audio-used',
+    date: 'December 16, 2026',
+    title: 'Every Audio file now plays',
+    changes: [
+      'game-end.webm now plays for wins, losses, and draws.',
+      'Every file in the Audio folder is now used by a sound event.',
+      'Victory, defeat, and draw sounds are now available in Sound settings with preview buttons.',
+    ],
+  },
+  {
     id: '2026-12-16-move-grade-icons',
     date: 'December 16, 2026',
     title: 'New picture icons for move grades',

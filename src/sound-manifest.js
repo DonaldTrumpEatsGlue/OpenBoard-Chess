@@ -9,9 +9,9 @@ window.OpenboardSoundManifest = Object.freeze({
   'clock-warning': { label: 'Clock warning', source: './Audio/tenseconds.mp3', available: true },
   selection: { label: 'Piece selection', source: './Audio/premove.mp3', available: true },
   checkmate: { label: 'Checkmate', source: null, available: false, note: 'No dedicated checkmate sound was supplied.' },
-  victory: { label: 'Victory', source: './Audio/game-end.webm', available: false, note: 'game-end.webm could not be decoded by the browser.' },
-  defeat: { label: 'Defeat', source: './Audio/game-end.webm', available: false, note: 'game-end.webm could not be decoded by the browser.' },
-  draw: { label: 'Draw', source: './Audio/game-end.webm', available: false, note: 'game-end.webm could not be decoded by the browser.' },
+  victory: { label: 'Victory', source: './Audio/game-end.webm', available: true },
+  defeat: { label: 'Defeat', source: './Audio/game-end.webm', available: true },
+  draw: { label: 'Draw', source: './Audio/game-end.webm', available: true },
   'puzzle-success': { label: 'Puzzle success', source: null, available: false, note: 'No dedicated puzzle-success sound was supplied.' },
   'puzzle-failure': { label: 'Puzzle failure', source: null, available: false, note: 'No dedicated puzzle-failure sound was supplied.' },
 });
