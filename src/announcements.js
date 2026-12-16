@@ -2,6 +2,15 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-16-custom-pieces-in-move-review',
+    date: 'December 16, 2026',
+    title: 'Custom pieces stay in move review',
+    changes: [
+      'When you click a previous move to review it, the board now keeps your custom piece art and names.',
+      'Move review reads the custom pieces saved with that position, so older positions show the correct pieces.',
+    ],
+  },
+  {
     id: '2026-12-16-stockfish-move-review',
     date: 'December 16, 2026',
     title: 'Move grades now use Stockfish and Apex is rare',

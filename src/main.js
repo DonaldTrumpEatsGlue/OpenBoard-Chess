@@ -895,22 +895,31 @@ function configureStartingPosition() {
   }
 }
 
+function customPieceIdentity(customId) {
+  if (!customId) return null;
+  const definition = customPieceDefinition(customId);
+  if (!definition) return null;
+  return {
+    id: definition.id,
+    name: definition.name,
+    symbol: definition.symbol,
+    image: definition.image ?? definition.studio?.image,
+    images: isPieceImages(definition.images) ? definition.images : null,
+    projectile: Boolean(normalizeProjectileConfig(definition.studio?.projectile)),
+    infection: definition.studio?.infection === true,
+  };
+}
+
+// While a previous position is shown, the live custom piece map does not
+// describe it. Read the custom piece IDs saved with that position instead.
+function reviewCustomPieceAt(square) {
+  const pieceIds = reviewPly === null ? null : gamePositionSnapshots[reviewPly]?.pieceIds;
+  return customPieceIdentity(pieceIds?.[square]);
+}
+
 function customPieceAt(square) {
-  const customId = customPieceBySquare.get(square);
-  if (customId) {
-    const definition = customPieceDefinition(customId);
-    if (definition) {
-      return {
-        id: definition.id,
-        name: definition.name,
-        symbol: definition.symbol,
-        image: definition.image ?? definition.studio?.image,
-        images: isPieceImages(definition.images) ? definition.images : null,
-        projectile: Boolean(normalizeProjectileConfig(definition.studio?.projectile)),
-        infection: definition.studio?.infection === true,
-      };
-    }
-  }
+  const identity = customPieceIdentity(customPieceBySquare.get(square));
+  if (identity) return identity;
   const movement = customMovementBySquare.get(square);
   if (movement) {
     const piece = game.get(square);
@@ -1883,7 +1892,9 @@ function renderBoard() {
     cols.forEach((file, colIndex) => {
       const square = squareAt(rank, file, size);
       const piece = displayGame.get(square);
-      const customIdentity = piece && !tutorialDemoGame && !reviewing ? customPieceAt(square) : null;
+      const customIdentity = piece && !tutorialDemoGame
+        ? (reviewing ? reviewCustomPieceAt(square) : customPieceAt(square))
+        : null;
       const button = document.createElement('button');
       button.type = 'button';
       button.className = `square ${(rank + file) % 2 === 0 ? 'light' : 'dark'}`;
