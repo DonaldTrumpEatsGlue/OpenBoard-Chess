@@ -87,7 +87,7 @@ function projectileConfigFor(square) {
   if (customRules.projectiles?.enabled !== true) return null;
   const value = customDefinitionAt(square)?.studio?.projectile;
   if (!value || typeof value !== 'object' || value.enabled !== true) return null;
-  const types = ['arrow', 'bolt', 'cannonball', 'stone', 'flame', 'magic', 'arcane'];
+  const types = ['arrow', 'bolt', 'cannonball', 'stone', 'flame', 'magic', 'arcane', 'laser'];
   const modes = ['all', 'straight', 'diagonal', 'move', 'vectors'];
   const vectors = Array.isArray(value.vectors)
     ? value.vectors

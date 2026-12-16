@@ -1459,6 +1459,17 @@ body[data-interface-theme="light"] .academy-move-note { color: #344539 !importan
   background: radial-gradient(circle, #e7fbff 0%, #57d6ff 50%, #1f6fbf 100%);
   box-shadow: 0 0 14px 4px rgba(87, 214, 255, 0.4);
 }
+.projectile-laser {
+  width: 18px;
+  height: 8px;
+  margin: -4px 0 0 -9px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #fff1f1, #ff3b3b 55%, #b30000);
+  box-shadow: 0 0 16px 5px rgba(255, 59, 59, 0.65);
+}
+.projectile-impact.projectile-laser {
+  border-color: #ff5a5a;
+}
 .projectile-impact {
   position: absolute;
   z-index: 5;

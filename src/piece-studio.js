@@ -1,6 +1,6 @@
 (() => {
   const storageKey = 'openboard-piece-studio-v1';
-  const projectileTypes = ['arrow', 'bolt', 'cannonball', 'stone', 'flame', 'magic', 'arcane'];
+  const projectileTypes = ['arrow', 'bolt', 'cannonball', 'stone', 'flame', 'magic', 'arcane', 'laser'];
   const projectileDirectionModes = ['all', 'straight', 'diagonal', 'move', 'vectors'];
   const builtInPieces = [
     { id: 'standard-pawn', name: 'Pawn', symbol: '♙', description: 'Forward step; add diagonal capture vectors.', vectors: [{ dx: 0, dy: 1, mode: 'move' }, { dx: -1, dy: 1, mode: 'capture' }, { dx: 1, dy: 1, mode: 'capture' }], movementType: 'step', captureMode: 'both', range: 1, mirror: true, jump: false, royal: false, promotion: true },

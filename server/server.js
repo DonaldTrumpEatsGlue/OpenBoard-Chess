@@ -103,7 +103,7 @@ function roomBoardSize(room) {
   return room.boardSize || room.chess?.board().length || 8;
 }
 
-const projectileTypes = new Set(['arrow', 'bolt', 'cannonball', 'stone', 'flame', 'magic', 'arcane']);
+const projectileTypes = new Set(['arrow', 'bolt', 'cannonball', 'stone', 'flame', 'magic', 'arcane', 'laser']);
 const projectileDirectionModes = new Set(['all', 'straight', 'diagonal', 'move', 'vectors']);
 const serverPieceImagePattern = /^data:image\/(png|jpeg|webp|svg\+xml);base64,[a-z0-9+/=]+$/i;
 const serverPieceImageUrlPattern = /^https?:\/\/[^\s]+$/i;

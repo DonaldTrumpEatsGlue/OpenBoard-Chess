@@ -2,6 +2,15 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-16-robot-laser',
+    date: 'December 16, 2026',
+    title: 'Automaton laser eyes',
+    changes: [
+      'The Automaton now fires a laser from its eyes up to four squares in any direction.',
+      'Laser eyes are also available as a projectile type in the Piece Studio.',
+    ],
+  },
+  {
     id: '2026-12-16-bot-speed',
     date: 'December 16, 2026',
     title: 'Bots think at the same speed in Normal and Chaos Chess',

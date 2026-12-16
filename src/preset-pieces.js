@@ -182,9 +182,10 @@
     },
     {
       slug: 'automaton', name: 'Automaton', symbol: 'A', replaces: 'n',
-      description: 'A relentless machine: one square along ranks or files, and it never retreats.',
-      movement: 'One orthogonal step forward or sideways', ability: 'Steady short mover',
+      description: 'A relentless machine: one square along ranks or files, and it never retreats. Its laser eyes fire up to four squares in any direction.',
+      movement: 'One orthogonal step forward or sideways', ability: 'Laser eyes, 4 squares, all directions',
       vectors: [vector(1, 0), vector(-1, 0), vector(0, 1)], movementType: 'step', range: 1,
+      projectile: shot('laser', 4, 'all'),
     },
     {
       slug: 'clocktower', name: 'Clocktower', symbol: 'O', replaces: 'r',
