@@ -43,14 +43,15 @@
   ];
 
   const grades = {
-    best: { label: 'Best', icon: '⭐', description: 'The strongest move in this quick local position estimate.' },
-    excellent: { label: 'Excellent', icon: '👍', description: 'Very close to the top-scoring move in this quick local position estimate.' },
-    good: { label: 'Good', icon: '✅', description: 'A sound move; the local position estimate found a stronger option.' },
-    inaccuracy: { label: 'Inaccuracy', icon: '?!', description: 'This gives up a noticeable amount compared with the top estimated move.' },
-    mistake: { label: 'Mistake', icon: '⚠️', description: 'A serious opportunity was missed in the quick local position estimate.' },
-    blunder: { label: 'Blunder', icon: '❌', description: 'A major opportunity was missed in the quick local position estimate.' },
-    great: { label: 'Great', icon: '!', description: 'The top move stood out as a critical continuation in this quick local position estimate.' },
-    brilliant: { label: 'Brilliant', icon: '‼️', description: 'A sound, attacked-piece sacrifice was among the top moves in this quick local search.' },
+    masterpiece: { id: 'masterpiece', label: 'Masterpiece', icon: '💎', description: 'A material sacrifice that is also the only winning move in this quick local position estimate.' },
+    lifeline: { id: 'lifeline', label: 'Lifeline', icon: '🛟', description: 'The only defensive move that saves a drawn or lost position in this quick local position estimate.' },
+    apex: { id: 'apex', label: 'Apex', icon: '★', description: 'The top move in this quick local position estimate.' },
+    razor: { id: 'razor', label: 'Razor', icon: '⚡', description: 'A sharp move that keeps almost all of the winning chances (0% to 1.5% win chance lost).' },
+    steady: { id: 'steady', label: 'Steady', icon: '✔', description: 'A solid move that keeps the position (1.5% to 4.5% win chance lost).' },
+    drift: { id: 'drift', label: 'Drift', icon: '↘', description: 'A small loss of accuracy or tempo (4.5% to 9% win chance lost).' },
+    blindspot: { id: 'blindspot', label: 'Blindspot', icon: '👁', description: 'The opponent just made a serious error, but this move missed the winning reply.' },
+    stumble: { id: 'stumble', label: 'Stumble', icon: '⚠', description: 'A serious mistake that drops 9% to 18% win chance.' },
+    fatal: { id: 'fatal', label: 'Fatal', icon: '✖', description: 'A game-losing move that drops more than 18% win chance or allows forced mate.' },
   };
 
   function normalizeSan(san) {
@@ -141,28 +142,45 @@
     return 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * value)) - 1);
   }
 
-  function classifyMove({ loss = 0, bestGap = 0, soundSacrifice = false, scoreBefore = null, scoreAfter = null } = {}) {
+  function classifyMove({
+    loss = 0,
+    bestGap = 0,
+    soundSacrifice = false,
+    scoreBefore = null,
+    scoreAfter = null,
+    secondBestScore = null,
+    isTopMove = false,
+    sacrifice = false,
+    opponentBlundered = false,
+    forcedMateAllowed = false,
+  } = {}) {
     const cpLoss = Math.max(0, Number(loss) || 0);
-    const cpGap = Math.max(0, Number(bestGap) || 0);
-    if (soundSacrifice && cpLoss <= 25) return grades.brilliant;
-    if (cpGap >= 180 && cpLoss <= 20) return grades.great;
     if (Number.isFinite(scoreBefore) && Number.isFinite(scoreAfter)) {
-      // In an already winning position, losing some points does not change the
-      // result much. Grade by win-chance drop so those moves are not blunders.
-      const drop = Math.max(0, winPercentForCentipawns(scoreBefore) - winPercentForCentipawns(scoreAfter));
-      if (drop <= 1.5) return grades.best;
-      if (drop <= 4) return grades.excellent;
-      if (drop <= 10) return grades.good;
-      if (drop <= 16) return grades.inaccuracy;
-      if (drop <= 28) return grades.mistake;
-      return grades.blunder;
+      // Grade by win-chance drop so a move that stays winning is not a blunder.
+      const before = winPercentForCentipawns(scoreBefore);
+      const after = winPercentForCentipawns(scoreAfter);
+      const drop = Math.max(0, before - after);
+      const secondBest = Number.isFinite(secondBestScore) ? winPercentForCentipawns(secondBestScore) : null;
+      const soleBest = secondBest !== null && before - secondBest >= 15;
+      const soleSave = secondBest !== null && before - secondBest >= 12;
+      if (forcedMateAllowed || scoreAfter <= -99000) return grades.fatal;
+      if (opponentBlundered && before >= 65 && drop >= 9) return grades.blindspot;
+      if (sacrifice && soleBest && before >= 65 && drop <= 1.5) return grades.masterpiece;
+      if (before <= 50 && soleSave && drop <= 1.5) return grades.lifeline;
+      if (drop > 18) return grades.fatal;
+      if (isTopMove || drop <= 0.001) return grades.apex;
+      if (drop <= 1.5) return grades.razor;
+      if (drop <= 4.5) return grades.steady;
+      if (drop <= 9) return grades.drift;
+      return grades.stumble;
     }
-    if (cpLoss <= 10) return grades.best;
-    if (cpLoss <= 35) return grades.excellent;
-    if (cpLoss <= 90) return grades.good;
-    if (cpLoss <= 180) return grades.inaccuracy;
-    if (cpLoss <= 350) return grades.mistake;
-    return grades.blunder;
+    if (soundSacrifice && cpLoss <= 25) return grades.masterpiece;
+    if (cpLoss <= 10) return grades.apex;
+    if (cpLoss <= 35) return grades.razor;
+    if (cpLoss <= 90) return grades.steady;
+    if (cpLoss <= 180) return grades.drift;
+    if (cpLoss <= 350) return grades.stumble;
+    return grades.fatal;
   }
 
   function moveTheme(move) {

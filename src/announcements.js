@@ -2,6 +2,17 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-16-new-move-classifications',
+    date: 'December 16, 2026',
+    title: 'New move classification badges',
+    changes: [
+      'Move grades now use nine new badges: Apex, Razor, Steady, Drift, Stumble, Fatal, Masterpiece, Lifeline, and Blindspot.',
+      'The move list and the board now show the new badge icons for each grade.',
+      'Masterpiece marks a winning sacrifice, Lifeline marks the only move that saves the game, and Blindspot marks a missed win after an opponent error.',
+      'Grades still use the quick local search, not full Stockfish analysis.',
+    ],
+  },
+  {
     id: '2026-12-16-fair-grades-stronger-max-review',
     date: 'December 16, 2026',
     title: 'Fair move grades, a stronger MAX ENGINE, and move review',

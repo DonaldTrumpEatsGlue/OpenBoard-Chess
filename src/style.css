@@ -67,16 +67,18 @@ button { -webkit-tap-highlight-color: transparent; }
 }
 .move-grade-icon { display: inline-grid; width: 13px; height: 13px; flex: 0 0 13px; }
 .move-grade-icon img { display: block; width: 100%; height: 100%; }
-.board-grade { position: absolute; z-index: 4; top: 3%; right: 3%; display: grid; width: 27%; height: 27%; border-radius: 50%; overflow: hidden; box-shadow: 0 1px 4px #00000066; pointer-events: none; }
+.board-grade { position: absolute; z-index: 4; top: 3%; right: 3%; display: grid; width: 27%; height: 27%; pointer-events: none; }
 .board-grade img { display: block; width: 100%; height: 100%; }
 .move-grade-book { color: #c8e36a; }
-.move-grade-best { color: #a9d8ff; }
-.move-grade-excellent { color: #a8e0b0; }
-.move-grade-good { color: #c8e36a; }
-.move-grade-great { color: #ffd37b; }
-.move-grade-brilliant { color: #e6adff; }
-.move-grade-inaccuracy { color: #f2c276; }
-.move-grade-mistake, .move-grade-blunder { color: #ff9a8f; }
+.move-grade-masterpiece { color: #00d4c8; }
+.move-grade-lifeline { color: #4a7cff; }
+.move-grade-apex { color: #38b764; }
+.move-grade-razor { color: #7bc950; }
+.move-grade-steady { color: #6b9e78; }
+.move-grade-drift { color: #f2b824; }
+.move-grade-blindspot { color: #ff6b57; }
+.move-grade-stumble { color: #e67322; }
+.move-grade-fatal { color: #d62828; }
 
 .topbar { position: relative; height: 74px; padding: 0 clamp(20px, 5vw, 76px); display: flex; align-items: center; justify-content: space-between; gap: 20px; border-bottom: 1px solid #ffffff0e; }
 .menu-toggle { position: relative; z-index: 1001; display: grid; width: 36px; height: 36px; flex: 0 0 36px; place-items: center; border: 1px solid #ffffff16; border-radius: 8px; color: #eaf0e8; background: #ffffff08; font-size: 19px; cursor: pointer; }

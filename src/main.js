@@ -2929,6 +2929,29 @@ function standardQualityScores(candidates) {
   return scores;
 }
 
+function isMaterialSacrifice(move) {
+  const piece = game.get(move.from);
+  if (!piece) return false;
+  let captured = game.get(move.to);
+  if (!captured && piece.type === 'p' && move.from[0] !== move.to[0]) {
+    captured = game.get(`${move.to[0]}${move.from[1]}`);
+  }
+  const movedValue = pieceValues[piece.type] ?? 0;
+  const capturedValue = captured ? (pieceValues[captured.type] ?? 0) : 0;
+  if (movedValue <= capturedValue) return false;
+  if (typeof Chess === 'undefined') return false;
+  try {
+    const shadow = new Chess(game.fen());
+    const request = { from: move.from, to: move.to };
+    if (move.promotion) request.promotion = move.promotion;
+    if (!shadow.move(request)) return false;
+    return shadow.moves({ verbose: true })
+      .some((reply) => reply.captured && reply.to === move.to);
+  } catch (error) {
+    return false;
+  }
+}
+
 function analyzeMoveQuality(move) {
   const candidates = getLegalMoves();
   if (!candidates.length) return null;
@@ -2965,6 +2988,8 @@ function analyzeMoveQuality(move) {
   const nextBestScore = scores[1]?.score ?? bestScore;
   const chosenScore = scores.find((entry) => entry.key === chosenKey)?.score ?? bestScore;
   const loss = Math.max(0, bestScore - chosenScore);
+  const previousGrade = moveInsights[game.history().length - 1]?.grade ?? null;
+  const opponentBlundered = ['stumble', 'fatal', 'blindspot'].includes(previousGrade?.id ?? '');
   return {
     grade: window.OpenboardGameInsights.classifyMove({
       loss,
@@ -2972,6 +2997,11 @@ function analyzeMoveQuality(move) {
       soundSacrifice: false,
       scoreBefore: bestScore,
       scoreAfter: chosenScore,
+      secondBestScore: nextBestScore,
+      isTopMove: loss <= 0.5,
+      sacrifice: isMaterialSacrifice(move),
+      opponentBlundered,
+      forcedMateAllowed: chosenScore <= -99000,
     }),
     loss,
   };
