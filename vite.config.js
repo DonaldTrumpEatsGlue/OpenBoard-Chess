@@ -93,6 +93,7 @@ function stockfishFiles() {
         )),
         cp(resolve('node_modules/flag-icons/flags/4x3'), outputFlags, { recursive: true }),
         cp(resolve('pieces'), resolve('dist/pieces'), { recursive: true }),
+        cp(resolve('Classifications'), resolve('dist/Classifications'), { recursive: true }),
         copyFile(resolve('node_modules/flag-icons/LICENSE'), resolve('dist/flags/LICENSE')),
         readFile(resolve('node_modules/chess.js/chess.js'), 'utf8')
           .then((source) => writeFile(resolve(outputVendor, 'chess.js'), patchChessSource(source))),

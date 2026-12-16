@@ -65,6 +65,10 @@ button { -webkit-tap-highlight-color: transparent; }
   font-weight: 700;
   vertical-align: middle;
 }
+.move-grade-icon { display: inline-grid; width: 13px; height: 13px; flex: 0 0 13px; }
+.move-grade-icon img { display: block; width: 100%; height: 100%; }
+.board-grade { position: absolute; z-index: 4; top: 3%; right: 3%; display: grid; width: 27%; height: 27%; border-radius: 50%; overflow: hidden; box-shadow: 0 1px 4px #00000066; pointer-events: none; }
+.board-grade img { display: block; width: 100%; height: 100%; }
 .move-grade-book { color: #c8e36a; }
 .move-grade-best { color: #a9d8ff; }
 .move-grade-excellent { color: #a8e0b0; }

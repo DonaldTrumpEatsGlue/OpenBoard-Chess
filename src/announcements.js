@@ -2,6 +2,26 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-16-move-grade-icons',
+    date: 'December 16, 2026',
+    title: 'New picture icons for move grades',
+    changes: [
+      'The move list now uses the new picture icons for Book, Best, Excellent, Good, Great, Brilliant, Inaccuracy, Mistake, and Blunder.',
+      'The icon for the latest move now also shows on its square on the board.',
+      'Hover the icon on the board or in the move list to read why the move got that grade.',
+    ],
+  },
+  {
+    id: '2026-12-16-chaos-move-grades',
+    date: 'December 16, 2026',
+    title: 'Chaos Chess now shows move grades',
+    changes: [
+      'Move grades now appear in Chaos Chess, not only in Normal Chess.',
+      'Games with projectiles or custom rules also show the grades.',
+      'The grades use the same quick local estimate as Normal Chess.',
+    ],
+  },
+  {
     id: '2026-12-16-engine-color-guard',
     date: 'December 16, 2026',
     title: 'The engine only moves for the opponent',

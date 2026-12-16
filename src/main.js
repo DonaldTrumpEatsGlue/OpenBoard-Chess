@@ -1840,7 +1840,11 @@ function renderBoard() {
   const gameOver = tutorialDemoGame ? displayGame.game_over() : isGameOver();
   const currentCheck = tutorialDemoGame ? displayGame.in_check() : isCheck();
   const checkedKingSquares = tutorialDemoGame ? [] : variantKingSquaresInCheck(displayGame.turn());
-  const lastMoveTo = displayGame.history({ verbose: true }).at(-1)?.to;
+  const verboseHistory = displayGame.history({ verbose: true });
+  const lastMoveTo = verboseHistory.at(-1)?.to;
+  const boardGrade = !tutorialDemoGame && lastMoveTo
+    ? moveGradeFor(game.history(), game.history({ verbose: true }), game.history().length - 1)?.grade ?? null
+    : null;
   const selectedMoves = selectedSquare && !tutorialDemoGame && !fireMode
     ? (premoveWindow ? getPremoveMoves(selectedSquare) : getLegalMoves({ square: selectedSquare }))
     : [];
@@ -1897,6 +1901,8 @@ function renderBoard() {
         fileLabel.textContent = String.fromCharCode(97 + file);
         button.append(fileLabel);
       }
+      const squareGrade = lastMoveTo === square ? boardGrade : null;
+      if (squareGrade) button.classList.add('graded-move');
       if (lastMoveTo === square) button.classList.add('last-move');
       if (selectedSquare === square) button.classList.add('selected');
       if (!tutorialDemoGame && infectedSquares.has(square)) button.classList.add('infected');
@@ -1917,6 +1923,11 @@ function renderBoard() {
         dot.className = 'projectile-line-dot';
         dot.setAttribute('aria-hidden', 'true');
         button.append(dot);
+      }
+      if (squareGrade) {
+        const gradeBadge = createGradeIcon(squareGrade, 'board-grade');
+        gradeBadge.title = `${squareGrade.label}: ${squareGrade.description ?? ''}`.trim();
+        button.append(gradeBadge);
       }
       if (piece) {
         button.append(createPieceElement(piece, customIdentity));
@@ -2546,22 +2557,46 @@ function renderMoves() {
   moveListElement.scrollTop = moveListElement.scrollHeight;
 }
 
+function gradeIconUrl(label) {
+  const name = String(label).toLowerCase().replace(/[^a-z]/g, '');
+  return new URL(`./Classifications/svg/${name}.svg`, document.baseURI).href;
+}
+
+function createGradeIcon(grade, className) {
+  const badge = document.createElement('span');
+  badge.className = className;
+  const icon = document.createElement('img');
+  icon.src = gradeIconUrl(grade.label);
+  icon.alt = '';
+  icon.setAttribute('aria-hidden', 'true');
+  badge.append(icon);
+  return badge;
+}
+
+function moveGradeFor(history, verboseHistory, ply) {
+  const context = window.OpenboardGameInsights.getMoveContext(history, ply, verboseHistory[ply]);
+  const annotation = moveInsights[ply];
+  const grade = context.book
+    ? { label: 'Book', icon: '📖', description: context.bookTheme ?? 'A recognized move in a standard opening line.' }
+    : annotation?.grade;
+  return { grade: grade ?? null, detail: annotation?.detail ?? grade?.description ?? '' };
+}
+
 function renderMoveCell(history, verboseHistory, ply) {
   const cell = document.createElement('span');
   if (!history[ply]) return cell;
   const san = document.createElement('span');
   san.textContent = history[ply];
   cell.append(san);
-  const context = window.OpenboardGameInsights.getMoveContext(history, ply, verboseHistory[ply]);
-  const annotation = moveInsights[ply];
-  const grade = context.book
-    ? { label: 'Book', icon: '📖', description: context.bookTheme ?? 'A recognized move in a standard opening line.' }
-    : annotation?.grade;
+  const { grade, detail } = moveGradeFor(history, verboseHistory, ply);
   if (!grade) return cell;
   const badge = document.createElement('span');
   badge.className = `move-grade move-grade-${grade.label.toLowerCase().replaceAll(' ', '-')}`;
-  badge.textContent = `${grade.icon} ${grade.label}`;
-  badge.title = annotation?.detail ?? grade.description;
+  badge.title = detail;
+  badge.append(createGradeIcon(grade, 'move-grade-icon'));
+  const label = document.createElement('span');
+  label.textContent = grade.label;
+  badge.append(label);
   cell.append(badge);
   return cell;
 }
@@ -2588,8 +2623,6 @@ function updateGameInsights(history = game.history()) {
 }
 
 function analyzeMoveQuality(move) {
-  if (isCustomVariantActive()) return null;
-  const mover = game.turn();
   const candidates = getLegalMoves();
   const scores = candidates.map((candidate) => ({
     candidate,
@@ -2620,7 +2653,7 @@ function estimateMoveImpact(move, plyCount) {
   const capturedSquare = move.flags.includes('e') ? enPassantCapturedSquare(move) : move.to;
   const capturedPiece = game.get(capturedSquare);
   const moverSign = piece.color === 'w' ? 1 : -1;
-  const materialAndPositionChange = piecePositionValue(promotion, move.to, plyCount)
+  const materialAndPositionChange = piecePositionValue(promotion, move.to, plyCount, move.promotion ? null : move.from)
     - piecePositionValue(piece, move.from, plyCount - 1)
     + (capturedPiece ? pieceValues[capturedPiece.type] : 0);
   const checkBonus = move.san?.includes('+') || move.san?.includes('#') ? 40 : 0;
@@ -2636,7 +2669,7 @@ function recordMoveInsight(move, quality) {
     : quality?.grade ?? null;
   const detail = context.book
     ? `${context.bookName}: ${context.bookTheme}`
-    : `${context.theme.replace(/[.!?]+$/, '')}. ${grade?.description ?? 'Move grades are unavailable for custom movement variants.'}`;
+    : `${context.theme.replace(/[.!?]+$/, '')}. ${grade?.description ?? 'No quick estimate is available for this move.'}`;
   moveInsights[ply] = { color: move.color, san: move.san, grade, detail };
 }
 
@@ -2935,13 +2968,13 @@ function evaluateMaterialPosition() {
   return score;
 }
 
-function piecePositionValue(piece, square, plyCount) {
+function piecePositionValue(piece, square, plyCount, identitySquare = square) {
   const boardSize = activeBoardSize || game.board().length;
   const { file, rank } = squareCoordinates(square);
   const row = boardSize - rank;
   const col = file;
-  const movementIdentity = customMovementBySquare.get(square);
-  const customDefinition = customPieceDefinition(customPieceBySquare.get(square));
+  const movementIdentity = identitySquare ? customMovementBySquare.get(identitySquare) : null;
+  const customDefinition = identitySquare ? customPieceDefinition(customPieceBySquare.get(identitySquare)) : null;
   const originalType = customDefinition?.replaces ?? movementIdentity?.original ?? piece.type;
   const advancement = piece.color === 'w' ? boardSize - 2 - row : row - 1;
   const center = (boardSize - 1) / 2;
