@@ -67,8 +67,8 @@ test('marks only moves that continue a recognized book line', () => {
 
 test('classifies move quality conservatively from centipawn loss', () => {
   assert.equal(insights.classifyMove({ loss: 0 }).label, 'Apex');
-  assert.equal(insights.classifyMove({ loss: 25 }).label, 'Razor');
-  assert.equal(insights.classifyMove({ loss: 70 }).label, 'Steady');
+  assert.equal(insights.classifyMove({ loss: 25 }).label, 'Apex');
+  assert.equal(insights.classifyMove({ loss: 70 }).label, 'Apex');
   assert.equal(insights.classifyMove({ loss: 250 }).label, 'Stumble');
   assert.equal(insights.classifyMove({ loss: 400 }).label, 'Fatal');
   assert.equal(insights.classifyMove({ loss: 10, soundSacrifice: true }).label, 'Masterpiece');
@@ -76,9 +76,12 @@ test('classifies move quality conservatively from centipawn loss', () => {
 
 test('uses the new win-chance classifications and special badges', () => {
   assert.equal(insights.classifyMove({ loss: 0, scoreBefore: 100, scoreAfter: 100, isTopMove: true }).label, 'Apex');
-  assert.equal(insights.classifyMove({ loss: 10, scoreBefore: 300, scoreAfter: 280 }).label, 'Razor');
-  assert.equal(insights.classifyMove({ loss: 50, scoreBefore: 300, scoreAfter: 250 }).label, 'Steady');
-  assert.equal(insights.classifyMove({ loss: 70, scoreBefore: 300, scoreAfter: 230 }).label, 'Drift');
+  assert.equal(insights.classifyMove({ loss: 10, scoreBefore: 300, scoreAfter: 280 }).label, 'Apex');
+  assert.equal(insights.classifyMove({ loss: 50, scoreBefore: 300, scoreAfter: 250 }).label, 'Apex');
+  assert.equal(insights.classifyMove({ loss: 70, scoreBefore: 300, scoreAfter: 230 }).label, 'Apex');
+  for (const removed of ['Razor', 'Steady', 'Drift']) {
+    assert.notEqual(insights.classifyMove({ loss: 50, scoreBefore: 300, scoreAfter: 250 }).label, removed);
+  }
   assert.equal(insights.classifyMove({ loss: 220, scoreBefore: 300, scoreAfter: 80 }).label, 'Stumble');
   assert.equal(insights.classifyMove({ loss: 400, scoreBefore: 300, scoreAfter: -100 }).label, 'Fatal');
   assert.equal(insights.classifyMove({ loss: 0, scoreBefore: 0, scoreAfter: 0, secondBestScore: -400, isTopMove: true }).label, 'Lifeline');
@@ -88,7 +91,7 @@ test('uses the new win-chance classifications and special badges', () => {
 });
 
 test('has an SVG icon for every new grade and only existing PNG sprites', async () => {
-  const names = ['masterpiece', 'lifeline', 'apex', 'razor', 'steady', 'drift', 'blindspot', 'stumble', 'fatal', 'book'];
+  const names = ['masterpiece', 'lifeline', 'apex', 'blindspot', 'stumble', 'fatal', 'book'];
   for (const name of names) {
     await access(new URL(`../Classifications/svg/${name}.svg`, import.meta.url));
     try {

@@ -45,10 +45,7 @@
   const grades = {
     masterpiece: { id: 'masterpiece', label: 'Masterpiece', icon: '💎', description: 'A material sacrifice that is also the only winning move in this quick local position estimate.' },
     lifeline: { id: 'lifeline', label: 'Lifeline', icon: '🛟', description: 'The only defensive move that saves a drawn or lost position in this quick local position estimate.' },
-    apex: { id: 'apex', label: 'Apex', icon: '★', description: 'The top move in this quick local position estimate.' },
-    razor: { id: 'razor', label: 'Razor', icon: '⚡', description: 'A sharp move that keeps almost all of the winning chances (0% to 1.5% win chance lost).' },
-    steady: { id: 'steady', label: 'Steady', icon: '✔', description: 'A solid move that keeps the position (1.5% to 4.5% win chance lost).' },
-    drift: { id: 'drift', label: 'Drift', icon: '↘', description: 'A small loss of accuracy or tempo (4.5% to 9% win chance lost).' },
+    apex: { id: 'apex', label: 'Apex', icon: '★', description: 'The top move, or a sound move that keeps almost all of the winning chances (0% to 9% win chance lost), in this quick local position estimate.' },
     blindspot: { id: 'blindspot', label: 'Blindspot', icon: '👁', description: 'The opponent just made a serious error, but this move missed the winning reply.' },
     stumble: { id: 'stumble', label: 'Stumble', icon: '⚠', description: 'A serious mistake that drops 9% to 18% win chance.' },
     fatal: { id: 'fatal', label: 'Fatal', icon: '✖', description: 'A game-losing move that drops more than 18% win chance or allows forced mate.' },
@@ -168,17 +165,11 @@
       if (sacrifice && soleBest && before >= 65 && drop <= 1.5) return grades.masterpiece;
       if (before <= 50 && soleSave && drop <= 1.5) return grades.lifeline;
       if (drop > 18) return grades.fatal;
-      if (isTopMove || drop <= 0.001) return grades.apex;
-      if (drop <= 1.5) return grades.razor;
-      if (drop <= 4.5) return grades.steady;
-      if (drop <= 9) return grades.drift;
+      if (isTopMove || drop <= 9) return grades.apex;
       return grades.stumble;
     }
     if (soundSacrifice && cpLoss <= 25) return grades.masterpiece;
-    if (cpLoss <= 10) return grades.apex;
-    if (cpLoss <= 35) return grades.razor;
-    if (cpLoss <= 90) return grades.steady;
-    if (cpLoss <= 180) return grades.drift;
+    if (cpLoss <= 180) return grades.apex;
     if (cpLoss <= 350) return grades.stumble;
     return grades.fatal;
   }

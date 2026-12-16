@@ -17,29 +17,8 @@
     "id": "apex",
     "label": "Apex",
     "color": "#38b764",
-    "winLossMax": 0.0,
-    "trigger": "Exact #1 Stockfish principal variation move"
-  },
-  {
-    "id": "razor",
-    "label": "Razor",
-    "color": "#7bc950",
-    "winLossMax": 1.5,
-    "trigger": "High-accuracy tactical move within 0% - 1.5% Win% loss"
-  },
-  {
-    "id": "steady",
-    "label": "Steady",
-    "color": "#6b9e78",
-    "winLossMax": 4.5,
-    "trigger": "Solid positional move within 1.5% - 4.5% Win% loss"
-  },
-  {
-    "id": "drift",
-    "label": "Drift",
-    "color": "#f2b824",
     "winLossMax": 9.0,
-    "trigger": "Minor inaccuracy / tempo loss (4.5% - 9.0% Win% loss)"
+    "trigger": "Top move or sound move that keeps almost all of the winning chances (0% - 9.0% Win% loss) in the quick local estimate"
   },
   {
     "id": "blindspot",

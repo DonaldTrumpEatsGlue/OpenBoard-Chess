@@ -2,6 +2,16 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-16-remove-duplicate-grades',
+    date: 'December 16, 2026',
+    title: 'Razor, Steady, and Drift badges removed',
+    changes: [
+      'Move grades now use Apex, Stumble, Fatal, Masterpiece, Lifeline, Blindspot, and Book.',
+      'Apex now covers the top move and every sound move that keeps almost all of the winning chances (0% to 9% win chance lost).',
+      'The duplicate Razor, Steady, and Drift icons are deleted.',
+    ],
+  },
+  {
     id: '2026-12-16-all-badge-icons-used',
     date: 'December 16, 2026',
     title: 'All new badge icons are now in use',
