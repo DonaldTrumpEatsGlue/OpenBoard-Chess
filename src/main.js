@@ -909,6 +909,7 @@ function customPieceAt(square) {
     const piece = game.get(square);
     return {
       name: `${movement.movements.map(pieceMovementName).join(' + ')}-moving ${pieceMovementName(movement.original).toLowerCase()}`,
+      original: movement.original,
       symbol: pieceTheme.symbols[piece.color][movement.original],
     };
   }
@@ -920,7 +921,7 @@ function pieceMovementName(type) {
 }
 
 function pieceAssetFor(piece, customIdentity) {
-  if (customIdentity?.symbol || pieceSetSelect.value !== 'supplied') return null;
+  if (customIdentity?.symbol && !customIdentity?.original) return null;
   const identity = `${customIdentity?.name ?? ''} ${customIdentity?.id ?? ''}`.toLowerCase().replace(/[^a-z0-9]/g, '');
   const aliases = {
     archbis: ['archbis', 'archbishop'],
@@ -938,7 +939,8 @@ function pieceAssetFor(piece, customIdentity) {
     .filter((name) => !['king', 'queen', 'rook', 'bishop', 'knight', 'pawn'].includes(name))
     .find((name) => (aliases[name] ?? [name]).some((alias) => identity.includes(alias)));
   if (customAsset) return customAsset;
-  return ({ k: 'king', q: 'queen', r: 'rook', b: 'bishop', n: 'knight', p: 'pawn' })[piece.type] ?? null;
+  const baseType = customIdentity?.original ?? piece.type;
+  return ({ k: 'king', q: 'queen', r: 'rook', b: 'bishop', n: 'knight', p: 'pawn' })[baseType] ?? null;
 }
 
 const presetImagePattern = /^\.?\/?(pieces\/(?:presets|White|Black)\/)[A-Za-z0-9_-]+\.png(?:\?v=\d+)?$/;
@@ -8861,7 +8863,6 @@ function positionEditorCastlingSupports(right) {
 
 function renderPositionEditor() {
   const boardElement = document.querySelector('#position-editor-board');
-  const symbols = window.OpenboardPositionSetup.symbols();
   const editorSize = positionEditorSize();
   const displayRows = [...Array(editorSize).keys()];
   const displayFiles = [...Array(editorSize).keys()];
@@ -8888,29 +8889,7 @@ function renderPositionEditor() {
       button.classList.toggle('selected', positionEditorSource === square);
       button.draggable = Boolean(piece);
       if (piece) {
-        const image = customDefinition?.image;
-        if (isPieceImageValue(image)) {
-          const picture = document.createElement('img');
-          picture.className = `position-piece-image piece-image ${piece.color === 'w' ? 'white-piece' : 'black-piece'}`;
-          picture.src = image;
-          picture.alt = '';
-          picture.draggable = false;
-          containEditorPieceImage(button, picture);
-          picture.addEventListener('error', () => {
-            const symbol = document.createElement('span');
-            symbol.className = piece.color === 'w' ? 'white-piece' : 'black-piece';
-            symbol.style.fontFamily = pieceTheme.fontFamily;
-            symbol.textContent = customDefinition?.symbol ?? symbols[piece.color][piece.type];
-            picture.replaceWith(symbol);
-          }, { once: true });
-          button.append(picture);
-        } else {
-          const symbol = document.createElement('span');
-          symbol.className = piece.color === 'w' ? 'white-piece' : 'black-piece';
-          symbol.style.fontFamily = pieceTheme.fontFamily;
-          symbol.textContent = customDefinition?.symbol ?? symbols[piece.color][piece.type];
-          button.append(symbol);
-        }
+        button.append(createPieceElement(piece, customDefinition, 'position-piece-image'));
       }
       button.addEventListener('click', () => handlePositionEditorSquare(square));
       button.addEventListener('dragstart', (event) => {
@@ -9013,14 +8992,13 @@ function movePositionEditorPiece(from, to) {
 
 function renderPositionEditorPalette() {
   const palette = document.querySelector('#position-piece-palette');
-  const symbols = window.OpenboardPositionSetup.symbols();
   palette.replaceChildren();
   for (const color of ['w', 'b']) {
     for (const type of window.OpenboardPositionSetup.types) {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'position-piece-option';
-      button.textContent = symbols[color][type];
+      button.append(createPieceElement({ type, color }, null, 'position-piece-image'));
       button.title = `${color === 'w' ? 'White' : 'Black'} ${type}`;
       button.setAttribute('aria-label', button.title);
       button.setAttribute('aria-pressed', String(!positionEditorTool?.customId
@@ -9383,7 +9361,7 @@ function loadPreferences() {
   if (saved.color === 'b' || saved.color === 'w') playerColor = saved.color;
   if (['0', '60', '180', '300', '600'].includes(String(saved.clock))) timeControlSelect.value = String(saved.clock);
   if (['classic', 'blue', 'walnut'].includes(saved.theme)) boardThemeSelect.value = saved.theme;
-  if (['classic', 'supplied'].includes(saved.pieceSet)) pieceSetSelect.value = saved.pieceSet;
+  if (saved.pieceSet === 'supplied') pieceSetSelect.value = saved.pieceSet;
   if (['dark', 'light'].includes(saved.interfaceTheme)) interfaceThemeSelect.value = saved.interfaceTheme;
   if (typeof saved.selectedStartingFen === 'string' && saved.selectedStartingFen.length <= 512) {
     const errors = window.OpenboardPositionSetup.validateFen(Chess, saved.selectedStartingFen);

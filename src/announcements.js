@@ -2,6 +2,19 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-16-piece-images',
+    date: 'December 16, 2026',
+    title: 'Original pieces use the piece images',
+    changes: [
+      'The king, queen, rook, bishop, knight, and pawn now use the White and Black piece images in Normal Chess and Chaos Chess.',
+      'Customize Board now shows the same piece images for the original pieces on the board and in the piece palette.',
+      'The piece design menu now defaults to Openboard pieces.',
+      'The online lobby maker now has a Chess type / Game mode selector.',
+      'Game controls now sit below the board for easier use on desktop and mobile.',
+      'A new board size slider goes from 35% to 200%, with an auto-fit option for the window and stream layouts.',
+    ],
+  },
+  {
     id: '2026-12-15-announcements',
     date: 'December 15, 2026',
     title: 'Announcements tab and update popup',

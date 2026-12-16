@@ -612,7 +612,7 @@ body[data-interface-theme="light"] .history-replay-move:hover, body[data-interfa
 .position-custom-piece-section, .position-studio-piece-section { display: grid; gap: 6px; }
 .position-custom-piece-section h4 { margin: 0; color: var(--muted); font-size: 9px; }
 .position-custom-piece-option { font-size: clamp(16px, 2.4vw, 25px); }
-.position-piece-image { display: block; width: 100%; height: 100%; max-width: 100%; max-height: 100%; object-fit: contain; pointer-events: none; }
+.position-piece-image { display: block; width: 100%; height: 100%; max-width: 100%; max-height: 100%; box-sizing: border-box; object-fit: contain; pointer-events: none; }
 .custom-piece-image-thumb { display: block; width: 100%; height: 100%; max-width: 100%; max-height: 100%; object-fit: contain; }
 .position-piece-option { position: relative; display: grid; min-width: 0; aspect-ratio: 1; place-items: center; overflow: hidden; padding: 0; border: 1px solid #ffffff18; border-radius: 7px; color: #eaf0e8; background: #ffffff08; font-size: clamp(22px, 3vw, 31px); cursor: pointer; }
 .position-piece-option[aria-pressed="true"] { border-color: var(--lime); background: #c8e36a1c; box-shadow: 0 0 0 1px var(--lime); }
