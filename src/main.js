@@ -1,6 +1,10 @@
 let game = typeof Chess === 'undefined' ? null : new Chess();
 let activeBoardSize = 8;
 const boardElement = document.querySelector('#board');
+const evalWrap = document.querySelector('#eval-wrap');
+const evalBar = document.querySelector('#eval-bar');
+const evalFill = document.querySelector('#eval-fill');
+const evalValue = document.querySelector('#eval-value');
 const moveListElement = document.querySelector('#move-list');
 const gameMessage = document.querySelector('#game-message');
 const difficultySelect = document.querySelector('#difficulty');
@@ -1840,6 +1844,48 @@ function squareAt(row, col, size = game.board().length) {
   return `${String.fromCharCode(97 + col)}${size - row}`;
 }
 
+function materialEvalWhite(displayGame) {
+  let score = 0;
+  const boardData = Array.isArray(displayGame.squares) ? displayGame.squares : displayGame.board();
+  const size = boardData.length;
+  for (let row = 0; row < size; row += 1) {
+    for (let col = 0; col < size; col += 1) {
+      const piece = boardData[row]?.[col];
+      if (!piece) continue;
+      score += (piece.color === 'w' ? 1 : -1) * (pieceValues[piece.type] ?? 0);
+    }
+  }
+  return score;
+}
+
+function updateEvalBar() {
+  if (!evalWrap || !evalBar || !evalFill || !evalValue) return;
+  evalWrap.hidden = Boolean(tutorialDemoGame);
+  if (tutorialDemoGame) return;
+  const reviewing = Boolean(reviewGame);
+  const displayGame = reviewGame || game;
+  const ply = reviewing ? reviewPly : game.history().length;
+  const insight = ply > 0 ? moveInsights[ply - 1] : null;
+  let score = Number.isFinite(insight?.evalWhite) ? insight.evalWhite : materialEvalWhite(displayGame);
+  if (typeof displayGame.in_checkmate === 'function' && displayGame.in_checkmate()) {
+    score = displayGame.turn() === 'w' ? -100000 : 100000;
+  }
+  const whiteChance = window.OpenboardGameInsights.winPercentForCentipawns(score);
+  evalFill.style.height = `${Math.max(2, Math.min(98, whiteChance)).toFixed(1)}%`;
+  evalWrap.classList.toggle('eval-flipped', flipped);
+  let label;
+  if (score >= 99000) label = '+M';
+  else if (score <= -99000) label = '-M';
+  else {
+    const pawns = score / 100;
+    label = `${pawns > 0 ? '+' : ''}${pawns.toFixed(1)}`;
+  }
+  evalValue.textContent = label;
+  evalBar.setAttribute('aria-valuenow', String(Math.round(whiteChance)));
+  evalBar.setAttribute('aria-valuetext', label);
+  evalWrap.title = `Evaluation: ${label}. White win chance: ${Math.round(whiteChance)}%.`;
+}
+
 function renderBoard() {
   if (reviewGame && (reviewPly === null || reviewPly >= game.history().length
     || !gamePositionSnapshots[reviewPly])) {
@@ -2016,6 +2062,7 @@ function renderBoard() {
       || (!canFireHere && !anyOwnProjectilePiece()));
   }
   renderBoardArrows();
+  updateEvalBar();
 }
 
 function displayCenterForSquare(square, size) {
@@ -3273,12 +3320,14 @@ async function gradeMoveWithStockfish(engine, { ply, fenBefore, move, generation
     ...current,
     grade,
     detail: `${theme ? `${theme}. ` : ''}${grade.description}`,
+    evalWhite: applied.color === 'w' ? scoreAfter : -scoreAfter,
   };
   refreshMoveGradeDisplay(ply);
 }
 
 function refreshMoveGradeDisplay(ply) {
   renderMoves();
+  updateEvalBar();
   if (ply !== game.history().length - 1) return;
   const badge = document.querySelector('.board-grade');
   const grade = moveGradeFor(game.history(), game.history({ verbose: true }), ply)?.grade;
@@ -3992,7 +4041,7 @@ function applyFallbackMove(bot, token) {
   }
   const maxDepth = activeBoardSize >= 16 ? 1 : activeBoardSize >= 12 ? 2 : 3;
   const fallbackDepth = Math.max(1, Math.min(bot.depth, maxDepth));
-  if (activeBoardSize === 8) {
+  if (activeBoardSize >= 8) {
     let worker;
     try {
       worker = new Worker(new URL('./src/variant-engine-worker.js', document.baseURI));
@@ -4007,8 +4056,14 @@ function applyFallbackMove(bot, token) {
     const budget = botSearchBudget(bot);
     const botElo = budget.elo;
     const workerDepth = budget.depth;
-    const workerThinkMs = budget.thinkMs;
-    const workerMaxNodes = budget.maxNodes;
+    // Large custom boards have many more pieces than 8x8, so MAX ENGINE
+    // gets extra search time there while the search still stops at the cap.
+    const workerThinkMs = activeBoardSize > 8 && bot.unrestricted === true
+      ? Math.max(budget.thinkMs, 10000)
+      : budget.thinkMs;
+    const workerMaxNodes = activeBoardSize > 8
+      ? Math.max(budget.maxNodes, 300000)
+      : budget.maxNodes;
 
     const stopWorker = () => {
       clearActiveWorkerWatchdog();
@@ -4081,11 +4136,19 @@ function applyFallbackMove(bot, token) {
         return;
       }
       stopWorker();
-      const move = {
-        from: data.move.slice(0, 2),
-        to: data.move.slice(2, 4),
-        ...(data.move.length > 4 ? { promotion: data.move[4] } : {}),
-      };
+      // Large-board squares can have two-digit ranks (for example j10), so use
+      // the explicit from/to fields when the worker sends them.
+      const move = data.from && data.to
+        ? {
+            from: data.from,
+            to: data.to,
+            ...(data.promotion ? { promotion: data.promotion } : {}),
+          }
+        : {
+            from: data.move.slice(0, 2),
+            to: data.move.slice(2, 4),
+            ...(data.move.length > 4 ? { promotion: data.move[4] } : {}),
+          };
       if (data.shot === true) {
         if (botFireProjectile({ from: move.from, to: move.to, shot: true })) return;
         failWorker(new Error('The local engine chose a projectile that the game rejected.'));
@@ -4116,6 +4179,8 @@ function applyFallbackMove(bot, token) {
         command: 'search',
         id: token,
         fen: game.fen(),
+        boardSize: activeBoardSize,
+        pawnStartRows: activeBoardSize > 8 ? game.pawnStartRows : undefined,
         customRules,
         customMovementBySquare: [...customMovementBySquare],
         customPieceBySquare: [...customPieceBySquare],

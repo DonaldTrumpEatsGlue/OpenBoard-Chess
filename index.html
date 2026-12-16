@@ -125,6 +125,12 @@
             <strong id="board-spectator-count-label">0 spectators</strong>
           </div>
           <div class="board-frame">
+            <div class="eval-wrap" id="eval-wrap">
+              <div class="eval-track" id="eval-bar" role="meter" aria-label="Position evaluation" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+                <div class="eval-fill" id="eval-fill"></div>
+              </div>
+              <span class="eval-value" id="eval-value">0.0</span>
+            </div>
             <div class="board" id="board" role="grid" aria-label="Chess board"></div>
           </div>
 
@@ -1059,7 +1065,7 @@
     <script defer src="./src/profile-utils.js?v=1"></script>
     <script defer src="./src/position-setup.js?v=1"></script>
     <script defer src="./src/premove-moves.js?v=2"></script>
-    <script defer src="./src/announcements.js?v=19"></script>
-    <script defer src="./src/main.js?v=133"></script>
+    <script defer src="./src/announcements.js?v=21"></script>
+    <script defer src="./src/main.js?v=135"></script>
   </body>
 </html>

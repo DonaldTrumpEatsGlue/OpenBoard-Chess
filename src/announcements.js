@@ -2,6 +2,18 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-16-chaos-max-engine-search',
+    date: 'December 16, 2026',
+    title: 'MAX ENGINE now searches properly on large custom boards',
+    changes: [
+      'Before this fix, bots on large boards (Chaos Chess 18x18 and other boards over 8x8) used a quick one-move guess instead of a real search.',
+      'Bots on large boards now run a full rules-aware search in a background worker, like the 8x8 variant engine.',
+      'The search sees recaptures, checks, and mate threats, so MAX ENGINE no longer gives away pieces in the opening.',
+      'MAX ENGINE now gets more search time on large boards. Other bots keep their normal search budget.',
+      'A new evaluation bar beside the board shows who is ahead. It uses Stockfish in standard chess and a quick material estimate in custom games.',
+    ],
+  },
+  {
     id: '2026-12-16-custom-pieces-in-move-review',
     date: 'December 16, 2026',
     title: 'Custom pieces stay in move review',

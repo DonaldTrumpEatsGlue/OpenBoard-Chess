@@ -1,7 +1,10 @@
 importScripts('../vendor/chess.js');
+importScripts('./large-board-chess.js');
 
 const pieceValues = { p: 100, n: 320, b: 335, r: 500, q: 900, k: 0 };
 let game;
+let gameSize = 8;
+let largeBoard = false;
 let customRules;
 let customMovementBySquare;
 let customPieceBySquare;
@@ -12,7 +15,123 @@ let nodes;
 let timedOut;
 
 function squareAt(row, col) {
-  return `${String.fromCharCode(97 + col)}${8 - row}`;
+  return `${String.fromCharCode(97 + col)}${gameSize - row}`;
+}
+
+function boardGrid() {
+  return largeBoard ? game.squares : game.board();
+}
+
+function studioForEngine(definition) {
+  const studio = definition?.studio;
+  if (!studio) return null;
+  const vectors = studio.movementType === 'compound' && Array.isArray(studio.parts)
+    ? studio.parts.flatMap((part) => part.vectors ?? [])
+    : studio.vectors ?? [];
+  const forwardStep = vectors.some((vector) => vector.dx === 0 && vector.dy === 1
+    && (vector.mode ?? studio.captureMode ?? 'both') !== 'capture');
+  const pawnStep = studio.promotion === true
+    || (definition.replaces === 'p' && forwardStep);
+  return pawnStep ? { ...studio, pawnStep: true } : studio;
+}
+
+const studioAttackSpecCache = new WeakMap();
+
+function studioAttackSpec(definition, color) {
+  const studio = definition?.studio;
+  if (!studio) return null;
+  let cached = studioAttackSpecCache.get(studio);
+  if (!cached) {
+    const steps = new Set();
+    const slides = new Map();
+    const parts = Array.isArray(studio.parts) && studio.parts.length
+      ? studio.parts
+      : [{ movementType: studio.movementType, range: studio.range, vectors: studio.vectors, jump: studio.jump }];
+    for (const part of parts) {
+      const slide = part.movementType === 'slide';
+      for (const vector of part.vectors ?? []) {
+        const mode = vector.mode ?? studio.captureMode ?? 'both';
+        if (mode === 'move') continue;
+        let dx = vector.dx;
+        let dy = vector.dy;
+        const jump = part.jump === true || studio.jump === true;
+        if (slide) {
+          let a = Math.abs(dx);
+          let b = Math.abs(dy);
+          while (b) [a, b] = [b, a % b];
+          const divisor = a || 1;
+          dx /= divisor;
+          dy /= divisor;
+          const key = `${dx},${-dy}`;
+          const existing = slides.get(key);
+          slides.set(key, {
+            range: Math.max(part.range, existing?.range ?? 1),
+            jump,
+          });
+        } else {
+          steps.add(`${dx},${-dy}`);
+        }
+      }
+    }
+    cached = { white: { steps, slides }, black: null };
+    studioAttackSpecCache.set(studio, cached);
+  }
+  if (color === 'w') return cached.white;
+  if (!cached.black) {
+    const mirror = studio.mirror === true ? -1 : 1;
+    if (mirror === 1) {
+      cached.black = cached.white;
+    } else {
+      const steps = new Set();
+      const slides = new Map();
+      for (const key of cached.white.steps) {
+        const [dx, rowStep] = key.split(',').map(Number);
+        steps.add(`${dx},${-rowStep}`);
+      }
+      for (const [key, value] of cached.white.slides) {
+        const [dx, rowStep] = key.split(',').map(Number);
+        const nextKey = `${dx},${-rowStep}`;
+        const existing = slides.get(nextKey);
+        slides.set(nextKey, {
+          range: Math.max(value.range, existing?.range ?? 1),
+          jump: value.jump,
+        });
+      }
+      cached.black = { steps, slides };
+    }
+  }
+  return cached.black;
+}
+
+function studioPieceAttacks(definition, piece, fromRow, fromCol, targetRow, targetCol, board) {
+  const spec = studioAttackSpec(definition, piece.color);
+  if (!spec) return false;
+  const dc = targetCol - fromCol;
+  const dr = targetRow - fromRow;
+  if (dc === 0 && dr === 0) return false;
+  if (spec.steps.has(`${dc},${dr}`)) return true;
+  let a = Math.abs(dc);
+  let b = Math.abs(dr);
+  while (b) [a, b] = [b, a % b];
+  const distance = a || 1;
+  const slide = spec.slides.get(`${dc / distance},${dr / distance}`);
+  if (!slide || distance > slide.range) return false;
+  if (!slide.jump) {
+    const rowStep = dr / distance;
+    const colStep = dc / distance;
+    for (let step = 1; step < distance; step += 1) {
+      if (board[fromRow + rowStep * step][fromCol + colStep * step]) return false;
+    }
+  }
+  return true;
+}
+
+function parseSquare(square) {
+  const match = /^([a-z]+)(\d+)$/.exec(square);
+  if (!match) return null;
+  let file = 0;
+  for (const character of match[1]) file = file * 26 + character.charCodeAt(0) - 96;
+  return { col: file - 1, rank: Number(match[2]) };
 }
 
 function moveIdentity(map, from, to) {
@@ -37,14 +156,11 @@ function movementPatternsFor(square, piece = game.get(square)) {
   return configured?.[piece.color] ?? [piece.type];
 }
 
-function fileNumber(square) {
-  return square.charCodeAt(0) - 97;
-}
-
-function attacksSquare(from, to, color, pattern) {
-  const dx = fileNumber(to) - fileNumber(from);
-  const fromRank = Number(from[1]);
-  const dy = Number(to[1]) - fromRank;
+function attacksBoardSquare(board, fromRow, fromCol, toRow, toCol, color, pattern) {
+  const fromRank = gameSize - fromRow;
+  const toRank = gameSize - toRow;
+  const dx = toCol - fromCol;
+  const dy = toRank - fromRank;
   const absX = Math.abs(dx);
   const absY = Math.abs(dy);
   if (pattern === 'p') return absX === 1 && dy === (color === 'w' ? 1 : -1);
@@ -57,27 +173,38 @@ function attacksSquare(from, to, color, pattern) {
   if (pattern === 'q' && !diagonal && !straight) return false;
   if (!['q', 'r', 'b'].includes(pattern)) return false;
   const stepX = Math.sign(dx);
-  const stepY = Math.sign(dy);
-  let file = fileNumber(from) + stepX;
-  let rank = fromRank + stepY;
-  while (file !== fileNumber(to) || rank !== Number(to[1])) {
-    if (game.get(`${String.fromCharCode(97 + file)}${rank}`)) return false;
-    file += stepX;
-    rank += stepY;
+  const rowStep = -Math.sign(dy);
+  let row = fromRow + rowStep;
+  let col = fromCol + stepX;
+  while (row !== toRow || col !== toCol) {
+    if (board[row][col]) return false;
+    row += rowStep;
+    col += stepX;
   }
   return true;
 }
 
 function variantSquareAttacked(square, attackerColor) {
-  if (game.is_attacked(square, attackerColor)) return true;
-  const board = game.board();
-  for (let row = 0; row < 8; row += 1) {
-    for (let col = 0; col < 8; col += 1) {
+  if (!largeBoard && game.is_attacked(square, attackerColor)) return true;
+  const board = boardGrid();
+  const size = gameSize;
+  const target = parseSquare(square);
+  if (!target) return false;
+  const targetRow = size - target.rank;
+  const targetCol = target.col;
+  for (let row = 0; row < size; row += 1) {
+    for (let col = 0; col < size; col += 1) {
       const piece = board[row][col];
       if (!piece || piece.color !== attackerColor) continue;
       const from = squareAt(row, col);
-      if (customDefinitionAt(from)?.studio) continue;
-      if (movementPatternsFor(from, piece).some((pattern) => attacksSquare(from, square, piece.color, pattern))) return true;
+      const definition = customDefinitionAt(from);
+      if (definition?.studio) {
+        if (largeBoard && studioPieceAttacks(definition, piece, row, col, targetRow, targetCol, board)) return true;
+        continue;
+      }
+      if (movementPatternsFor(from, piece).some((pattern) => attacksBoardSquare(
+        board, row, col, targetRow, targetCol, piece.color, pattern,
+      ))) return true;
     }
   }
   return false;
@@ -151,14 +278,16 @@ function projectileTargets(square) {
   const piece = game.get(square);
   const config = projectileConfigFor(square);
   if (!piece || !config) return targets;
-  const range = config.range === 0 ? 8 : Math.max(1, Math.min(config.range, 8));
-  const file = square.charCodeAt(0) - 97;
-  const rank = Number(square[1]);
+  const range = config.range === 0 ? gameSize - 1 : Math.max(1, Math.min(config.range, gameSize - 1));
+  const position = parseSquare(square);
+  if (!position) return targets;
+  const file = position.col;
+  const rank = position.rank;
   for (const direction of projectileDirections(square)) {
     for (let distance = 1; distance <= range; distance += 1) {
       const targetFile = file + direction.dx * distance;
       const targetRank = rank + direction.dy * distance;
-      if (targetFile < 0 || targetFile > 7 || targetRank < 1 || targetRank > 8) break;
+      if (targetFile < 0 || targetFile >= gameSize || targetRank < 1 || targetRank > gameSize) break;
       const target = `${String.fromCharCode(97 + targetFile)}${targetRank}`;
       const occupant = game.get(target);
       if (!occupant) continue;
@@ -203,7 +332,7 @@ function bestProjectileShot() {
       game.put(victim, target);
       customMovementBySquare = movementSnapshot;
       customPieceBySquare = pieceSnapshot;
-      if (customDefinitionAt(target)?.studio) game.setCustomMovement(target, customDefinitionAt(target).studio);
+      if (customDefinitionAt(target)?.studio) game.setCustomMovement(target, studioForEngine(customDefinitionAt(target)));
       if (score === null) continue;
       score += piece.color === 'w' ? 15 : -15;
       if (!best || (piece.color === 'w' ? score > best.score : score < best.score)) {
@@ -215,9 +344,10 @@ function bestProjectileShot() {
 }
 
 function variantIsInCheck(color) {
-  const board = game.board();
-  for (let row = 0; row < 8; row += 1) {
-    for (let col = 0; col < 8; col += 1) {
+  const board = boardGrid();
+  const size = gameSize;
+  for (let row = 0; row < size; row += 1) {
+    for (let col = 0; col < size; col += 1) {
       const piece = board[row][col];
       if (piece?.type === 'k' && piece.color === color) {
         return variantSquareAttacked(squareAt(row, col), color === 'w' ? 'b' : 'w');
@@ -228,11 +358,13 @@ function variantIsInCheck(color) {
 }
 
 function isPromotionSquare(square, color) {
-  return Number(square[1]) === (color === 'w' ? 8 : 1);
+  return parseSquare(square)?.rank === (color === 'w' ? gameSize : 1);
 }
 
 function enPassantCapturedSquare(move) {
-  return `${move.to[0]}${move.from[1]}`;
+  const file = String(move.to).match(/^[a-z]+/)?.[0] ?? move.to[0];
+  const rank = String(move.from).match(/\d+$/)?.[0] ?? move.from[1];
+  return `${file}${rank}`;
 }
 
 function applySearchMove(move) {
@@ -261,10 +393,11 @@ function applySearchMove(move) {
   }
 
   if (played.flags.includes('k') || played.flags.includes('q')) {
-    const rank = played.color === 'w' ? '1' : '8';
+    const offset = (gameSize - 8) / 2;
+    const rank = played.color === 'w' ? '1' : String(gameSize);
     const kingSide = played.flags.includes('k');
-    const rookFrom = `${kingSide ? 'h' : 'a'}${rank}`;
-    const rookTo = `${kingSide ? 'f' : 'd'}${rank}`;
+    const rookFrom = `${String.fromCharCode(97 + offset + (kingSide ? 7 : 0))}${rank}`;
+    const rookTo = `${String.fromCharCode(97 + offset + (kingSide ? 5 : 3))}${rank}`;
     moveIdentity(customMovementBySquare, rookFrom, rookTo);
     moveIdentity(customPieceBySquare, rookFrom, rookTo);
   }
@@ -277,41 +410,81 @@ function undoSearchMove(snapshot) {
   customPieceBySquare = snapshot.pieceSnapshot;
 }
 
-function getLegalMoves() {
-  const squares = game.board().flatMap((rank, row) => rank
-    .map((piece, col) => piece?.color === game.turn() ? squareAt(row, col) : null)
-    .filter(Boolean));
+function getLegalMoves(options = {}) {
+  const board = boardGrid();
+  const size = gameSize;
+  const squares = [];
+  for (let row = 0; row < size; row += 1) {
+    for (let col = 0; col < size; col += 1) {
+      if (board[row][col]?.color === game.turn()) squares.push(squareAt(row, col));
+    }
+  }
   const legal = [];
   const seen = new Set();
+  const offset = (size - 8) / 2;
   for (const square of squares) {
     const piece = game.get(square);
     if (!piece || piece.color !== game.turn()) continue;
     for (const pattern of movementPatternsFor(square, piece)) {
-      if (piece.type !== pattern) {
+      const before = piece;
+      if (before.type !== pattern) {
         game.remove(square);
-        game.put({ type: pattern, color: piece.color }, square);
+        game.put({ type: pattern, color: before.color }, square);
       }
       const candidates = game.moves({ square, verbose: true });
       for (const candidate of candidates) {
-        if (candidate.flags.includes('k') || candidate.flags.includes('q')) {
-          if (variantIsInCheck(candidate.color)) continue;
-          const rank = candidate.color === 'w' ? '1' : '8';
-          const files = candidate.flags.includes('k') ? ['f', 'g'] : ['d', 'c'];
-          if (files.some((file) => variantSquareAttacked(`${file}${rank}`, candidate.color === 'w' ? 'b' : 'w'))) continue;
-        }
+        if (game.get(candidate.to)?.type === 'k') continue;
+        const castling = candidate.flags.includes('k') || candidate.flags.includes('q');
+        if (options.capturesOnly && !castling && !candidate.captured && !candidate.promotion) continue;
         const key = `${candidate.from}${candidate.to}${candidate.promotion ?? ''}`;
         if (seen.has(key)) continue;
-        const snapshot = applySearchMove(candidate);
+        if (castling) {
+          if (variantIsInCheck(candidate.color)) continue;
+          const rank = candidate.color === 'w' ? '1' : String(size);
+          const files = candidate.flags.includes('k')
+            ? [offset + 5, offset + 6]
+            : [offset + 3, offset + 2];
+          if (files.some((file) => variantSquareAttacked(
+            `${String.fromCharCode(97 + file)}${rank}`,
+            candidate.color === 'w' ? 'b' : 'w',
+          ))) continue;
+        }
+        // Checking the king only needs square occupancy, so place the pieces
+        // directly on the board instead of a full move and undo.
+        const capturedSquare = candidate.flags.includes('e') ? enPassantCapturedSquare(candidate) : candidate.to;
+        const movingPiece = game.get(candidate.from);
+        const capturedPiece = game.get(capturedSquare);
+        let castlingRook = null;
+        if (castling) {
+          const rank = candidate.color === 'w' ? '1' : String(size);
+          const kingSide = candidate.flags.includes('k');
+          const rookFrom = `${String.fromCharCode(97 + offset + (kingSide ? 7 : 0))}${rank}`;
+          const rookTo = `${String.fromCharCode(97 + offset + (kingSide ? 5 : 3))}${rank}`;
+          castlingRook = { from: rookFrom, to: rookTo, piece: game.get(rookFrom) };
+        }
+        if (movingPiece) game.remove(candidate.from);
+        if (capturedPiece) game.remove(capturedSquare);
+        if (movingPiece) game.put({ type: movingPiece.type, color: movingPiece.color }, candidate.to);
+        if (castlingRook?.piece) {
+          game.remove(castlingRook.from);
+          game.put({ type: castlingRook.piece.type, color: castlingRook.piece.color }, castlingRook.to);
+        }
         const safe = !variantIsInCheck(piece.color);
-        undoSearchMove(snapshot);
+        if (movingPiece) game.remove(candidate.to);
+        if (castlingRook?.piece) {
+          game.remove(castlingRook.to);
+          game.put({ type: castlingRook.piece.type, color: castlingRook.piece.color }, castlingRook.from);
+        }
+        if (capturedPiece) game.put({ type: capturedPiece.type, color: capturedPiece.color }, capturedSquare);
+        if (movingPiece) game.put({ type: movingPiece.type, color: movingPiece.color }, candidate.from);
         if (safe) {
           legal.push(candidate);
           seen.add(key);
         }
       }
-      if (piece.type !== pattern) {
+      if (before.type !== pattern) {
         game.remove(square);
-        game.put(piece, square);
+        game.put({ type: before.type, color: before.color }, square);
       }
     }
   }
@@ -319,10 +492,12 @@ function getLegalMoves() {
 }
 
 function evaluate(ply) {
-  const board = game.board();
+  const board = boardGrid();
+  const size = gameSize;
+  const center = (size - 1) / 2;
   let score = 0;
-  for (let row = 0; row < 8; row += 1) {
-    for (let col = 0; col < 8; col += 1) {
+  for (let row = 0; row < size; row += 1) {
+    for (let col = 0; col < size; col += 1) {
       const piece = board[row][col];
       if (!piece) continue;
       const square = squareAt(row, col);
@@ -330,12 +505,13 @@ function evaluate(ply) {
       const movement = customMovementBySquare.get(square);
       const customDefinition = customDefinitionAt(square);
       const originalType = customDefinition?.replaces ?? movement?.original ?? piece.type;
-      const advancement = piece.color === 'w' ? 6 - row : row - 1;
-      const center = 7 - Math.abs(3.5 - row) - Math.abs(3.5 - col);
+      const advancement = piece.color === 'w' ? size - 2 - row : row - 1;
+      const centerDistance = Math.abs(center - col) + Math.abs(center - row);
+      const centerBonus = Math.max(0, 1 - centerDistance / (size - 1)) * 7;
       let positional = 0;
       if (originalType === 'p') positional = advancement * 7;
-      if (originalType === 'n' || originalType === 'b') positional = center * 4;
-      if (originalType === 'k' && ply > 24) positional = center * 2;
+      if (originalType === 'n' || originalType === 'b') positional = centerBonus * 4;
+      if (originalType === 'k' && ply > 24) positional = centerBonus * 2;
       score += sign * ((pieceValues[originalType] ?? pieceValues[piece.type] ?? 0) + positional);
     }
   }
@@ -351,7 +527,7 @@ function moveOrderScore(move) {
 
 function visitNode() {
   nodes += 1;
-  if (nodes >= maxNodes || (nodes & 255) === 0 && performance.now() >= deadline) {
+  if (nodes >= maxNodes || (nodes & 63) === 0 && performance.now() >= deadline) {
     timedOut = true;
     return false;
   }
@@ -359,24 +535,29 @@ function visitNode() {
 }
 
 function isRepeatedDraw() {
-  return !customRules.noDraws
-    && (Number(game.fen().split(' ')[4]) >= 100
-      || (customMovementBySquare.size === 0 && customPieceBySquare.size === 0
-        && game.insufficient_material()));
+  if (customRules.noDraws) return false;
+  if (largeBoard) return game.halfmoveClock >= 100;
+  return Number(game.fen().split(' ')[4]) >= 100
+    || (customMovementBySquare.size === 0 && customPieceBySquare.size === 0
+      && game.insufficient_material());
 }
 
 function quiescence(alpha, beta, ply, qdepth) {
   if (!visitNode()) return evaluate(ply);
-  const moves = getLegalMoves();
+  if (qdepth <= 0 || ply > 24) return evaluate(ply);
+  if (isRepeatedDraw()) return 0;
   const turn = game.turn();
+  const inCheck = variantIsInCheck(turn);
+  const moves = largeBoard
+    ? getLegalMoves({ capturesOnly: !inCheck })
+    : getLegalMoves();
   if (!moves.length) {
-    if (variantIsInCheck(turn) || customRules.noDraws) return turn === 'w' ? -100000 + ply : 100000 - ply;
+    if (inCheck) return turn === 'w' ? -100000 + ply : 100000 - ply;
+    if (largeBoard) return evaluate(ply);
+    if (customRules.noDraws) return turn === 'w' ? -100000 + ply : 100000 - ply;
     return 0;
   }
-  if (isRepeatedDraw()) return 0;
-  if (qdepth <= 0 || ply > 24) return evaluate(ply);
   const maximizing = turn === 'w';
-  const inCheck = variantIsInCheck(turn);
   const standPat = evaluate(ply);
   if (!inCheck) {
     if (maximizing) {
@@ -409,6 +590,7 @@ function quiescence(alpha, beta, ply, qdepth) {
 
 function search(depth, alpha, beta, ply) {
   if (!visitNode()) return evaluate(ply);
+  if (largeBoard && depth <= 0) return quiescence(alpha, beta, ply, 2);
   const moves = getLegalMoves();
   const turn = game.turn();
   if (!moves.length) {
@@ -471,76 +653,123 @@ function searchPosition(data) {
   customMovementBySquare = new Map(data.customMovementBySquare);
   customPieceBySquare = new Map(data.customPieceBySquare);
   customDefinitions = new Map(customRules.customPieces.map((piece) => [piece.id, piece]));
-  game = new Chess();
-  if (!game.load(data.fen)) throw new Error('The variant engine received an invalid position.');
+  const fen = String(data.fen ?? '');
+  const size = Number(data.boardSize) || Number(customRules.boardSize)
+    || fen.split(' ')[0]?.split('/').length || 8;
+  gameSize = size;
+  largeBoard = size !== 8;
+  if (largeBoard) {
+    if (typeof OpenboardLargeChess !== 'function') {
+      throw new Error('The large-board rules are not available.');
+    }
+    game = new OpenboardLargeChess(size);
+  } else {
+    game = new Chess();
+  }
+  if (!game.load(fen)) throw new Error('The variant engine received an invalid position.');
   game.clearCustomMovements();
+  if (data.pawnStartRows && typeof game.setPawnStartRows === 'function') {
+    game.setPawnStartRows(data.pawnStartRows);
+  }
   for (const [square, id] of customPieceBySquare) {
     const definition = customDefinitions.get(id);
-    if (definition?.studio) game.setCustomMovement(square, definition.studio);
+    if (definition?.studio) game.setCustomMovement(square, studioForEngine(definition));
   }
 
   const rootMoves = getLegalMoves();
   if (!rootMoves.length) throw new Error('No legal moves are available for the bot.');
+  rootMoves.sort((a, b) => moveOrderScore(b) - moveOrderScore(a));
   let bestMove = rootMoves[0];
   let bestScore = null;
   const bot = data.bot;
-  deadline = performance.now() + Math.max(350, Math.min(5000, bot.thinkMs || 450));
-  maxNodes = Math.max(1000, Math.min(250000, bot.maxNodes || 30000));
+  deadline = performance.now() + Math.max(350, Math.min(10000, bot.thinkMs || 450));
+  maxNodes = Math.max(1000, Math.min(400000, bot.maxNodes || 30000));
   nodes = 0;
   timedOut = false;
   const maximumDepth = Math.max(1, Math.min(4, bot.depth || 1));
+  let completedDepth = 0;
   for (let depth = 1; depth <= maximumDepth; depth += 1) {
     const depthStartNodes = nodes;
     timedOut = false;
-    const orderedMoves = [...rootMoves].sort((a, b) => moveOrderScore(b) - moveOrderScore(a));
     const scoredMoves = [];
     const maximizing = game.turn() === 'w';
-    for (const move of orderedMoves) {
+    const useWindow = largeBoard && bot?.unrestricted === true;
+    let alpha = -Infinity;
+    let beta = Infinity;
+    for (const move of rootMoves) {
       if (performance.now() >= deadline || nodes >= maxNodes) {
         timedOut = true;
         break;
       }
       const snapshot = applySearchMove(move);
-      const score = search(depth - 1, -Infinity, Infinity, 1);
-      undoSearchMove(snapshot);
+      let score;
+      try {
+        score = search(depth - 1, alpha, beta, 1);
+      } finally {
+        undoSearchMove(snapshot);
+      }
       if (timedOut) break;
       scoredMoves.push({ move, score });
-    }
-    if (timedOut) break;
-    if (scoredMoves.length) {
-      scoredMoves.sort((a, b) => maximizing ? b.score - a.score : a.score - b.score);
-      bestScore = scoredMoves[0].score;
-      const hasVariety = Number.isFinite(Number(bot?.variety));
-      if (bot?.unrestricted === true || !hasVariety) {
-        bestMove = scoredMoves[0].move;
-      } else {
-        const opening = Number(data.ply ?? 0) < 24;
-        const margin = variantMargin(bot, opening);
-        const pool = scoredMoves.filter((entry) => Math.abs(entry.score - bestScore) <= margin);
-        const counts = opening && bot.openingCounts && typeof bot.openingCounts === 'object' ? bot.openingCounts : {};
-        const choice = pickWeightedEntry(pool, (entry) => {
-          const count = Number(counts[uci(entry.move)]) || 0;
-          return (opening ? 1 / (1 + count * count) : 1) * (0.75 + Math.random() * 0.5);
-        });
-        bestMove = choice?.move ?? scoredMoves[0].move;
+      if (useWindow) {
+        if (maximizing) alpha = Math.max(alpha, score);
+        else beta = Math.min(beta, score);
       }
     }
-    self.postMessage({
-      id: data.id,
-      type: 'info',
-      depth,
-      nodes: nodes - depthStartNodes,
-      totalNodes: nodes,
-      best: uci(bestMove),
-    });
+    if (scoredMoves.length) {
+      scoredMoves.sort((a, b) => maximizing ? b.score - a.score : a.score - b.score);
+      if (!timedOut) {
+        bestScore = scoredMoves[0].score;
+        const hasVariety = Number.isFinite(Number(bot?.variety));
+        if (bot?.unrestricted === true || !hasVariety) {
+          bestMove = scoredMoves[0].move;
+        } else {
+          const opening = Number(data.ply ?? 0) < 24;
+          const margin = variantMargin(bot, opening);
+          const pool = scoredMoves.filter((entry) => Math.abs(entry.score - bestScore) <= margin);
+          const counts = opening && bot.openingCounts && typeof bot.openingCounts === 'object' ? bot.openingCounts : {};
+          const choice = pickWeightedEntry(pool, (entry) => {
+            const count = Number(counts[uci(entry.move)]) || 0;
+            return (opening ? 1 / (1 + count * count) : 1) * (0.75 + Math.random() * 0.5);
+          });
+          bestMove = choice?.move ?? scoredMoves[0].move;
+        }
+        completedDepth = depth;
+        self.postMessage({
+          id: data.id,
+          type: 'info',
+          depth,
+          nodes: nodes - depthStartNodes,
+          totalNodes: nodes,
+          best: uci(bestMove),
+        });
+      } else if (depth === 1 && completedDepth === 0) {
+        bestScore = scoredMoves[0].score;
+        bestMove = scoredMoves[0].move;
+      }
+    }
+    if (timedOut) break;
   }
   const shot = bestProjectileShot();
   if (shot && (bestScore === null
     || (game.turn() === 'w' ? shot.score > bestScore : shot.score < bestScore))) {
-    self.postMessage({ id: data.id, type: 'bestmove', move: `${shot.from}${shot.to}`, shot: true });
+    self.postMessage({
+      id: data.id,
+      type: 'bestmove',
+      from: shot.from,
+      to: shot.to,
+      move: `${shot.from}${shot.to}`,
+      shot: true,
+    });
     return;
   }
-  self.postMessage({ id: data.id, type: 'bestmove', move: uci(bestMove) });
+  self.postMessage({
+    id: data.id,
+    type: 'bestmove',
+    from: bestMove.from,
+    to: bestMove.to,
+    ...(bestMove.promotion ? { promotion: bestMove.promotion } : {}),
+    move: uci(bestMove),
+  });
 }
 
 self.onmessage = ({ data }) => {

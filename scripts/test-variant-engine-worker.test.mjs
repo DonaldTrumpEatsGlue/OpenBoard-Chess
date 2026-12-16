@@ -10,6 +10,10 @@ import { patchChessSource } from '../src/custom-chess-patch.js';
 
 const chessSource = await readFile(new URL('../node_modules/chess.js/chess.js', import.meta.url), 'utf8');
 const workerSource = await readFile(new URL('../src/variant-engine-worker.js', import.meta.url), 'utf8');
+const largeBoardSource = await readFile(new URL('../src/large-board-chess.js', import.meta.url), 'utf8');
+const largeBoardContext = { console, structuredClone };
+vm.runInNewContext(largeBoardSource, largeBoardContext);
+const LargeBoardChess = largeBoardContext.OpenboardLargeChess;
 const temporaryModule = join(tmpdir(), `openboard-variant-worker-${randomUUID()}.cjs`);
 await writeFile(temporaryModule, patchChessSource(chessSource));
 
@@ -34,6 +38,7 @@ try {
     const self = { postMessage: (message) => messages.push(message) };
     const context = {
       Chess: ChessImplementation,
+      OpenboardLargeChess: LargeBoardChess,
       performance,
       self,
       importScripts: () => {},
@@ -42,6 +47,34 @@ try {
     self.onmessage({ data });
     return messages;
   }
+
+  test('searches and returns a legal move on a large custom board', () => {
+    const board = new LargeBoardChess(10);
+    for (const row of board.squares) row.fill(null);
+    board.put({ type: 'k', color: 'w' }, 'a1');
+    board.put({ type: 'k', color: 'b' }, 'j10');
+    board.put({ type: 'r', color: 'w' }, 'j1');
+    board.put({ type: 'p', color: 'w' }, 'j4');
+    board.put({ type: 'r', color: 'b' }, 'j5');
+    board.turnColor = 'b';
+    const fen = board.fen();
+    const messages = runWorker({
+      command: 'search',
+      id: 'large-board-test',
+      fen,
+      boardSize: 10,
+      customRules: { ...customRules, boardSize: 10 },
+      customMovementBySquare: [],
+      customPieceBySquare: [],
+      bot: { depth: 2, thinkMs: 3000, maxNodes: 50000, unrestricted: true },
+    });
+    const result = messages.find((message) => message.type === 'bestmove');
+    assert(result, `Worker returned no best move: ${JSON.stringify(messages)}`);
+    assert.equal(typeof result.from, 'string', 'The worker must send from/to fields for two-digit ranks.');
+    const legalMoves = board.moves({ square: result.from, verbose: true }).map((move) => move.to);
+    assert(legalMoves.includes(result.to), `${result.from}${result.to} should be legal on the 10x10 board`);
+    assert.notEqual(`${result.from}-${result.to}`, 'j5-j4', 'The search must see the rook recapture on j4 and avoid losing the rook.');
+  });
 
   test('searches and returns a legal move from a standard chess position', () => {
     const messages = runWorker({
