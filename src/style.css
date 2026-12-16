@@ -146,6 +146,8 @@ h1 { margin-bottom: 0; font-family: Manrope, sans-serif; font-size: clamp(25px, 
 .custom-piece-image.white-piece { filter: drop-shadow(0 2px 2px #1d281d80); }
 .square.infected::before { position: absolute; inset: 0; z-index: 1; content: ''; background: radial-gradient(circle, #b4457a66 0%, #7d2c5566 100%); }
 .square.infected .infection-badge { position: absolute; top: 1px; right: 1px; z-index: 4; display: grid; width: 15px; height: 15px; place-items: center; border-radius: 50%; color: #ffe6f2; background: #b4457a; font-size: 9px; line-height: 1; pointer-events: none; }
+.square.fire-ready { box-shadow: inset 0 0 0 2px #ffb347aa; }
+.square.fire-ready::before { position: absolute; inset: 0; z-index: 1; content: ''; background: #ffb34722; }
 .square.fire-source { box-shadow: inset 0 0 0 3px #ffb347; }
 .square.projectile-target::after { position: absolute; z-index: 3; inset: 12%; border: 3px dashed #ffb347; border-radius: 50%; background: #ffb34724; content: ''; pointer-events: none; }
 .square:not(:disabled):hover .piece { transform: scale(1.08); }

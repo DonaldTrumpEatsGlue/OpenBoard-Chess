@@ -2,6 +2,16 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-16-fire-mode-highlights',
+    date: 'December 16, 2026',
+    title: 'Fire mode shows every piece that can fire',
+    changes: [
+      'When you turn on fire mode, all of your pieces that can fire are highlighted.',
+      'Click a highlighted piece to see the enemy pieces it can hit.',
+      'Clicking a piece that cannot fire no longer turns fire mode off.',
+    ],
+  },
+  {
     id: '2026-12-16-serpent-diagonal',
     date: 'December 16, 2026',
     title: 'Serpent poison is diagonal only',

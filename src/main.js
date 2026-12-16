@@ -1885,6 +1885,7 @@ function renderBoard() {
       if (lastMoveTo === square) button.classList.add('last-move');
       if (selectedSquare === square) button.classList.add('selected');
       if (!tutorialDemoGame && infectedSquares.has(square)) button.classList.add('infected');
+      if (!tutorialDemoGame && fireMode && piece && piece.color === game.turn() && pieceHasProjectile(square)) button.classList.add('fire-ready');
       if (!tutorialDemoGame && fireMode && selectedSquare === square) button.classList.add('fire-source');
       if (!tutorialDemoGame && fireMode && selectedSquare
         && projectileTargetSquares(selectedSquare).has(square)) button.classList.add('projectile-target');
@@ -2598,9 +2599,7 @@ function onSquareClick(square) {
         renderBoard();
         return;
       }
-      fireMode = false;
-      gameMessage.textContent = 'Fire mode off.';
-      renderBoard();
+      gameMessage.textContent = 'That piece cannot fire. Choose a highlighted piece that can fire.';
       return;
     }
     if (square === shooter) {
@@ -7840,7 +7839,7 @@ document.querySelector('#fire-projectile').addEventListener('click', () => {
   selectedSquare = null;
   legalTargets = [];
   gameMessage.textContent = fireMode
-    ? 'Fire mode. Choose a piece that can fire, then choose an enemy target.'
+    ? 'Fire mode. Highlighted pieces can fire. Click one to see its targets.'
     : 'Fire mode off.';
   renderBoard();
 });
