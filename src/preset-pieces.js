@@ -157,10 +157,11 @@
     },
     {
       slug: 'centaur', name: 'Centaur', symbol: 'C', replaces: 'n',
-      description: 'Steps one square in any direction and slides two squares along ranks and files.',
-      movement: 'King step plus short rook', ability: 'Compound king and short rook',
+      description: 'Steps one square in any direction, slides two squares along ranks and files, and fires an arrow up to four squares.',
+      movement: 'King step plus short rook', ability: 'Compound king and short rook; arrow projectile, 4 squares, all directions',
       movementType: 'compound', vectors: [],
       parts: [part('step', all8, 1), part('slide', orth, 2)],
+      projectile: shot('arrow', 4, 'all'),
     },
     {
       slug: 'catapult', name: 'Catapult', symbol: 'T', replaces: 'r',

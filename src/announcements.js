@@ -2,6 +2,16 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-16-centaur-archer',
+    date: 'December 16, 2026',
+    title: 'Centaur fires arrows',
+    changes: [
+      'The Centaur now fires an arrow up to four squares in any direction.',
+      'Its movement stays the same: one square in any direction and a short rook slide.',
+      'Fire mode now shows ten projectile presets in Chaos Chess.',
+    ],
+  },
+  {
     id: '2026-12-16-fire-mode-paths',
     date: 'December 16, 2026',
     title: 'Fire mode shows empty squares where shots can go',
