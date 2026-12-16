@@ -188,7 +188,7 @@ function normalizeStudioMovement(value) {
     promotion: value.promotion === true,
     projectile: normalizeProjectileConfig(value.projectile) ?? false,
     infection: value.infection === true,
-    infectionArea: value.infectionArea === 'plus' ? 'plus' : 'square',
+    infectionArea: ['plus', 'diagonal'].includes(value.infectionArea) ? value.infectionArea : 'square',
     crush: value.crush === true,
   };
 }
@@ -520,9 +520,10 @@ function roomPassTurn(room) {
 function roomApplyInfections(room, color, square, definition = null) {
   if (definition?.studio?.infection !== true) return;
   const size = roomBoardSize(room);
-  const neighbors = definition?.studio?.infectionArea === 'plus'
+  const area = definition?.studio?.infectionArea;
+  const neighbors = area === 'plus'
     ? roomOrthogonalSquares(square, size)
-    : roomAdjacentSquares(square, size);
+    : area === 'diagonal' ? roomDiagonalSquares(square, size) : roomAdjacentSquares(square, size);
   for (const neighbor of neighbors) {
     const target = room.chess.get(neighbor);
     if (!target || target.color === color || target.type === 'k') continue;
@@ -537,6 +538,17 @@ function roomOrthogonalSquares(square, size = 8) {
   const rank = boardSquareRank(square);
   const squares = [];
   for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const neighbor = roomSquareName(file + dx, rank + dy, size);
+    if (neighbor) squares.push(neighbor);
+  }
+  return squares;
+}
+
+function roomDiagonalSquares(square, size = 8) {
+  const file = boardFileIndex(square);
+  const rank = boardSquareRank(square);
+  const squares = [];
+  for (const [dx, dy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
     const neighbor = roomSquareName(file + dx, rank + dy, size);
     if (neighbor) squares.push(neighbor);
   }

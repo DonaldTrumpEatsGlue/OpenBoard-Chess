@@ -1679,7 +1679,7 @@ function studioMovementPatterns(piece) {
     promotion: piece.promotion === true,
     projectile: normalizeProjectileConfig(piece.projectile) ?? false,
     infection: piece.infection === true,
-    infectionArea: piece.infectionArea === 'plus' ? 'plus' : 'square',
+    infectionArea: ['plus', 'diagonal'].includes(piece.infectionArea) ? piece.infectionArea : 'square',
     crush: piece.crush === true,
   };
 }
@@ -2058,9 +2058,10 @@ function hasInfectionPiece() {
 function applyInfections(capturingColor, square) {
   if (!pieceHasInfection(square)) return [];
   const definition = customPieceDefinition(customPieceBySquare.get(square));
-  const neighbors = definition?.studio?.infectionArea === 'plus'
+  const area = definition?.studio?.infectionArea;
+  const neighbors = area === 'plus'
     ? orthogonalNeighbors(square)
-    : adjacentSquares(square);
+    : area === 'diagonal' ? diagonalNeighbors(square) : adjacentSquares(square);
   const converted = [];
   for (const neighbor of neighbors) {
     const target = game.get(neighbor);
@@ -2086,6 +2087,14 @@ function orthogonalNeighbors(square) {
   const { file, rank } = squareCoordinates(square);
   const size = game.board().length;
   return [[1, 0], [-1, 0], [0, 1], [0, -1]]
+    .map(([dx, dy]) => squareForCoordinates(file + dx, rank + dy, size))
+    .filter(Boolean);
+}
+
+function diagonalNeighbors(square) {
+  const { file, rank } = squareCoordinates(square);
+  const size = game.board().length;
+  return [[1, 1], [1, -1], [-1, 1], [-1, -1]]
     .map(([dx, dy]) => squareForCoordinates(file + dx, rank + dy, size))
     .filter(Boolean);
 }
@@ -9909,7 +9918,7 @@ function setChessTypeState(state) {
   }
 }
 
-const chaosArmyVersion = 11;
+const chaosArmyVersion = 12;
 const chaosArmySize = 18;
 const chaosArmyStandardRank = ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'];
 const chaosArmyPawnRank = 6;

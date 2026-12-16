@@ -298,9 +298,9 @@
     },
     {
       slug: 'serpent', name: 'Serpent', symbol: 'S', replaces: 'b',
-      description: 'Slides along diagonals and poisons enemies one square away on a rank or file after it captures.',
-      movement: 'Diagonal slider', ability: 'Poisons a plus shape on capture',
-      vectors: diag, movementType: 'slide', range: 7, infection: true, infectionArea: 'plus',
+      description: 'Slides along diagonals and poisons enemies one square away on a diagonal after it captures.',
+      movement: 'Diagonal slider', ability: 'Poisons diagonal neighbours on capture',
+      vectors: diag, movementType: 'slide', range: 7, infection: true, infectionArea: 'diagonal',
     },
     {
       slug: 'grim_reaper', name: 'Grim Reaper', symbol: 'G', replaces: 'q',
@@ -379,7 +379,7 @@
     promotion: design.promotion === true,
     projectile: design.projectile ?? false,
     infection: design.infection === true,
-    infectionArea: design.infectionArea === 'plus' ? 'plus' : 'square',
+    infectionArea: ['plus', 'diagonal'].includes(design.infectionArea) ? design.infectionArea : 'square',
     crush: design.crush === true,
     parts: design.parts ?? null,
     replaces: design.replaces ?? 'n',

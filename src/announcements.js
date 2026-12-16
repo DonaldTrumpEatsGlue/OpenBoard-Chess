@@ -2,6 +2,15 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-16-serpent-diagonal',
+    date: 'December 16, 2026',
+    title: 'Serpent poison is diagonal only',
+    changes: [
+      'The Serpent now poisons only enemies one square away on a diagonal after it captures.',
+      'Enemies next to the Serpent on a rank or file are no longer poisoned.',
+    ],
+  },
+  {
     id: '2026-12-16-robot-laser',
     date: 'December 16, 2026',
     title: 'Automaton laser eyes',

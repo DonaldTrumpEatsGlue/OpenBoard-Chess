@@ -2538,7 +2538,7 @@ test('multiple kings and placed custom pieces keep their identities and royal sa
   }
 });
 
-test('Serpent poison infects only the plus neighbours of its capture', async () => {
+test('Serpent poison infects only the diagonal neighbours of its capture', async () => {
   const host = await connect(undefined, 'SerpentHost');
   const guest = await connect(undefined, 'SerpentGuest');
   const customVariant = {
@@ -2570,7 +2570,7 @@ test('Serpent poison infects only the plus neighbours of its capture', async () 
           { dx: -1, dy: 1 }, { dx: -1, dy: -1 },
         ],
         infection: true,
-        infectionArea: 'plus',
+        infectionArea: 'diagonal',
       },
     }],
   };
@@ -2589,8 +2589,8 @@ test('Serpent poison infects only the plus neighbours of its capture', async () 
 
     const move = await request(host, { type: 'move', from: 'e4', to: 'd5' });
     assert.equal(move.type, 'move');
-    assert.match(move.fen, /^7k\/8\/2pPp3\/2PBP3\/2pP4\/8\/8\/K7 b/);
-    assert.deepEqual([...move.infected].sort(), ['c5', 'd4', 'd6', 'e5']);
+    assert.match(move.fen, /^7k\/8\/2PpP3\/2pBp3\/2Pp4\/8\/8\/K7 b/);
+    assert.deepEqual([...move.infected].sort(), ['c4', 'c6', 'e6']);
   } finally {
     host.close();
     guest.close();
