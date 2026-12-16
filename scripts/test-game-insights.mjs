@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { access, readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
 
@@ -85,4 +85,12 @@ test('uses the new win-chance classifications and special badges', () => {
   assert.equal(insights.classifyMove({ loss: 0, scoreBefore: 400, scoreAfter: 400, secondBestScore: -200, isTopMove: true, sacrifice: true }).label, 'Masterpiece');
   assert.equal(insights.classifyMove({ loss: 300, scoreBefore: 400, scoreAfter: 50, opponentBlundered: true }).label, 'Blindspot');
   assert.equal(insights.classifyMove({ loss: 0, scoreBefore: 100, scoreAfter: -100000, forcedMateAllowed: true }).label, 'Fatal');
+});
+
+test('has a PNG sprite and an SVG icon for every new grade', async () => {
+  const names = ['masterpiece', 'lifeline', 'apex', 'razor', 'steady', 'drift', 'blindspot', 'stumble', 'fatal', 'book'];
+  for (const name of names) {
+    await access(new URL(`../Classifications/png/${name}.png`, import.meta.url));
+    await access(new URL(`../Classifications/svg/${name}.svg`, import.meta.url));
+  }
 });

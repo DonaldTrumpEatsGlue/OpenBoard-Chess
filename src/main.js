@@ -1943,7 +1943,7 @@ function renderBoard() {
         button.append(dot);
       }
       if (squareGrade) {
-        const gradeBadge = createGradeIcon(squareGrade, 'board-grade');
+        const gradeBadge = createGradeIcon(squareGrade, 'board-grade', 'png');
         gradeBadge.title = `${squareGrade.label}: ${squareGrade.description ?? ''}`.trim();
         button.append(gradeBadge);
       }
@@ -2765,16 +2765,18 @@ function renderMoves() {
   moveListElement.scrollTop = reviewPly !== null ? previousScrollTop : moveListElement.scrollHeight;
 }
 
-function gradeIconUrl(label) {
+function gradeIconUrl(label, format = 'svg') {
   const name = String(label).toLowerCase().replace(/[^a-z]/g, '');
-  return new URL(`./Classifications/svg/${name}.svg`, document.baseURI).href;
+  const folder = format === 'png' ? 'png' : 'svg';
+  const extension = format === 'png' ? 'png' : 'svg';
+  return new URL(`./Classifications/${folder}/${name}.${extension}`, document.baseURI).href;
 }
 
-function createGradeIcon(grade, className) {
+function createGradeIcon(grade, className, format = 'svg') {
   const badge = document.createElement('span');
   badge.className = className;
   const icon = document.createElement('img');
-  icon.src = gradeIconUrl(grade.label);
+  icon.src = gradeIconUrl(grade.label, format);
   icon.alt = '';
   icon.setAttribute('aria-hidden', 'true');
   badge.append(icon);
@@ -2884,7 +2886,7 @@ function qualityOrderMoves(moves) {
 // moves blunders.
 function qualityQuiescence(shadow, alpha, beta, depth) {
   qualityNodes += 1;
-  if (shadow.in_checkmate()) return shadow.turn() === 'w' ? -100000 - depth : 100000 + depth;
+  if (shadow.in_checkmate()) return -100000 - depth;
   if (shadow.in_stalemate() || shadow.in_draw()) return 0;
   const inCheck = shadow.in_check();
   const standPat = qualityEvaluate(shadow) * (shadow.turn() === 'w' ? 1 : -1);

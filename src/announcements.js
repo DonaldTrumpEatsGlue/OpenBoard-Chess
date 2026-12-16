@@ -2,6 +2,16 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-16-all-badge-icons-used',
+    date: 'December 16, 2026',
+    title: 'All new badge icons are now in use',
+    changes: [
+      'The board badge now uses the 128x128 PNG sprite for all nine new classifications.',
+      'The move list uses the matching small SVG icon for all nine classifications.',
+      'Checkmate moves now grade correctly for both colors, so the Fatal badge works when a move allows forced mate.',
+    ],
+  },
+  {
     id: '2026-12-16-new-move-classifications',
     date: 'December 16, 2026',
     title: 'New move classification badges',
