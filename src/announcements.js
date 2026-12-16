@@ -2,6 +2,15 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-16-bot-speed',
+    date: 'December 16, 2026',
+    title: 'Bots think at the same speed in Normal and Chaos Chess',
+    changes: [
+      'MAX ENGINE now uses the same 5-second time limit in Normal Chess as it does in Chaos Chess.',
+      'All bots now use the same per-bot time and depth budget in both game types.',
+    ],
+  },
+  {
     id: '2026-12-16-piece-images',
     date: 'December 16, 2026',
     title: 'Original pieces use the piece images',

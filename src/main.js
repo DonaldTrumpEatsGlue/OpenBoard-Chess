@@ -3058,9 +3058,8 @@ function requestBotMove(bot, token) {
     let configured = false;
     let searchStarted = false;
     const engineCandidates = new Map();
-    const requestedSearchMs = bot.unrestricted
-      ? Number(maxEngineTimeSelect.value) || 30000
-      : Math.max(300, bot.thinkMs || 450);
+    const searchBudget = botSearchBudget(bot);
+    const requestedSearchMs = searchBudget.thinkMs;
     const finishSearch = (uciMove) => {
       clearActiveWorkerWatchdog();
       if (activeWorker === worker) {
@@ -3126,8 +3125,8 @@ function requestBotMove(bot, token) {
         engineCandidates.clear();
         worker.postMessage(`position fen ${positionFen}`);
         worker.postMessage(bot.unrestricted
-          ? `go depth 99 movetime ${maxEngineTimeSelect.value}`
-          : `go movetime ${Math.max(300, bot.thinkMs || 450)}`);
+          ? `go depth 99 movetime ${searchBudget.thinkMs}`
+          : `go movetime ${searchBudget.thinkMs}`);
         return;
       }
       if (line.startsWith('info ')) {
@@ -3193,6 +3192,26 @@ function requestBotMove(bot, token) {
   }
 }
 
+// Normal Chess and Chaos Chess use the same per-bot time and depth budget so
+// a bot thinks for the same amount of time in both game types.
+function botSearchBudget(bot) {
+  const botElo = Number(bot?.elo) || 1200;
+  const strongBot = bot?.unrestricted === true || botElo >= 2000;
+  const midBot = botElo >= 1400;
+  const depth = Math.max(1, Math.min(strongBot ? 4 : midBot ? 3 : (bot?.depth || 1), bot?.depth || 1));
+  const thinkMs = strongBot
+    ? Math.min(Math.max(bot?.thinkMs || 450, 1200), 5000)
+    : midBot
+      ? Math.min(Math.max(bot?.thinkMs || 450, 700), 3000)
+      : Math.min(bot?.thinkMs || 450, 2500);
+  return {
+    depth,
+    thinkMs,
+    maxNodes: strongBot ? 200000 : midBot ? 90000 : 30000,
+    elo: botElo,
+  };
+}
+
 function applyFallbackMove(bot, token) {
   if (token !== gameToken || gameResult) return;
   const maxDepth = activeBoardSize >= 16 ? 1 : activeBoardSize >= 12 ? 2 : 3;
@@ -3209,16 +3228,11 @@ function applyFallbackMove(bot, token) {
       renderBoard();
       return;
     }
-    const botElo = Number(bot.elo) || 1200;
-    const strongLocalBot = bot.unrestricted === true || botElo >= 2000;
-    const midLocalBot = botElo >= 1400;
-    const workerDepth = Math.max(1, Math.min(strongLocalBot ? 4 : midLocalBot ? 3 : (bot.depth || 1), bot.depth || 1));
-    const workerThinkMs = strongLocalBot
-      ? Math.min(Math.max(bot.thinkMs || 450, 1200), 5000)
-      : midLocalBot
-        ? Math.min(Math.max(bot.thinkMs || 450, 700), 3000)
-        : Math.min(bot.thinkMs || 450, 2500);
-    const workerMaxNodes = strongLocalBot ? 200000 : midLocalBot ? 90000 : 30000;
+    const budget = botSearchBudget(bot);
+    const botElo = budget.elo;
+    const workerDepth = budget.depth;
+    const workerThinkMs = budget.thinkMs;
+    const workerMaxNodes = budget.maxNodes;
 
     const stopWorker = () => {
       clearActiveWorkerWatchdog();
