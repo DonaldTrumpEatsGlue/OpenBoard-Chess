@@ -2,6 +2,16 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-17-bigger-side-menu',
+    date: 'December 17, 2026',
+    title: 'Bigger side menu and easier buttons',
+    changes: [
+      'The side menu is now wider, so names, buttons, and icons have more room.',
+      'Each menu button and icon is larger. This makes the menu easier to tap on a phone.',
+      'On a phone, a section submenu now fills the side menu instead of squeezing into the small space to its right.',
+    ],
+  },
+  {
     id: '2026-12-17-hide-closed-side-menu',
     date: 'December 17, 2026',
     title: 'Closed side menu stays hidden on mobile',
