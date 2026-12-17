@@ -2,13 +2,24 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-17-slippery-serpent-counter',
+    date: 'December 17, 2026',
+    title: 'The bot now fights the Slippery Serpent at full strength',
+    changes: [
+      'When you play the Slippery Serpent opening, the bot now searches at full strength and picks its best move to counter you.',
+      'Only your moves in the Slippery Serpent line show the Book badge. The bot replies get normal grades, so a blunder never shows as Book.',
+      'Book no longer hides a blunder in any opening. A move that drops the game shows its blunder grade instead.',
+      'The Slippery Serpent name stays on screen even when the bot does not follow the old line.',
+    ],
+  },
+  {
     id: '2026-12-17-slippery-serpent-recognized',
     date: 'December 17, 2026',
     title: 'The Slippery Serpent is now recognized',
     changes: [
       'Opening & Move Notes now names the Slippery Serpent from the first move and keeps the name through the middle game and at checkmate.',
       'The line is 1. Bg7 Ri11 2. j7 Bk11 3. m7 Bj8 4. Bl8 Re11 5. Bxg13 Rxe4 6. Rxe4 Bxh14 7. Bxh14 8. Bxj16#.',
-      'The moves of this line also count as book moves.',
+      'White’s moves of this line count as book moves.',
     ],
   },
   {

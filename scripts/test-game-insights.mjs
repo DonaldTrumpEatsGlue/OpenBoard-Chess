@@ -32,8 +32,18 @@ test('recognizes the Slippery Serpent 18x18 line from the first move through che
   assert.equal(insights.openingForHistory(['Bg7']).name, 'Slippery Serpent');
   assert.equal(insights.openingForHistory(line.slice(0, 8)).name, 'Slippery Serpent');
   assert.equal(insights.openingForHistory([...line.slice(0, 13), 'Bxj16#']).name, 'Slippery Serpent');
+  // The name stays when Black counters with a different move.
+  assert.equal(insights.openingForHistory(['Bg7', 'd5', 'j7', 'e6']).name, 'Slippery Serpent');
+  assert.equal(insights.matchedOpeningForHistory(['Bg7', 'd5', 'j7']).name, 'Slippery Serpent');
+  assert.equal(insights.matchedOpeningForHistory(['e4']), null);
+  // Only White's moves are book. Black's replies are left for normal grading.
   assert.equal(insights.getMoveContext(line, 0, {}).book, true);
+  assert.equal(insights.getMoveContext(line, 12, {}).book, true);
   assert.equal(insights.getMoveContext(line, 13, {}).book, true);
+  assert.equal(insights.getMoveContext(line, 1, {}).book, false);
+  assert.equal(insights.getMoveContext(line, 11, {}).book, false);
+  // White's book move still counts when Black plays a different reply.
+  assert.equal(insights.getMoveContext(['Bg7', 'd5', 'j7'], 2, {}).book, true);
 });
 
 test('uses broad opening-family names before enough moves exist for a specific line', () => {

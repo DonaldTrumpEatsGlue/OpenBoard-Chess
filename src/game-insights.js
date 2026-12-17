@@ -1,6 +1,6 @@
 (function attachGameInsights(root) {
   const openings = [
-    { name: 'Slippery Serpent', identifyAt: 1, moves: ['Bg7', 'Ri11', 'j7', 'Bk11', 'm7', 'Bj8', 'Bl8', 'Re11', 'Bxg13', 'Rxe4', 'Rxe4', 'Bxh14', 'Bxh14', 'Bxj16'], theme: "An 18×18 Chaos Chess opening. White's Monk jumps to g7 and the Serpent attacks on the queenside while Black's Ship and Unicorn strike into the center. White finishes with Bxj16 checkmate." },
+    { name: 'Slippery Serpent', identifyAt: 1, moves: ['Bg7', null, 'j7', null, 'm7', null, 'Bl8', null, 'Bxg13', null, 'Rxe4', null, 'Bxh14', 'Bxj16'], theme: "An 18×18 Chaos Chess opening. White's Monk jumps to g7 and the Serpent attacks on the queenside. White builds the attack with j7, m7 and Bl8, then finishes with Bxh14 and Bxj16 checkmate. Only White's moves are part of the line, so Black's replies are graded like any other move." },
     { name: 'Sicilian Defense', identifyAt: 2, moves: ['e4', 'c5'], theme: "Black challenges White's center immediately and looks for active counterplay." },
     { name: 'Open Sicilian · Najdorf', identifyAt: 8, moves: ['e4', 'c5', 'Nf3', 'd6', 'd4', 'cxd4', 'Nxd4', 'Nf6', 'Nc3', 'a6'], theme: "Black's Najdorf setup prepares queenside counterplay while keeping several central options." },
     { name: 'Open Sicilian · Dragon', identifyAt: 8, moves: ['e4', 'c5', 'Nf3', 'd6', 'd4', 'cxd4', 'Nxd4', 'Nf6', 'Nc3', 'g6'], theme: "Black fianchettoes the bishop and often counterattacks on the queenside." },
@@ -63,12 +63,14 @@
   function matchesPrefix(history, line, end = history.length) {
     const length = Math.min(end, line.moves.length);
     for (let index = 0; index < length; index += 1) {
+      // A null entry in a line means the opponent may play any move there.
+      if (line.moves[index] == null) continue;
       if (normalizeSan(history[index]) !== normalizeSan(line.moves[index])) return false;
     }
     return true;
   }
 
-  function openingForHistory(history) {
+  function matchedOpeningForHistory(history) {
     if (!history.length) return null;
     let best = null;
     for (const opening of openings) {
@@ -79,7 +81,12 @@
         best = { name: opening.name, theme: opening.theme, matchedPlies };
       }
     }
-    return best ?? generalOpeningForHistory(history);
+    return best;
+  }
+
+  function openingForHistory(history) {
+    if (!history.length) return null;
+    return matchedOpeningForHistory(history) ?? generalOpeningForHistory(history);
   }
 
   function generalOpeningForHistory(history) {
@@ -128,6 +135,7 @@
     let best = null;
     for (const opening of openings) {
       if (opening.book === false || ply >= opening.moves.length || ply + 1 < opening.identifyAt
+        || opening.moves[ply] == null
         || !matchesPrefix(history, opening, ply + 1)) continue;
       if (!best || opening.moves.length > best.moves.length
         || (opening.moves.length === best.moves.length && opening.identifyAt > best.identifyAt)) {
@@ -215,6 +223,7 @@
     winPercentForCentipawns,
     getMoveContext,
     openingForHistory,
+    matchedOpeningForHistory,
     bookOpeningForMove,
   });
 })(globalThis);

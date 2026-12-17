@@ -3069,13 +3069,21 @@ function createGradeIcon(grade, className, format = 'svg') {
   return badge;
 }
 
+function isBlunderGrade(grade) {
+  return ['fumble', 'fatal', 'blindspot'].includes(grade?.id ?? '');
+}
+
 function moveGradeFor(history, verboseHistory, ply) {
   const context = window.OpenboardGameInsights.getMoveContext(history, ply, verboseHistory[ply]);
   const annotation = moveInsights[ply];
-  const grade = context.book
-    ? { label: 'Book', icon: '📖', description: context.bookTheme ?? 'A recognized move in a standard opening line.' }
-    : annotation?.grade;
-  return { grade: grade ?? null, detail: annotation?.detail ?? grade?.description ?? '' };
+  // A book move that loses the game is still a blunder, so the blunder grade wins.
+  if (context.book && !isBlunderGrade(annotation?.grade)) {
+    return {
+      grade: { label: 'Book', icon: '📖', description: context.bookTheme ?? 'A recognized move in a standard opening line.' },
+      detail: annotation?.detail ?? context.bookTheme ?? 'A recognized move in a standard opening line.',
+    };
+  }
+  return { grade: annotation?.grade ?? null, detail: annotation?.detail ?? annotation?.grade?.description ?? '' };
 }
 
 function renderMoveCell(history, verboseHistory, ply) {
@@ -3321,14 +3329,16 @@ function recordMoveInsight(move, quality) {
   const context = window.OpenboardGameInsights.getMoveContext(history, ply, move);
   const checkmate = isCheckmate();
   const checkmateGrade = { id: 'apex', label: 'Apex', icon: '★', description: 'Checkmate. This move wins the game at once.' };
+  // Do not label a blunder as book just because it matches an opening line.
+  const book = context.book && !isBlunderGrade(quality?.grade);
   const grade = checkmate
     ? checkmateGrade
-    : context.book
+    : book
       ? { label: 'Book', icon: '📖', description: context.bookTheme ?? 'A recognized move in a standard opening line.' }
       : quality?.grade ?? null;
   const detail = checkmate
     ? 'Checkmate. This move wins the game at once.'
-    : context.book
+    : book
       ? `${context.bookName}: ${context.bookTheme}`
       : `${context.theme.replace(/[.!?]+$/, '')}. ${grade?.description ?? 'No quick estimate is available for this move.'}`;
   moveInsights[ply] = {
@@ -3339,7 +3349,7 @@ function recordMoveInsight(move, quality) {
     theme: context.theme,
     ...(checkmate ? { evalWhite: move.color === 'w' ? 100000 : -100000 } : {}),
   };
-  if (!checkmate && !context.book && quality?.fenBefore && isStandardQualitySearch()) {
+  if (!checkmate && !book && quality?.fenBefore && isStandardQualitySearch()) {
     scheduleStockfishGrade({
       ply,
       fenBefore: quality.fenBefore,
@@ -4404,11 +4414,33 @@ function botSearchBudget(bot) {
   };
 }
 
+function isSlipperySerpentPosition() {
+  try {
+    const history = game.history();
+    if (!history.length) return false;
+    const matched = window.OpenboardGameInsights?.matchedOpeningForHistory?.(history);
+    return matched?.name === 'Slippery Serpent';
+  } catch (error) {
+    return false;
+  }
+}
+
 function applyFallbackMove(bot, token) {
   if (token !== gameToken || gameResult) return;
   if (!analysisMode && (game.turn() === playerColor || !aiThinking)) {
     releaseBotTurn('The engine stopped because the turn changed. You have control.');
     return;
+  }
+  // When the player builds the Slippery Serpent, the bot defends at full
+  // strength and takes its best move instead of a casual opening move.
+  if (activeBoardSize > 8 && isSlipperySerpentPosition()) {
+    bot = {
+      ...bot,
+      unrestricted: true,
+      variety: 1,
+      depth: Math.max(Number(bot.depth) || 1, 4),
+      thinkMs: Math.max(Number(bot.thinkMs) || 0, 3000),
+    };
   }
   const maxDepth = activeBoardSize >= 16 ? 1 : activeBoardSize >= 12 ? 2 : 3;
   const fallbackDepth = Math.max(1, Math.min(bot.depth, maxDepth));
