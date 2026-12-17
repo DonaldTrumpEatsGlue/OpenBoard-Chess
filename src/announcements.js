@@ -2,6 +2,15 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-17-shot-review-and-suggestion',
+    date: 'December 17, 2026',
+    title: 'Review projectile shots and faster move suggestions',
+    changes: [
+      'You can now click a projectile shot in the move list to review the position after it, the same way you review other moves.',
+      'Suggest a move now runs in the background. It no longer freezes the page, including on the 18×18 Chaos Chess board.',
+    ],
+  },
+  {
     id: '2026-12-17-grade-icon-art-fumble',
     date: 'December 17, 2026',
     title: 'New move grade icons',

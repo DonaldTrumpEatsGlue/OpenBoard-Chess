@@ -234,6 +234,7 @@ let drawnArrows = [];
 let boardArrowDrag = null;
 let arrowBoardFen = '';
 let reviewPly = null;
+let reviewShot = null;
 let reviewGame = null;
 let reviewLastMove = null;
 let reviewExitAt = 0;
@@ -245,6 +246,9 @@ let botTurnStartFen = '';
 let gameToken = 0;
 let activeWorker = null;
 let activeWorkerWatchdog = null;
+let suggestionWorker = null;
+let suggestionRequestId = 0;
+let suggestionPending = false;
 let playerColor = 'w';
 let gameResult = false;
 let analysisMode = false;
@@ -499,6 +503,19 @@ function cancelBotTurn() {
   }
   aiThinking = false;
   botTurnStartFen = '';
+}
+function cancelSuggestionSearch() {
+  suggestionRequestId += 1;
+  if (suggestionWorker) {
+    try {
+      suggestionWorker.terminate();
+    } catch (error) {
+      console.error('Could not stop the suggestion worker:', error);
+    }
+    suggestionWorker = null;
+  }
+  suggestionPending = false;
+  updateOnlineSuggestionAvailability();
 }
 function isDraw() {
   return !customRules.noDraws && (Number(game.fen().split(' ')[4]) >= 100
@@ -936,7 +953,7 @@ function customPieceIdentity(customId) {
 // While a previous position is shown, the live custom piece map does not
 // describe it. Read the custom piece IDs saved with that position instead.
 function reviewCustomPieceAt(square) {
-  const pieceIds = reviewPly === null ? null : gamePositionSnapshots[reviewPly]?.pieceIds;
+  const pieceIds = reviewShot ? reviewShot.pieceIds : reviewPly === null ? null : gamePositionSnapshots[reviewPly]?.pieceIds;
   return customPieceIdentity(pieceIds?.[square]);
 }
 
@@ -1920,8 +1937,10 @@ function updateEvalBar() {
 }
 
 function renderBoard() {
-  if (reviewGame && (reviewPly === null || reviewPly >= game.history().length
-    || !gamePositionSnapshots[reviewPly])) {
+  if (reviewGame && (reviewShot
+    ? !shotLog.includes(reviewShot) || !reviewShot.fen
+    : (reviewPly === null || reviewPly >= game.history().length
+      || !gamePositionSnapshots[reviewPly]))) {
     clearMoveReview();
   }
   const reviewing = Boolean(reviewGame);
@@ -2729,6 +2748,8 @@ function recordProjectileShot(from, to, capturedType, shooter, quality = null) {
   const name = definition?.name ?? 'Projectile';
   shotLog.push({
     ply: game.history().length,
+    fen: game.fen(),
+    pieceIds: Object.fromEntries(customPieceBySquare),
     color,
     from,
     to,
@@ -2831,6 +2852,7 @@ function botFireProjectile(action) {
 
 function clearMoveReview() {
   reviewPly = null;
+  reviewShot = null;
   reviewGame = null;
   reviewLastMove = null;
 }
@@ -2851,7 +2873,7 @@ function positionForReviewPly(ply) {
 }
 
 function exitMoveReview(fromUser = false) {
-  if (!reviewGame && reviewPly === null) return;
+  if (!reviewGame && reviewPly === null && reviewShot === null) return;
   clearMoveReview();
   reviewExitAt = fromUser ? performance.now() : 0;
   updateGameState();
@@ -2864,7 +2886,7 @@ function enterMoveReview(ply) {
     exitMoveReview(true);
     return;
   }
-  if (reviewPly === ply) {
+  if (!reviewShot && reviewPly === ply) {
     exitMoveReview(true);
     return;
   }
@@ -2883,6 +2905,7 @@ function enterMoveReview(ply) {
     return;
   }
   reviewPly = ply;
+  reviewShot = null;
   reviewGame = board;
   const last = history[ply - 1];
   reviewLastMove = last ? { from: last.from, to: last.to } : null;
@@ -2898,10 +2921,53 @@ function enterMoveReview(ply) {
   renderBoard();
 }
 
+function enterShotReview(shot) {
+  if (!shot) return;
+  const latestAction = shotLog.at(-1) === shot && shot.ply === game.history().length;
+  if (reviewShot === shot || latestAction) {
+    exitMoveReview(true);
+    return;
+  }
+  if (!shot.fen) return;
+  let board;
+  try {
+    if (activeBoardSize === 8) {
+      board = new Chess(shot.fen);
+    } else {
+      board = new window.OpenboardLargeChess(activeBoardSize);
+      if (!board.load(shot.fen)) return;
+    }
+  } catch (error) {
+    console.error('Could not open the reviewed projectile position:', error);
+    return;
+  }
+  reviewPly = shot.ply;
+  reviewShot = shot;
+  reviewGame = board;
+  reviewLastMove = { from: shot.from, to: shot.to };
+  selectedSquare = null;
+  legalTargets = [];
+  drawnArrows = [];
+  boardArrowDrag = null;
+  arrowBoardFen = '';
+  fireMode = false;
+  if (!gameResult) {
+    gameMessage.textContent = `Reviewing ${shot.color === 'w' ? 'White' : 'Black'} projectile shot ${shot.from} → ${shot.to}. Click the board or make a move to return to the game.`;
+  }
+  renderBoard();
+}
+
 function renderShotCell(shot) {
-  const cell = document.createElement('span');
+  const cell = document.createElement('button');
+  cell.type = 'button';
   cell.className = 'move-cell shot-cell';
   cell.title = shot.label;
+  cell.setAttribute('aria-label', `Review the position after this projectile shot. ${shot.label ?? shot.shortLabel ?? ''}`);
+  if (reviewShot === shot) {
+    cell.classList.add('reviewing');
+    cell.setAttribute('aria-pressed', 'true');
+  }
+  cell.addEventListener('click', () => enterShotReview(shot));
   const san = document.createElement('span');
   san.className = 'move-san shot-san';
   san.textContent = `◎ ${shot.shortLabel ?? shot.label}`;
@@ -2922,7 +2988,7 @@ function renderShotCell(shot) {
 function renderMoves() {
   let history = game.history();
   const verboseHistory = game.history({ verbose: true });
-  if (reviewPly !== null && reviewPly >= history.length) clearMoveReview();
+  if (!reviewShot && reviewPly !== null && reviewPly >= history.length) clearMoveReview();
   history = game.history();
   const totalActions = history.length + shotLog.length;
   document.querySelector('#move-count').textContent = `${totalActions} ${totalActions === 1 ? 'move' : 'moves'}`;
@@ -2976,7 +3042,7 @@ function renderMoves() {
     row.append(number, white, black);
     moveListElement.append(row);
   }
-  moveListElement.scrollTop = reviewPly !== null ? previousScrollTop : moveListElement.scrollHeight;
+  moveListElement.scrollTop = reviewPly !== null || reviewShot ? previousScrollTop : moveListElement.scrollHeight;
 }
 
 function gradeIconUrl(label, format = 'svg') {
@@ -3018,7 +3084,7 @@ function renderMoveCell(history, verboseHistory, ply) {
   cell.type = 'button';
   cell.className = 'move-cell';
   cell.setAttribute('aria-label', `Review the position after move ${Math.ceil((ply + 1) / 2)}. ${history[ply]}`);
-  if (reviewPly === ply + 1) {
+  if (!reviewShot && reviewPly === ply + 1) {
     cell.classList.add('reviewing');
     cell.setAttribute('aria-pressed', 'true');
   }
@@ -4811,7 +4877,7 @@ function updateOnlineSuggestionAvailability() {
   const suggestButton = document.querySelector('#suggest-move');
   suggestButton.hidden = onlineMode;
   if (!onlineMode) {
-    suggestButton.disabled = false;
+    suggestButton.disabled = suggestionPending;
     return;
   }
   suggestButton.disabled = !onlineReady
@@ -8698,6 +8764,7 @@ function startNewGame() {
   }
   stopActiveSound();
   gameToken += 1;
+  cancelSuggestionSearch();
   clearActiveWorkerWatchdog();
   if (activeWorker) {
     activeWorker.terminate();
@@ -13384,24 +13451,107 @@ document.querySelector('#copy-fen').addEventListener('click', async () => {
   }
 });
 
-document.querySelector('#suggest-move').addEventListener('click', () => {
+function requestMoveSuggestion() {
   if (onlineMode || onlineSpectating) return;
   if (aiThinking || gameResult || isGameOver()) return;
-  if (!onlineMode && !analysisMode && !puzzleMode && game.turn() !== playerColor) {
+  if (!analysisMode && !puzzleMode && game.turn() !== playerColor) {
     gameMessage.textContent = 'Wait for your turn before requesting a suggestion.';
     return;
   }
-  const suggestion = findBestMove({ depth: 2, variety: 1 });
-  if (!suggestion) {
-    suggestedMove = null;
-    gameMessage.textContent = 'No legal move is available in this position.';
-    renderBoard();
+  if (suggestionPending) return;
+  cancelSuggestionSearch();
+  const requestId = suggestionRequestId;
+  const requestToken = gameToken;
+  const requestedFen = game.fen();
+  suggestionPending = true;
+  updateOnlineSuggestionAvailability();
+  gameMessage.textContent = 'Searching for a move suggestion…';
+  let worker;
+  try {
+    worker = new Worker(new URL('./src/variant-engine-worker.js?v=2', document.baseURI));
+  } catch (error) {
+    console.error('The suggestion engine could not start:', error);
+    suggestionPending = false;
+    updateOnlineSuggestionAvailability();
+    gameMessage.textContent = 'Could not find a move suggestion. Please try again.';
     return;
   }
-  suggestedMove = { from: suggestion.from, to: suggestion.to };
-  gameMessage.textContent = `Suggested move: ${suggestion.san} · ${suggestion.from} to ${suggestion.to}.`;
-  renderBoard();
-});
+  suggestionWorker = worker;
+  let watchdog = 0;
+  let settled = false;
+  const finish = (message, suggestion) => {
+    if (settled) return;
+    settled = true;
+    if (watchdog) window.clearTimeout(watchdog);
+    if (suggestionWorker === worker) {
+      worker.terminate();
+      suggestionWorker = null;
+    }
+    if (requestId !== suggestionRequestId) return;
+    suggestionPending = false;
+    updateOnlineSuggestionAvailability();
+    if (requestToken !== gameToken || game.fen() !== requestedFen || gameResult || onlineMode || reviewPly !== null) {
+      return;
+    }
+    suggestedMove = suggestion ? { from: suggestion.from, to: suggestion.to } : null;
+    if (message) gameMessage.textContent = message;
+    renderBoard();
+  };
+  worker.onmessage = ({ data }) => {
+    if (settled || requestId !== suggestionRequestId) return;
+    if (data?.type === 'info') {
+      if (requestToken === gameToken && game.fen() === requestedFen && !gameResult && reviewPly === null) {
+        gameMessage.textContent = `Searching for a move suggestion · depth ${data.depth}…`;
+      }
+      return;
+    }
+    if (data?.type === 'error') {
+      const noMoves = /no legal move/i.test(String(data.error ?? ''));
+      finish(noMoves ? 'No legal move is available in this position.' : 'Could not find a move suggestion. Please try again.', null);
+      return;
+    }
+    if (data?.type !== 'bestmove' || !data.from || !data.to) {
+      finish('Could not find a move suggestion. Please try again.', null);
+      return;
+    }
+    const label = data.shot === true
+      ? `Suggested shot: ${data.from} to ${data.to}.`
+      : `Suggested move: ${data.from} to ${data.to}.`;
+    finish(label, { from: data.from, to: data.to });
+  };
+  worker.onerror = () => {
+    finish('Could not find a move suggestion. Please try again.', null);
+  };
+  watchdog = window.setTimeout(() => {
+    finish('The move suggestion took too long. Please try again.', null);
+  }, 12000);
+  const boardSize = activeBoardSize || game.board().length;
+  try {
+    worker.postMessage({
+      command: 'search',
+      id: `suggest-${requestId}-${Date.now()}`,
+      fen: requestedFen,
+      boardSize,
+      pawnStartRows: boardSize > 8 ? game.pawnStartRows : undefined,
+      customRules,
+      customMovementBySquare: [...customMovementBySquare],
+      customPieceBySquare: [...customPieceBySquare],
+      bot: {
+        depth: 2,
+        thinkMs: 900,
+        maxNodes: 60000,
+        elo: 2000,
+        unrestricted: true,
+        variety: 1,
+        ply: game.history().length,
+      },
+    });
+  } catch (error) {
+    finish('Could not find a move suggestion. Please try again.', null);
+  }
+}
+
+document.querySelector('#suggest-move').addEventListener('click', requestMoveSuggestion);
 
 if (!game) {
   gameMessage.textContent = 'Could not load the chess rules engine. Check your internet connection and reload.';

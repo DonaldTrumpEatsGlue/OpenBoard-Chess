@@ -256,8 +256,11 @@ h2 { margin: 0; font-family: Manrope, sans-serif; font-size: 19px; letter-spacin
 .move-cell:hover { background: #ffffff0d; }
 .move-cell.reviewing { color: var(--lime); background: #c8e36a18; }
 .move-cell .move-san { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.move-cell.shot-cell { color: #ffb347; font-size: 10.5px; cursor: default; }
-.move-cell.shot-cell:hover { background: transparent; }
+.move-cell.shot-cell { color: #ffb347; font-size: 10.5px; cursor: pointer; }
+.move-cell.shot-cell:hover { background: #ffffff0d; }
+.move-cell.shot-cell.reviewing { color: var(--lime); background: #c8e36a18; }
+body[data-interface-theme="light"] .move-cell.shot-cell:hover { background: #243d2a12; }
+body[data-interface-theme="light"] .move-cell.shot-cell.reviewing { color: #27382d; background: #c8e36a42; }
 .move-cell.shot-cell .move-san { white-space: normal; overflow-wrap: anywhere; }
 .move-number { color: #8e9c91; }
 .move-row.shot-row { display: flex; gap: 8px; color: #ffb347; font-size: 10.5px; }
