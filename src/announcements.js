@@ -2,6 +2,16 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-17-multiple-premoves',
+    date: 'December 17, 2026',
+    title: 'Queue more than one premove',
+    changes: [
+      'You can now queue several premoves in a row during the opponent’s turn. Each premove plays automatically when it is your turn and is still legal.',
+      'After you queue one premove, select a piece or the same piece again to add the next premove. The board shows every queued premove.',
+      'To cancel the last queued premove, click its source square. If the first premove is no longer legal when your turn comes, the whole queue is cleared.',
+    ],
+  },
+  {
     id: '2026-12-17-readable-update-notes-and-friends',
     date: 'December 17, 2026',
     title: 'Bigger update notes and correct friend buttons',

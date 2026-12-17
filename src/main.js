@@ -227,7 +227,8 @@ const botAvatarColors = ['#d3a771', '#9dbea4', '#91a5d5', '#81ad91', '#d2bd75', 
 
 let selectedSquare = null;
 let legalTargets = [];
-let pendingPremove = null;
+let premoveQueue = [];
+let applyingPremove = false;
 let drawnArrows = [];
 let boardArrowDrag = null;
 let arrowBoardFen = '';
@@ -1985,8 +1986,8 @@ function renderBoard() {
       if (!tutorialDemoGame && !reviewing && fireMode && selectedSquare === square) button.classList.add('fire-source');
       if (!tutorialDemoGame && !reviewing && fireMode && selectedSquare
         && projectileTargetSquares(selectedSquare).has(square)) button.classList.add('projectile-target');
-      if (pendingPremove?.from === square) button.classList.add('premove-from');
-      if (pendingPremove?.to === square) button.classList.add('premove-to');
+      if (premoveQueue.some((move) => move.from === square)) button.classList.add('premove-from');
+      if (premoveQueue.some((move) => move.to === square)) button.classList.add('premove-to');
       if (currentCheck && checkedKingSquares.includes(square)) button.classList.add('in-check');
       if (isLegalDestination) {
         const target = document.createElement('span');
@@ -2667,7 +2668,7 @@ function fireProjectile(from, to) {
   recordProjectileShot(from, to, victim.type, shooter);
   fireMode = false;
   selectedSquare = null;
-  pendingPremove = null;
+  premoveQueue = [];
   legalTargets = [];
   if (onlineMode) onlineSocket.send(JSON.stringify({ type: 'shot', from, to }));
   playSound('capture');
@@ -3432,13 +3433,29 @@ function onSquareClick(square) {
   }
   const clickedPiece = game.get(square);
   if (premoving) {
-    if (pendingPremove && (square === pendingPremove.from || square === pendingPremove.to)) {
-      pendingPremove = null;
+    const lastPremove = premoveQueue.at(-1) ?? null;
+    if (lastPremove && square === lastPremove.from) {
+      premoveQueue.pop();
       selectedSquare = null;
       legalTargets = [];
-      gameMessage.textContent = 'Premove canceled.';
+      gameMessage.textContent = premoveQueue.length
+        ? 'Last premove canceled. Earlier premoves are still queued.'
+        : 'Premove canceled.';
       renderBoard();
       return;
+    }
+    if (lastPremove && square === lastPremove.to) {
+      const previewTarget = buildPremovePreviewGame()?.get(square);
+      if (previewTarget?.color !== playerColor) {
+        premoveQueue.pop();
+        selectedSquare = null;
+        legalTargets = [];
+        gameMessage.textContent = premoveQueue.length
+          ? 'Last premove canceled. Earlier premoves are still queued.'
+          : 'Premove canceled.';
+        renderBoard();
+        return;
+      }
     }
     if (selectedSquare && legalTargets.includes(square)) {
       if (isPawnIdentity(selectedSquare) && isPromotionSquare(square, game.get(selectedSquare)?.color, promotionDefinitionAt(selectedSquare))) {
@@ -3448,8 +3465,8 @@ function onSquareClick(square) {
       queuePremove(selectedSquare, square);
       return;
     }
-    if (clickedPiece?.color === playerColor) {
-      pendingPremove = null;
+    const previewPiece = buildPremovePreviewGame()?.get(square) ?? clickedPiece;
+    if (previewPiece?.color === playerColor) {
       selectedSquare = square;
       legalTargets = [...new Set(getPremoveMoves(square).map((move) => move.to))];
       playSound('selection');
@@ -3479,19 +3496,102 @@ function onSquareClick(square) {
   renderBoard();
 }
 
+function cloneGameForPremovePreview() {
+  const size = game.board().length;
+  const previewFen = game.fen().split(' ');
+  previewFen[1] = playerColor;
+  previewFen[3] = '-';
+  if (size === 8) {
+    const preview = new Chess(previewFen.join(' '));
+    if (typeof preview.setCustomMovement === 'function') {
+      for (const [square, definition] of customMovementBySquare) {
+        try { preview.setCustomMovement(square, definition); } catch (error) { /* ignore */ }
+      }
+    }
+    return preview;
+  }
+  if (!window.OpenboardLargeChess) return null;
+  const preview = new window.OpenboardLargeChess(size);
+  if (!preview.load(previewFen.join(' '))) return null;
+  if (typeof preview.setCustomMovement === 'function') {
+    for (const [square, definition] of customMovementBySquare) {
+      try { preview.setCustomMovement(square, definition); } catch (error) { /* ignore */ }
+    }
+  }
+  return preview;
+}
+
+function buildPremovePreviewGame() {
+  if (!premoveQueue.length) return null;
+  const preview = cloneGameForPremovePreview();
+  if (!preview) return null;
+  const pieceIds = new Map(customPieceBySquare);
+  const movements = new Map(customMovementBySquare);
+  for (const move of premoveQueue) {
+    const piece = preview.get(move.from);
+    if (!piece || piece.color !== playerColor) break;
+    const target = preview.get(move.to);
+    if (piece.type === 'p' && !target && move.from[0] !== move.to[0]) {
+      const capturedSquare = `${move.to[0]}${move.from.match(/\d+$/)?.[0] ?? ''}`;
+      preview.remove(capturedSquare);
+    }
+    const customMovement = movements.get(move.from);
+    const customPieceId = pieceIds.get(move.from);
+    preview.remove(move.from);
+    preview.remove(move.to);
+    const definition = customPieceDefinition(customPieceId);
+    const promoted = piece.type === 'p'
+      && isPromotionSquare(move.to, piece.color, definition?.studio ?? definition ?? null);
+    preview.put({ type: promoted ? (move.promotion || 'q') : piece.type, color: piece.color }, move.to);
+    movements.delete(move.from);
+    movements.delete(move.to);
+    pieceIds.delete(move.from);
+    pieceIds.delete(move.to);
+    if (customMovement && !promoted) movements.set(move.to, customMovement);
+    if (customPieceId && !promoted) pieceIds.set(move.to, customPieceId);
+    if (typeof preview.setCustomMovement === 'function') {
+      try {
+        preview.setCustomMovement(move.from, null);
+        preview.setCustomMovement(move.to, promoted ? null : customMovement ?? null);
+      } catch (error) { /* ignore */ }
+    }
+    if (typeof preview.passTurn === 'function') preview.passTurn();
+  }
+  preview.premovePieceIds = pieceIds;
+  preview.premoveMovements = movements;
+  return preview;
+}
+
+function premoveMovementPatternsFor(square, piece, pieceIds, movements) {
+  const customId = pieceIds.get(square);
+  if (customId) {
+    const definition = customPieceDefinition(customId);
+    if (definition?.studio) return [piece.type];
+    return definition?.movements ?? [piece.type];
+  }
+  const customMovement = movements.get(square);
+  return customMovement?.movements ?? movementsForPiece(piece.type, piece.color);
+}
+
 function getPremoveMoves(square) {
-  const piece = game.get(square);
-  if (!piece || piece.color !== playerColor || !canQueuePremove()) return [];
+  if (!canQueuePremove()) return [];
+  const preview = buildPremovePreviewGame();
+  const source = preview ?? game;
+  const piece = source.get(square);
+  if (!piece || piece.color !== playerColor) return [];
+  const pieceIds = preview?.premovePieceIds ?? customPieceBySquare;
+  const movements = preview?.premoveMovements ?? customMovementBySquare;
   try {
     const customDefinition = customRules.customPieces.find(
-      (definition) => definition.id === customPieceBySquare.get(square),
+      (definition) => definition.id === pieceIds.get(square),
     );
     return window.OpenboardPremoveMoves({
       Chess,
       game,
+      previewGame: preview,
       square,
       color: playerColor,
-      movementPatterns: movementPatternsFor(square, piece),
+      movementPatterns: premoveMovementPatternsFor(square, piece, pieceIds, movements),
       customMovement: customDefinition?.studio ?? null,
     });
   } catch (error) {
@@ -3507,11 +3607,13 @@ function canQueuePremove() {
 }
 
 function queuePremove(from, to, promotion = 'q', customPromotionId = null) {
-  pendingPremove = { from, to, promotion, customPromotionId };
+  premoveQueue.push({ from, to, promotion, customPromotionId });
   fireMode = false;
   selectedSquare = null;
   legalTargets = [];
-  gameMessage.textContent = 'Premove queued. Click its source or destination to cancel.';
+  gameMessage.textContent = premoveQueue.length > 1
+    ? `${premoveQueue.length} premoves queued. You can queue more moves.`
+    : 'Premove queued. Select another move, or click the last premove source to cancel it.';
   renderBoard();
 }
 
@@ -3548,7 +3650,7 @@ function askPromotion(from, to) {
       const promotion = button.dataset.promotion || button.value;
       const customPromotionId = button.dataset.customPromotionId || null;
       promotionDialog.close();
-      if (onlineMode && game.turn() !== playerColor) queuePremove(from, to, promotion, customPromotionId);
+      if (canQueuePremove()) queuePremove(from, to, promotion, customPromotionId);
       else playMove(from, to, promotion, customPromotionId);
     };
   });
@@ -3613,7 +3715,7 @@ function playMove(from, to, promotion = 'q', customPromotionId = null) {
       ...(customPromotionId ? { customPromotionId } : {}),
     }));
   }
-  pendingPremove = null;
+  if (!applyingPremove) premoveQueue = [];
   selectedSquare = null;
   legalTargets = [];
   if (practiceMode && appliedMove.color === playerColor) {
@@ -4404,26 +4506,38 @@ function finishBotTurn(message = '') {
 }
 
 function playPendingPremove() {
-  if (!pendingPremove) return;
+  if (!premoveQueue.length) return;
   if (game.turn() !== playerColor || isGameOver() || gameResult) {
-    pendingPremove = null;
+    premoveQueue = [];
     renderBoard();
     return;
   }
-  const premove = pendingPremove;
+  const premove = premoveQueue.shift();
   const legalMove = getLegalMoves({ square: premove.from }).find((move) => move.to === premove.to
     && (!move.promotion || move.promotion === premove.promotion));
-  pendingPremove = null;
   if (!legalMove) {
+    premoveQueue = [];
     gameMessage.textContent = 'Your premove was no longer legal and was cleared.';
     renderBoard();
     if (onlineMode) updateOnlineStatus('Premove cleared because it was no longer legal after your opponent’s move.');
     return;
   }
-  const playedMove = playMove(legalMove.from, legalMove.to, premove.promotion, premove.customPromotionId ?? null);
+  applyingPremove = true;
+  let playedMove = null;
+  try {
+    playedMove = playMove(legalMove.from, legalMove.to, premove.promotion, premove.customPromotionId ?? null);
+  } finally {
+    applyingPremove = false;
+  }
   if (playedMove) {
-    if (onlineMode) updateOnlineStatus(`Premove played: ${playedMove.san}.`);
-    else gameMessage.textContent = `Premove played: ${playedMove.san}.`;
+    const remaining = premoveQueue.length;
+    const nextNote = remaining
+      ? ` ${remaining} more premove${remaining === 1 ? '' : 's'} queued.`
+      : '';
+    if (onlineMode) updateOnlineStatus(`Premove played: ${playedMove.san}.${nextNote}`);
+    else gameMessage.textContent = `Premove played: ${playedMove.san}.${nextNote}`;
+  } else {
+    premoveQueue = [];
   }
 }
 
@@ -7268,7 +7382,7 @@ function setOnlineGameState(active, spectating = false, preserveVariant = false)
   setOnlineCreatePending(onlineCreatePending);
   if (active) suggestedMove = null;
   configureOnlineChat(active, onlineSpectating);
-  pendingPremove = null;
+  premoveQueue = [];
   selectedSquare = null;
   legalTargets = [];
   onlineReady = false;
@@ -7942,7 +8056,7 @@ function handleOnlineMessage(socket, message) {
     }
     onlineReady = false;
     updateOnlineSuggestionAvailability();
-    pendingPremove = null;
+    premoveQueue = [];
     updateOnlineStatus(departureMessage);
     gameMessage.textContent = 'Your opponent disconnected.';
     renderBoard();
@@ -7956,7 +8070,7 @@ function handleOnlineMessage(socket, message) {
       renderBoard();
       return;
     }
-    pendingPremove = null;
+    premoveQueue = [];
     const youResigned = message.color === playerColor;
     markGameResult(youResigned ? 'defeat' : 'victory', youResigned ? 0 : 1, 'resignation');
     gameMessage.textContent = youResigned
@@ -8106,7 +8220,7 @@ async function connectToOnlineRoom(action, roomCode = null, roomPassword = '') {
     }
     updateOnlineSuggestionAvailability();
     updateOnlineChatAvailability();
-    pendingPremove = null;
+    premoveQueue = [];
     selectedSquare = null;
     legalTargets = [];
     if (!connectionFailed) updateOnlineStatus('The room server closed the connection. Check that the server is running and that the URL is correct.');
@@ -8142,7 +8256,7 @@ function finishDisconnectOnlineGame(socket = onlineSocket, preserveCompletedGame
   onlineReady = false;
   onlineIdentityVerified = false;
   onlinePendingRequest = null;
-  pendingPremove = null;
+  premoveQueue = [];
   localStorage.removeItem(onlineRoomStorageKey);
   setOnlineCreatePending(false);
   if (socket?.readyState === WebSocket.OPEN) socket.close(1000, 'Left the online lobby.');
@@ -8350,7 +8464,7 @@ function startNewGame() {
     gameResult = false;
     resetMoveInsights();
     suggestedMove = null;
-    pendingPremove = null;
+    premoveQueue = [];
     selectedSquare = null;
     legalTargets = [];
     aiThinking = false;
@@ -8382,7 +8496,7 @@ function startNewGame() {
   puzzleMode = false;
   resetMoveInsights();
   suggestedMove = null;
-  pendingPremove = null;
+  premoveQueue = [];
   selectedSquare = null;
   legalTargets = [];
   aiThinking = false;

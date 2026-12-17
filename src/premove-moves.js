@@ -2,18 +2,23 @@
   window.OpenboardPremoveMoves = function generatePremoveMoves({
     Chess,
     game,
+    previewGame = null,
     square,
     color,
     movementPatterns,
     customMovement,
   }) {
-    const piece = game.get(square);
+    const source = previewGame || game;
+    const piece = source.get(square);
     if (!piece || piece.color !== color) return [];
 
-    const fen = game.fen().split(' ');
-    fen[1] = color;
-    fen[3] = '-';
-    const premoveGame = new Chess(fen.join(' '));
+    let premoveGame = previewGame;
+    if (!premoveGame) {
+      const fen = game.fen().split(' ');
+      fen[1] = color;
+      fen[3] = '-';
+      premoveGame = new Chess(fen.join(' '));
+    }
     const moves = [];
 
     if (customMovement) {
