@@ -678,8 +678,9 @@ function replayGameAction(action) {
   if (action.shot) {
     const shooter = game.get(action.from);
     const victim = game.get(action.to);
+    const quality = analyzeShotQuality(action.from, action.to);
     if (performProjectileShot(action.from, action.to)) {
-      recordProjectileShot(action.from, action.to, victim?.type, shooter);
+      recordProjectileShot(action.from, action.to, victim?.type, shooter, quality);
     }
     return;
   }
@@ -1951,6 +1952,8 @@ function renderBoard() {
   const boardGrade = !tutorialDemoGame && !reviewing && lastMoveTo
     ? moveGradeFor(game.history(), game.history({ verbose: true }), game.history().length - 1)?.grade ?? null
     : null;
+  const latestShot = !tutorialDemoGame && !reviewing ? shotLog.at(-1) : null;
+  const showShotGrade = latestShot?.grade && latestShot.ply === game.history().length ? latestShot : null;
   const selectedMoves = selectedSquare && !tutorialDemoGame && !reviewing && !fireMode
     ? (premoveWindow ? getPremoveMoves(selectedSquare) : getLegalMoves({ square: selectedSquare }))
     : [];
@@ -2010,7 +2013,9 @@ function renderBoard() {
         fileLabel.textContent = String.fromCharCode(97 + file);
         button.append(fileLabel);
       }
-      const squareGrade = lastMoveTo === square ? boardGrade : null;
+      const squareGrade = showShotGrade
+        ? (showShotGrade.to === square ? showShotGrade.grade : null)
+        : lastMoveTo === square ? boardGrade : null;
       if (squareGrade) button.classList.add('graded-move');
       if (lastMoveTo === square) button.classList.add('last-move');
       if (lastMoveFrom === square && reviewing) button.classList.add('review-from');
@@ -2646,10 +2651,82 @@ function bestProjectileAction() {
   return best;
 }
 
-function recordProjectileShot(from, to, capturedType, shooter) {
+function shotImpactScore(shot) {
+  const shooter = game.get(shot?.from);
+  if (!shooter) return -Infinity;
+  const victim = game.get(shot.to);
+  if (!victim || victim.color === shooter.color) return -Infinity;
+  let score = pieceValues[victim.type] ?? 0;
+  const crushed = [];
+  if (pieceHasCrush(shot.from)) {
+    for (const neighbor of orthogonalNeighbors(shot.to)) {
+      const target = game.get(neighbor);
+      if (!target || target.color === shooter.color || target.type === 'k') continue;
+      score += pieceValues[target.type] ?? 0;
+      crushed.push({ square: neighbor, piece: target });
+    }
+  }
+  game.remove(shot.to);
+  for (const entry of crushed) game.remove(entry.square);
+  const givesCheck = variantIsInCheck(shooter.color === 'w' ? 'b' : 'w');
+  game.put(victim, shot.to);
+  for (const entry of crushed) game.put(entry.piece, entry.square);
+  legalMoveCache.clear();
+  if (givesCheck) score += 40;
+  return score;
+}
+
+function analyzeShotQuality(from, to) {
+  const shooter = game.get(from);
+  const victim = game.get(to);
+  if (!shooter || !victim || victim.color === shooter.color) return null;
+  const scores = [];
+  for (const candidate of getLegalMoves()) {
+    scores.push({
+      key: `m:${candidate.from}${candidate.to}${candidate.promotion ?? ''}`,
+      score: estimateMoveImpact(candidate, game.history().length + 1),
+    });
+  }
+  for (const shot of legalProjectileShots(shooter.color)) {
+    scores.push({ key: `s:${shot.from}${shot.to}`, score: shotImpactScore(shot) });
+  }
+  if (!scores.length) return null;
+  scores.sort((left, right) => right.score - left.score);
+  const chosenKey = `s:${from}${to}`;
+  const bestScore = scores[0]?.score ?? 0;
+  const nextBestScore = scores[1]?.score ?? bestScore;
+  const chosenScore = scores.find((entry) => entry.key === chosenKey)?.score
+    ?? shotImpactScore({ from, to });
+  const loss = Math.max(0, bestScore - chosenScore);
+  const lastShot = shotLog.at(-1);
+  const previousGrade = lastShot && lastShot.ply === game.history().length && lastShot.grade
+    ? lastShot.grade
+    : moveInsights[game.history().length - 1]?.grade ?? null;
+  const opponentBlundered = ['stumble', 'fatal', 'blindspot'].includes(previousGrade?.id ?? '');
+  return {
+    grade: window.OpenboardGameInsights.classifyMove({
+      loss,
+      bestGap: bestScore - nextBestScore,
+      soundSacrifice: false,
+      scoreBefore: bestScore,
+      scoreAfter: chosenScore,
+      secondBestScore: nextBestScore,
+      isTopMove: loss <= 0.5,
+      sacrifice: false,
+      opponentBlundered,
+      forcedMateAllowed: false,
+    }),
+    loss,
+    fenBefore: game.fen(),
+  };
+}
+
+function recordProjectileShot(from, to, capturedType, shooter, quality = null) {
   const definition = customRules.customPieces.find((piece) => piece.id === customPieceBySquare.get(from));
   const color = shooter?.color ?? game.turn();
   const side = color === 'b' ? 'Black' : 'White';
+  const grade = quality?.grade ?? null;
+  const name = definition?.name ?? 'Projectile';
   shotLog.push({
     ply: game.history().length,
     color,
@@ -2657,7 +2734,10 @@ function recordProjectileShot(from, to, capturedType, shooter) {
     to,
     captured: capturedType ?? '',
     pieceId: definition?.id ?? '',
-    label: `${side} ${definition?.name ?? 'Projectile'} fires ${from} → ${to}${capturedType ? `, removes ${String(capturedType).toUpperCase()}` : ''}`,
+    grade,
+    detail: grade ? `Projectile shot. ${grade.description}` : '',
+    shortLabel: `${name} ${from}→${to}${capturedType ? `×${String(capturedType).toUpperCase()}` : ''}`,
+    label: `${side} ${name} fires ${from} → ${to}${capturedType ? `, removes ${String(capturedType).toUpperCase()}` : ''}`,
   });
 }
 
@@ -2699,9 +2779,10 @@ function fireProjectile(from, to) {
   const shooter = game.get(from);
   if (!victim || !shooter || shooter.color !== game.turn() || victim.color === shooter.color) return false;
   const projectileType = pieceProjectileConfig(from)?.type ?? 'bolt';
+  const shotQuality = analyzeShotQuality(from, to);
   const shotResult = performProjectileShot(from, to);
   if (!shotResult) return false;
-  recordProjectileShot(from, to, victim.type, shooter);
+  recordProjectileShot(from, to, victim.type, shooter, shotQuality);
   fireMode = false;
   selectedSquare = null;
   if (!applyingPremove) premoveQueue = [];
@@ -2732,9 +2813,10 @@ function botFireProjectile(action) {
   if (!shooter || !victim || shooter.color !== game.turn() || victim.color === shooter.color) return false;
   if (!analysisMode && game.turn() === playerColor) return false;
   const projectileType = pieceProjectileConfig(action.from)?.type ?? 'bolt';
+  const shotQuality = analyzeShotQuality(action.from, action.to);
   const shotResult = performProjectileShot(action.from, action.to);
   if (!shotResult) return false;
-  recordProjectileShot(action.from, action.to, victim.type, shooter);
+  recordProjectileShot(action.from, action.to, victim.type, shooter, shotQuality);
   fireMode = false;
   selectedSquare = null;
   legalTargets = [];
@@ -2816,48 +2898,84 @@ function enterMoveReview(ply) {
   renderBoard();
 }
 
+function renderShotCell(shot) {
+  const cell = document.createElement('span');
+  cell.className = 'move-cell shot-cell';
+  cell.title = shot.label;
+  const san = document.createElement('span');
+  san.className = 'move-san shot-san';
+  san.textContent = `◎ ${shot.shortLabel ?? shot.label}`;
+  cell.append(san);
+  if (shot.grade) {
+    const badge = document.createElement('span');
+    badge.className = `move-grade move-grade-${shot.grade.label.toLowerCase().replaceAll(' ', '-')}`;
+    badge.title = shot.detail || shot.grade.description || '';
+    badge.append(createGradeIcon(shot.grade, 'move-grade-icon'));
+    const label = document.createElement('span');
+    label.textContent = shot.grade.label;
+    badge.append(label);
+    cell.append(badge);
+  }
+  return cell;
+}
+
 function renderMoves() {
   let history = game.history();
   const verboseHistory = game.history({ verbose: true });
   if (reviewPly !== null && reviewPly >= history.length) clearMoveReview();
   history = game.history();
-  document.querySelector('#move-count').textContent = `${history.length} ${history.length === 1 ? 'move' : 'moves'}`;
+  const totalActions = history.length + shotLog.length;
+  document.querySelector('#move-count').textContent = `${totalActions} ${totalActions === 1 ? 'move' : 'moves'}`;
   updateGameInsights(history);
-  if (!history.length && !shotLog.length) {
+  if (!totalActions) {
     moveListElement.innerHTML = '<div class="empty-moves">Moves will appear here as you play.</div>';
     return;
   }
   const previousScrollTop = moveListElement.scrollTop;
   moveListElement.replaceChildren();
-  const timeline = [];
-  for (let index = 0; index < history.length; index += 2) {
+  const shotsByPly = new Map();
+  for (const shot of shotLog) {
+    if (!shotsByPly.has(shot.ply)) shotsByPly.set(shot.ply, []);
+    shotsByPly.get(shot.ply).push(shot);
+  }
+  const actions = [];
+  for (let ply = 0; ply <= history.length; ply += 1) {
+    for (const shot of shotsByPly.get(ply) ?? []) {
+      actions.push({ type: 'shot', color: shot.color, shot });
+    }
+    if (ply < history.length) {
+      const color = verboseHistory[ply]?.color ?? (ply % 2 === 0 ? 'w' : 'b');
+      actions.push({ type: 'move', color, ply });
+    }
+  }
+  const rows = [];
+  for (const action of actions) {
+    let row = rows.at(-1);
+    if (!row || (action.color === 'w' && (row.white || row.black)) || (action.color === 'b' && row.black)) {
+      row = { number: rows.length + 1, white: null, black: null };
+      rows.push(row);
+    }
+    if (action.color === 'w') row.white = action;
+    else row.black = action;
+  }
+  const latestAction = actions.at(-1);
+  for (const rowInfo of rows) {
     const row = document.createElement('div');
     row.className = 'move-row';
     const number = document.createElement('span');
     number.className = 'move-number';
-    number.textContent = `${Math.floor(index / 2) + 1}.`;
-    const white = renderMoveCell(history, verboseHistory, index);
-    const black = renderMoveCell(history, verboseHistory, index + 1);
-    if (index === history.length - 1) white.classList.add('latest-move');
-    if (index + 1 === history.length - 1) black.classList.add('latest-move');
+    number.textContent = `${rowInfo.number}.`;
+    const white = rowInfo.white
+      ? (rowInfo.white.type === 'shot' ? renderShotCell(rowInfo.white.shot) : renderMoveCell(history, verboseHistory, rowInfo.white.ply))
+      : document.createElement('span');
+    const black = rowInfo.black
+      ? (rowInfo.black.type === 'shot' ? renderShotCell(rowInfo.black.shot) : renderMoveCell(history, verboseHistory, rowInfo.black.ply))
+      : document.createElement('span');
+    if (rowInfo.white === latestAction) white.classList.add('latest-move');
+    if (rowInfo.black === latestAction) black.classList.add('latest-move');
     row.append(number, white, black);
-    timeline.push({ key: index + 0.5, element: row });
+    moveListElement.append(row);
   }
-  for (const shot of shotLog) {
-    const row = document.createElement('div');
-    row.className = 'move-row shot-row';
-    const number = document.createElement('span');
-    number.className = 'move-number';
-    number.textContent = '◎';
-    const text = document.createElement('span');
-    text.className = 'shot-text';
-    text.textContent = shot.label;
-    row.append(number, text);
-    timeline.push({ key: shot.ply, element: row });
-  }
-  timeline
-    .sort((left, right) => left.key - right.key)
-    .forEach((entry) => moveListElement.append(entry.element));
   moveListElement.scrollTop = reviewPly !== null ? previousScrollTop : moveListElement.scrollHeight;
 }
 
@@ -2929,9 +3047,12 @@ function updateGameInsights(history = game.history()) {
     ?? 'Play a few moves to identify the opening and explain each side’s plan.';
   document.querySelector('#opening-name').textContent = openingName;
   document.querySelector('#opening-theme').textContent = openingTheme;
+  const latestShot = shotLog.at(-1);
   const latest = moveInsights[history.length - 1];
   const latestElement = document.querySelector('#latest-move-insight');
-  if (!latest) {
+  if (latestShot && latestShot.ply === history.length) {
+    latestElement.textContent = `${latestShot.color === 'w' ? 'White' : 'Black'} · ${latestShot.shortLabel ?? latestShot.label}: ${latestShot.grade?.icon ?? ''} ${latestShot.grade?.label ?? 'Shot'}${latestShot.detail ? ` — ${latestShot.detail}` : ''}`;
+  } else if (!latest) {
     latestElement.textContent = history.length
       ? 'This position came from a loaded game; make a move to see quick feedback.'
       : 'Move feedback appears here after each move.';
@@ -3093,7 +3214,10 @@ function analyzeMoveQuality(move) {
   const nextBestScore = scores[1]?.score ?? bestScore;
   const chosenScore = scores.find((entry) => entry.key === chosenKey)?.score ?? bestScore;
   const loss = Math.max(0, bestScore - chosenScore);
-  const previousGrade = moveInsights[game.history().length - 1]?.grade ?? null;
+  const lastShot = shotLog.at(-1);
+  const previousGrade = lastShot && lastShot.ply === game.history().length && lastShot.grade
+    ? lastShot.grade
+    : moveInsights[game.history().length - 1]?.grade ?? null;
   const opponentBlundered = ['stumble', 'fatal', 'blindspot'].includes(previousGrade?.id ?? '');
   return {
     grade: window.OpenboardGameInsights.classifyMove({

@@ -2,6 +2,16 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-17-projectile-shot-grades',
+    date: 'December 17, 2026',
+    title: 'Projectile shots now count as moves and get grades',
+    changes: [
+      'Each projectile shot now counts as a move in the move list and in the move count.',
+      'Projectile shots now get a move grade (Apex, Excellent, Good, Stumble, Fatal). The grade compares the shot with your other moves and shots in that position.',
+      'The shot grade shows in the move list, in the latest move note, and on the board.',
+    ],
+  },
+  {
     id: '2026-12-17-premoves-chaos-custom-and-prefire',
     date: 'December 17, 2026',
     title: 'Premoves now work in Chaos Chess and with custom pieces',
