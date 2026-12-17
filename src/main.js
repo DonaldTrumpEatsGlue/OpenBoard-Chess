@@ -3555,7 +3555,6 @@ function buildPremovePreviewGame() {
         preview.setCustomMovement(move.to, promoted ? null : customMovement ?? null);
       } catch (error) { /* ignore */ }
     }
-    if (typeof preview.passTurn === 'function') preview.passTurn();
   }
   preview.premovePieceIds = pieceIds;
   preview.premoveMovements = movements;

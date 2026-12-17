@@ -41,7 +41,7 @@
       for (const targetFile of [file - 1, file + 1]) {
         if (targetFile < 0 || targetFile > 7) continue;
         const target = `${String.fromCharCode(97 + targetFile)}${rank + direction}`;
-        if (game.get(target)?.color === color) continue;
+        if (source.get(target)?.color === color) continue;
         moves.push({ from: square, to: target, piece: 'p' });
       }
     }

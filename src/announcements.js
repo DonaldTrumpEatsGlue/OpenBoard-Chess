@@ -2,6 +2,14 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-17-premove-targets-fix',
+    date: 'December 17, 2026',
+    title: 'Premove targets stay correct for other pieces',
+    changes: [
+      'After you queue one premove, other pieces now show their correct premove targets. Before this fix, the target dots could be missing or wrong.',
+    ],
+  },
+  {
     id: '2026-12-17-multiple-premoves',
     date: 'December 17, 2026',
     title: 'Queue more than one premove',
