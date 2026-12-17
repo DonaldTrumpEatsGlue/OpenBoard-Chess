@@ -2,6 +2,16 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-17-premoves-chaos-custom-and-prefire',
+    date: 'December 17, 2026',
+    title: 'Premoves now work in Chaos Chess and with custom pieces',
+    changes: [
+      'Premoves now work on the 18×18 Chaos Chess board and with custom pieces. Before this fix, the premove targets were missing or wrong.',
+      'Chaos pawns keep their first double step in premoves. Custom pieces keep their own movement rules after you queue more than one premove.',
+      'You can now pre-fire projectiles. During your opponent’s turn, turn on Fire mode and choose a target. The shot fires automatically when it is your turn if it is still legal.',
+    ],
+  },
+  {
     id: '2026-12-17-undo-while-engine-thinks',
     date: 'December 17, 2026',
     title: 'Take back your move while the engine thinks',
