@@ -27,6 +27,15 @@ test('recognizes common openings and the plans they create', () => {
   assert.equal(polerio.name, 'Italian · Polerio Defense');
 });
 
+test('recognizes the Slippery Serpent 18x18 line from the first move through checkmate', () => {
+  const line = ['Bg7', 'Ri11', 'j7', 'Bk11', 'm7', 'Bj8', 'Bl8', 'Re11', 'Bxg13', 'Rxe4', 'Rxe4', 'Bxh14', 'Bxh14', 'Bxj16'];
+  assert.equal(insights.openingForHistory(['Bg7']).name, 'Slippery Serpent');
+  assert.equal(insights.openingForHistory(line.slice(0, 8)).name, 'Slippery Serpent');
+  assert.equal(insights.openingForHistory([...line.slice(0, 13), 'Bxj16#']).name, 'Slippery Serpent');
+  assert.equal(insights.getMoveContext(line, 0, {}).book, true);
+  assert.equal(insights.getMoveContext(line, 13, {}).book, true);
+});
+
 test('uses broad opening-family names before enough moves exist for a specific line', () => {
   assert.equal(insights.openingForHistory([]), null);
   assert.equal(insights.openingForHistory(['e4']).name, 'King’s Pawn Opening');

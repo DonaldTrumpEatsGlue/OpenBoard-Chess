@@ -1,6 +1,6 @@
 (function attachGameInsights(root) {
   const openings = [
-    { name: 'Slippery Serpent', identifyAt: 18, moves: ['Bg7', 'Ri11', 'j7', 'Bk11', 'm7', 'Bj8', 'Bl8', 'Re11', 'Bxg13', 'Rxe4', 'Bxg14', 'Rxi4', 'Bxi15', 'Rxi1', 'Nxi1', 'Nxg16', 'Nxj16', 'Bxj16'], theme: "An 18×18 Chaos Chess opening. White's bishop takes three pieces on the queenside while Black's rook raids the i-file. The line ends with a knight trade and ...Bxj16." },
+    { name: 'Slippery Serpent', identifyAt: 1, moves: ['Bg7', 'Ri11', 'j7', 'Bk11', 'm7', 'Bj8', 'Bl8', 'Re11', 'Bxg13', 'Rxe4', 'Rxe4', 'Bxh14', 'Bxh14', 'Bxj16'], theme: "An 18×18 Chaos Chess opening. White's Monk jumps to g7 and the Serpent attacks on the queenside while Black's Ship and Unicorn strike into the center. White finishes with Bxj16 checkmate." },
     { name: 'Sicilian Defense', identifyAt: 2, moves: ['e4', 'c5'], theme: "Black challenges White's center immediately and looks for active counterplay." },
     { name: 'Open Sicilian · Najdorf', identifyAt: 8, moves: ['e4', 'c5', 'Nf3', 'd6', 'd4', 'cxd4', 'Nxd4', 'Nf6', 'Nc3', 'a6'], theme: "Black's Najdorf setup prepares queenside counterplay while keeping several central options." },
     { name: 'Open Sicilian · Dragon', identifyAt: 8, moves: ['e4', 'c5', 'Nf3', 'd6', 'd4', 'cxd4', 'Nxd4', 'Nf6', 'Nc3', 'g6'], theme: "Black fianchettoes the bishop and often counterattacks on the queenside." },
