@@ -2,6 +2,15 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-17-readable-update-notes-and-friends',
+    date: 'December 17, 2026',
+    title: 'Bigger update notes and correct friend buttons',
+    changes: [
+      'The update popup and the announcements list are wider. The text is larger and easier to read.',
+      'The members list now shows Friends or Request sent as soon as the page opens. Before this fix, it did not update until you opened a player profile and came back.',
+    ],
+  },
+  {
     id: '2026-12-17-bigger-side-menu',
     date: 'December 17, 2026',
     title: 'Bigger side menu and easier buttons',

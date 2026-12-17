@@ -447,20 +447,22 @@ body[data-interface-theme="light"] .social-settings-view > label:not(.social-sou
 .announcement-view { overflow-y: auto; }
 .announcement-list { display: grid; gap: 9px; max-height: 320px; margin: 0; padding: 0; overflow-y: auto; list-style: none; scrollbar-color: #526457 transparent; scrollbar-width: thin; }
 .announcement-view .announcement-list { max-height: 390px; padding: 10px; }
-.announcement-card { display: grid; gap: 7px; padding: 11px 12px; border: 1px solid #ffffff14; border-radius: 9px; background: #ffffff05; }
+.announcement-card { display: grid; gap: 8px; padding: 13px 14px; border: 1px solid #ffffff14; border-radius: 9px; background: #ffffff05; }
 .announcement-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px; }
-.announcement-heading strong { color: #eef2ec; font-size: 11px; }
-.announcement-heading time { color: #97a399; font-size: 9px; }
-.announcement-changes { display: grid; gap: 4px; margin: 0; padding-left: 16px; color: #b8c2b9; font-size: 10px; line-height: 1.5; }
-.announcements-dialog { width: min(520px, calc(100% - 28px)); max-height: min(88vh, 760px); overflow: auto; }
-.announcement-dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
-.announcement-dialog-header .eyebrow { margin-bottom: 4px; color: var(--lime); }
-.announcement-done { width: 100%; min-height: 36px; justify-content: center; margin-top: 14px; border-radius: 7px; cursor: pointer; }
-.announcement-popup { width: min(480px, calc(100% - 28px)); max-height: min(88vh, 740px); overflow: auto; border-color: #c8e36a66; }
-#announcement-popup-lead { margin: 0 0 12px; line-height: 1.55; }
-.announcement-popup .announcement-list { max-height: 46vh; }
-.announcement-popup-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 14px; }
-.announcement-popup-actions button { min-height: 40px; padding: 0 10px; justify-content: center; border-radius: 8px; font-size: 11px; cursor: pointer; }
+.announcement-heading strong { color: #eef2ec; font-family: Manrope, sans-serif; font-size: 14px; }
+.announcement-heading time { color: #97a399; font-size: 11px; }
+.announcement-changes { display: grid; gap: 5px; margin: 0; padding-left: 18px; color: #c3cdc4; font-size: 13px; line-height: 1.55; }
+.announcements-dialog, .announcement-popup { font-family: 'DM Sans', sans-serif; }
+.announcements-dialog { width: min(680px, calc(100% - 24px)); max-height: min(90vh, 820px); overflow: auto; }
+.announcement-dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.announcement-dialog-header h2 { font-size: 24px; }
+.announcement-dialog-header .eyebrow { margin-bottom: 4px; color: var(--lime); font-size: 11px; }
+.announcement-done { width: 100%; min-height: 44px; justify-content: center; margin-top: 16px; border-radius: 7px; font-size: 13px; cursor: pointer; }
+.announcement-popup { width: min(680px, calc(100% - 24px)); max-height: min(92vh, 840px); overflow: auto; padding: 28px; border-color: #c8e36a66; }
+#announcement-popup-lead { margin: 0 0 14px; font-size: 14px; line-height: 1.6; }
+.announcement-popup .announcement-list { max-height: 56vh; padding: 2px; }
+.announcement-popup-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+.announcement-popup-actions button { min-height: 44px; padding: 0 12px; justify-content: center; border-radius: 8px; font-size: 13px; cursor: pointer; }
 body[data-interface-theme="light"] .announcement-card { border-color: #243d2a20; background: #ffffff; }
 body[data-interface-theme="light"] .announcement-heading strong { color: #27382d; }
 body[data-interface-theme="light"] .announcement-heading time, body[data-interface-theme="light"] .announcement-changes { color: #54665a; }
@@ -1031,6 +1033,12 @@ body[data-interface-theme="light"] .academy-move-note { color: #344539 !importan
   .sidebar-action { min-height: 44px; font-size: 13px; }
   .sidebar-language { font-size: 13px; }
   .social-dock-button { width: 48px; height: 48px; font-size: 23px; }
+  .announcements-dialog, .announcement-popup { width: calc(100% - 14px); max-height: 94vh; padding: 18px; }
+  .announcement-dialog-header h2 { font-size: 21px; }
+  .announcement-heading strong { font-size: 14px; }
+  .announcement-changes { font-size: 13px; }
+  .announcement-popup .announcement-list { max-height: 58vh; }
+  .announcement-popup-actions { grid-template-columns: 1fr; }
   .academy-dialog { width: calc(100vw - 14px); max-height: 96vh; }
   .academy-shell { max-height: 96vh; }
   .academy-study-layout, .academy-info-grid { grid-template-columns: 1fr; }

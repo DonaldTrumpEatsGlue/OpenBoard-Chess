@@ -5831,6 +5831,14 @@ async function loadCommunityMembers() {
   const list = document.querySelector('#community-member-list');
   status.textContent = 'Loading community members…';
   list.replaceChildren();
+  if (authSession?.access_token) {
+    try {
+      await refreshSocialOverview();
+    } catch (error) {
+      console.error('Could not load friend data for the members directory:', error);
+    }
+    if (requestId !== communityMembersRequestId) return;
+  }
   const query = document.querySelector('#community-member-query').value.trim();
   const country = document.querySelector('#community-member-country').value;
   const rated = document.querySelector('#community-member-rated').checked;
@@ -5889,7 +5897,10 @@ async function loadCommunityMembers() {
         || [authUsername, authSession?.user?.user_metadata?.username]
           .filter(Boolean)
           .some((username) => username.toLowerCase() === member.username.toLowerCase());
-      const isFriend = socialOverview.friends.some((friend) => friend.id === member.id);
+      const isFriend = socialOverview.friends.some((friend) => (
+        (member.id && friend.id === member.id)
+        || (friend.username && friend.username.toLowerCase() === member.username.toLowerCase())
+      ));
       const outgoingRequest = socialOverview.outgoingRequests.some((entry) => entry.username.toLowerCase() === member.username.toLowerCase());
       const incomingRequest = socialOverview.incomingRequests.find((entry) => entry.username.toLowerCase() === member.username.toLowerCase());
       const blocked = socialOverview.blockedUsers.some((entry) => entry.id === member.id);
