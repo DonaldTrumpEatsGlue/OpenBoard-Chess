@@ -922,6 +922,20 @@ function reviewCustomPieceAt(square) {
   return customPieceIdentity(pieceIds?.[square]);
 }
 
+function previewCustomPieceAt(preview, square, piece) {
+  const pieceIds = preview.premovePieceIds ?? customPieceBySquare;
+  const identity = customPieceIdentity(pieceIds.get(square));
+  if (identity) return identity;
+  const movements = preview.premoveMovements ?? customMovementBySquare;
+  const movement = movements.get(square);
+  if (!movement) return null;
+  return {
+    name: `${movement.movements.map(pieceMovementName).join(' + ')}-moving ${pieceMovementName(movement.original).toLowerCase()}`,
+    original: movement.original,
+    symbol: pieceTheme.symbols[piece.color][movement.original],
+  };
+}
+
 function customPieceAt(square) {
   const identity = customPieceIdentity(customPieceBySquare.get(square));
   if (identity) return identity;
@@ -1900,6 +1914,7 @@ function renderBoard() {
     boardArrowDrag = null;
   }
   const premoveWindow = !tutorialDemoGame && !reviewing && canQueuePremove();
+  const premovePreview = premoveWindow ? buildPremovePreviewGame() : null;
   const rows = [...Array(size).keys()];
   const cols = [...Array(size).keys()];
   if (flipped) {
@@ -1938,9 +1953,10 @@ function renderBoard() {
   rows.forEach((rank, rowIndex) => {
     cols.forEach((file, colIndex) => {
       const square = squareAt(rank, file, size);
-      const piece = displayGame.get(square);
+      const piece = (premovePreview ?? displayGame).get(square);
       const customIdentity = piece && !tutorialDemoGame
-        ? (reviewing ? reviewCustomPieceAt(square) : customPieceAt(square))
+        ? (reviewing ? reviewCustomPieceAt(square)
+          : premovePreview ? previewCustomPieceAt(premovePreview, square, piece) : customPieceAt(square))
         : null;
       const button = document.createElement('button');
       button.type = 'button';
@@ -2035,7 +2051,7 @@ function renderBoard() {
       button.addEventListener('drop', (event) => {
         event.preventDefault();
         const from = event.dataTransfer.getData('text/plain') || selectedSquare;
-        const premoving = onlineMode && game.turn() !== playerColor;
+        const premoving = canQueuePremove();
         const candidate = (premoving ? getPremoveMoves(from) : getLegalMoves({ square: from }))
           .find((move) => move.to === square);
         if (!candidate) return;
