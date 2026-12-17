@@ -2,6 +2,16 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-17-catapult-plus-move',
+    date: 'December 17, 2026',
+    title: 'The Catapult can now move in a plus',
+    changes: [
+      'The Catapult preset now moves one square along a rank or file, in all four directions.',
+      'It keeps its stone shot. The stone still arcs over blockers up to four squares forward and forward diagonally.',
+      'Chaos Chess starts a fresh board so the Catapult gets its new moves there.',
+    ],
+  },
+  {
     id: '2026-12-17-anvil-no-projectile',
     date: 'December 17, 2026',
     title: 'The Anvil no longer fires shots',

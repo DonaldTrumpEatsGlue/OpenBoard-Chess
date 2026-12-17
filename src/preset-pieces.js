@@ -165,9 +165,9 @@
     },
     {
       slug: 'catapult', name: 'Catapult', symbol: 'T', replaces: 'r',
-      description: 'Steps forward and fires a stone that arcs over blockers up to four squares.',
-      movement: 'Forward step with diagonal captures', ability: 'Arc projectile, 4 squares, flies over blockers',
-      vectors: [vector(0, 1, 'move'), vector(-1, 1, 'capture'), vector(1, 1, 'capture')],
+      description: 'Steps one square along a rank or file and fires a stone that arcs over blockers up to four squares.',
+      movement: 'One square along a rank or file', ability: 'Arc projectile, 4 squares, flies over blockers',
+      vectors: orth,
       movementType: 'step', range: 1, mirror: true,
       projectile: shot('stone', 4, 'vectors', {
         vectors: [vector(0, 1), vector(-1, 1), vector(1, 1)],
