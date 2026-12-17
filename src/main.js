@@ -483,6 +483,22 @@ function clearActiveWorkerWatchdog() {
   window.clearTimeout(activeWorkerWatchdog);
   activeWorkerWatchdog = null;
 }
+function cancelBotTurn() {
+  // Stop the engine search now. A late result from the old search is ignored
+  // because the game token changed.
+  gameToken += 1;
+  clearActiveWorkerWatchdog();
+  if (activeWorker) {
+    try {
+      activeWorker.terminate();
+    } catch (error) {
+      console.error('Could not stop the engine worker:', error);
+    }
+    activeWorker = null;
+  }
+  aiThinking = false;
+  botTurnStartFen = '';
+}
 function isDraw() {
   return !customRules.noDraws && (Number(game.fen().split(' ')[4]) >= 100
     || isInsufficientMaterial()
@@ -8815,8 +8831,15 @@ document.querySelector('#new-game').addEventListener('click', () => {
 });
 document.querySelector('#undo').addEventListener('click', () => {
   if (reviewPly !== null) clearMoveReview();
-  if (aiThinking || !gameStateHistory.length) return;
-  for (let count = 0; count < 2 && gameStateHistory.length; count += 1) {
+  if (!gameStateHistory.length) return;
+  // The player can take back their move while the engine is still thinking.
+  // Stop the search first. Then remove only the player's move (one ply), so
+  // the player gets the turn back at once.
+  const engineWasThinking = aiThinking;
+  if (engineWasThinking) cancelBotTurn();
+  premoveQueue = [];
+  const undoCount = engineWasThinking ? 1 : 2;
+  for (let count = 0; count < undoCount && gameStateHistory.length; count += 1) {
     const undone = undoGameMove();
     if (undone) redoMoves.push(undone);
   }

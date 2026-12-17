@@ -2,6 +2,16 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-17-undo-while-engine-thinks',
+    date: 'December 17, 2026',
+    title: 'Take back your move while the engine thinks',
+    changes: [
+      'You can now use the take-back button (↶) right after your move, even while the engine is still thinking. Before this fix, the button did nothing until the engine made its move.',
+      'The engine search stops at once and your last move is taken back. Then it is your turn again.',
+      'Queued premoves are cleared when you take back a move.',
+    ],
+  },
+  {
     id: '2026-12-17-premove-pieces-shown',
     date: 'December 17, 2026',
     title: 'Queued premoves show on the board',
