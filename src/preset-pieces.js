@@ -209,10 +209,9 @@
     },
     {
       slug: 'anvil', name: 'Anvil', symbol: 'V', replaces: 'q',
-      description: 'A heavy block that moves one square along a rank or file. When it captures, the slam destroys enemy pieces next to the victim along a rank or file. Its stone shot reaches two squares straight.',
-      movement: 'One square along a rank or file', ability: 'Slam: captures crush enemy neighbours; stone shot, 2 squares, straight lines',
+      description: 'A heavy block that moves one square along a rank or file. When it captures, the slam destroys enemy pieces next to the victim along a rank or file.',
+      movement: 'One square along a rank or file', ability: 'Slam: captures crush enemy neighbours',
       vectors: orth, movementType: 'step', range: 1, crush: true,
-      projectile: shot('stone', 2, 'straight'),
     },
     {
       slug: 'chariot', name: 'Chariot', symbol: 'H', replaces: 'r',
