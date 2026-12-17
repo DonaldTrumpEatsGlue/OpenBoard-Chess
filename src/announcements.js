@@ -2,6 +2,15 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-17-hide-closed-side-menu',
+    date: 'December 17, 2026',
+    title: 'Closed side menu stays hidden on mobile',
+    changes: [
+      'The side menu no longer shows a thin strip or shadow at the left edge of a phone screen when it is closed.',
+      'The page behind the open menu no longer scrolls while the menu is open.',
+    ],
+  },
+  {
     id: '2026-12-16-chaos-search-and-grades-fix',
     date: 'December 16, 2026',
     title: 'Stronger large-board search and clearer move grades',

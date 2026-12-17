@@ -301,8 +301,10 @@ dialog h2 { margin-bottom: 8px; }
 dialog p { color: var(--muted); font-size: 12px; }
 .sidebar-backdrop { position: fixed; z-index: 999; inset: 0; background: #080d0bd9; backdrop-filter: blur(2px); }
 .sidebar-backdrop[hidden] { display: none; }
-.site-sidebar { position: fixed; z-index: 1000; top: 0; bottom: 0; left: 0; width: 184px; display: flex; flex-direction: column; overflow: visible; padding: 14px 9px 10px; border-right: 1px solid #ffffff0d; color: #e9eee7; background: #20211f; box-shadow: 12px 0 40px #0005; transform: translateX(-105%); transition: transform .2s ease; }
-.site-sidebar.open { transform: translateX(0); }
+.site-sidebar { position: fixed; z-index: 1000; top: 0; bottom: 0; left: 0; width: 184px; display: flex; flex-direction: column; overflow: visible; padding: 14px 9px 10px; border-right: 1px solid #ffffff0d; color: #e9eee7; background: #20211f; box-shadow: 12px 0 40px #0005; transform: translateX(-105%); visibility: hidden; pointer-events: none; transition: transform .2s ease, visibility 0s linear .2s; }
+.site-sidebar.open { transform: translateX(0); visibility: visible; pointer-events: auto; transition: transform .2s ease, visibility 0s linear 0s; }
+.site-sidebar:not(.open) { box-shadow: none; }
+body.sidebar-open { overflow: hidden; }
 .sidebar-brand { display: flex; height: 48px; flex: 0 0 48px; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px 13px 8px; font-family: Manrope, sans-serif; font-size: 16px; }
 .brand-lockup { display: flex; min-width: 0; align-items: center; gap: 8px; }
 .sidebar-brand .brand-mark { width: 28px; height: 28px; flex: 0 0 28px; font-size: 19px; }
