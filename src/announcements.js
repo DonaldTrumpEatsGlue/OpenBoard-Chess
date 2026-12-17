@@ -2,6 +2,16 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-17-slippery-serpent-opening',
+    date: 'December 17, 2026',
+    title: 'New opening: the Slippery Serpent',
+    changes: [
+      'Opening & Move Notes now names a new 18×18 Chaos Chess line the Slippery Serpent.',
+      'The name shows after the full line: 1. Bg7 Ri11 2. j7 Bk11 3. m7 Bj8 4. Bl8 Re11 5. Bxg13 Rxe4 6. Bxg14 Rxi4 7. Bxi15 Rxi1 8. Nxi1 Nxg16 9. Nxj16 Bxj16.',
+      'The moves of this line also count as book moves.',
+    ],
+  },
+  {
     id: '2026-12-17-catapult-plus-move',
     date: 'December 17, 2026',
     title: 'The Catapult can now move in a plus',
