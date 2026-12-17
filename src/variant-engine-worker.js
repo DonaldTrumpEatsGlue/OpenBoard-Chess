@@ -343,9 +343,13 @@ function bestProjectileShot() {
       let score = null;
       if (safe) {
         game.passTurn();
-        score = evaluate(0);
-        if (variantIsInCheck(game.turn())) score += game.moves().length ? 150 : 90000;
-        game.undoPassTurn();
+        try {
+          // Look at the opponent's best reply so a shot that allows an
+          // immediate mate or a big capture does not look free.
+          score = search(1, -Infinity, Infinity, 1);
+        } finally {
+          game.undoPassTurn();
+        }
       }
       game.put(victim, target);
       customMovementBySquare = movementSnapshot;
@@ -420,11 +424,69 @@ function applySearchMove(move) {
     moveIdentity(customMovementBySquare, rookFrom, rookTo);
     moveIdentity(customPieceBySquare, rookFrom, rookTo);
   }
-  return { movementSnapshot, pieceSnapshot };
+  const boardChanges = [];
+  if (played.captured) {
+    // Match the game rules: the Serpent poisons neighbours after a capture and
+    // the Anvil crushes enemy neighbours, so the search must see both effects.
+    const studio = customDefinitionAt(played.to)?.studio;
+    if (studio?.infection === true) applySearchInfection(studio, played, boardChanges);
+    if (studio?.crush === true) applySearchCrush(played, boardChanges);
+  }
+  return { movementSnapshot, pieceSnapshot, boardChanges };
+}
+
+function searchNeighborSquares(square, offsets) {
+  const position = parseSquare(square);
+  if (!position) return [];
+  const squares = [];
+  for (const [dx, dy] of offsets) {
+    const file = position.col + dx;
+    const rank = position.rank + dy;
+    if (file < 0 || file >= gameSize || rank < 1 || rank > gameSize) continue;
+    squares.push(`${String.fromCharCode(97 + file)}${rank}`);
+  }
+  return squares;
+}
+
+function convertSearchSquare(square, piece, color, changes) {
+  const original = game.get(square);
+  if (changes) changes.push({ square, piece: original ? { type: original.type, color: original.color } : null });
+  game.remove(square);
+  if (typeof game.setCustomMovement === 'function') game.setCustomMovement(square, null);
+  customMovementBySquare.delete(square);
+  customPieceBySquare.delete(square);
+  if (piece) game.put({ type: piece.type, color }, square);
+}
+
+function applySearchInfection(studio, played, changes) {
+  const offsets = studio.infectionArea === 'plus'
+    ? [[1, 0], [-1, 0], [0, 1], [0, -1]]
+    : studio.infectionArea === 'diagonal'
+      ? [[1, 1], [1, -1], [-1, 1], [-1, -1]]
+      : [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+  for (const square of searchNeighborSquares(played.to, offsets)) {
+    const target = game.get(square);
+    if (!target || target.color === played.color || target.type === 'k') continue;
+    convertSearchSquare(square, target, played.color, changes);
+  }
+}
+
+function applySearchCrush(played, changes) {
+  for (const square of searchNeighborSquares(played.to, [[1, 0], [-1, 0], [0, 1], [0, -1]])) {
+    const target = game.get(square);
+    if (!target || target.color === played.color || target.type === 'k') continue;
+    convertSearchSquare(square, null, played.color, changes);
+  }
 }
 
 function undoSearchMove(snapshot) {
   game.undo();
+  // chess.js undo only restores the moved piece, so put back poisoned and
+  // crushed squares by hand. On the large board this repeats the same state.
+  for (const change of snapshot.boardChanges ?? []) {
+    game.remove(change.square);
+    if (change.piece) game.put(change.piece, change.square);
+  }
   customMovementBySquare = snapshot.movementSnapshot;
   customPieceBySquare = snapshot.pieceSnapshot;
 }
@@ -614,6 +676,9 @@ function estimateCustomValue(definition) {
       value += vectors.length * (leaper ? 36 : 16);
     }
   }
+  if (studio.infection === true) value += 70;
+  if (studio.crush === true) value += 90;
+  if (studio.projectile && typeof studio.projectile === 'object') value += 70;
   const base = pieceValues[definition?.replaces] ?? 100;
   return Math.round(Math.max(base * 0.6, Math.min(1150, value)));
 }
@@ -843,11 +908,12 @@ function searchPosition(data) {
   let bestMove = rootMoves[0];
   let bestScore = null;
   const bot = data.bot;
-  deadline = performance.now() + Math.max(350, Math.min(10000, bot.thinkMs || 450));
+  const maximumEffort = bot.maximumEffort === true;
+  deadline = performance.now() + Math.max(350, Math.min(maximumEffort ? 15000 : 10000, bot.thinkMs || 450));
   maxNodes = Math.max(1000, Math.min(400000, bot.maxNodes || 30000));
   nodes = 0;
   timedOut = false;
-  const maximumDepth = Math.max(1, Math.min(4, bot.depth || 1));
+  const maximumDepth = Math.max(1, Math.min(maximumEffort ? 6 : 4, bot.depth || 1));
   let completedDepth = 0;
   for (let depth = 1; depth <= maximumDepth; depth += 1) {
     const depthStartNodes = nodes;

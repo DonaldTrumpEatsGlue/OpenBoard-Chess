@@ -129,6 +129,37 @@ try {
     assert(legalMoves.includes(result.move), `${result.move} should be legal for the custom piece`);
   });
 
+  test('sees the Serpent poison when it searches a capture', () => {
+    const serpentStudio = {
+      movementType: 'slide',
+      captureMode: 'both',
+      range: 7,
+      mirror: false,
+      jump: false,
+      promotion: false,
+      infection: true,
+      infectionArea: 'diagonal',
+      vectors: [{ dx: 1, dy: 1 }, { dx: 1, dy: -1 }, { dx: -1, dy: 1 }, { dx: -1, dy: -1 }],
+    };
+    const definition = { id: 'studio-serpent', replaces: 'b', color: 'w', studio: serpentStudio };
+    // White can take the d4 pawn with the Serpent. Black would recapture on d4,
+    // but the capture poisons the queen on e5, so the move wins material.
+    const fen = '3r3k/8/8/4q3/3p4/2B5/8/K7 w - - 0 1';
+    const messages = runWorker({
+      command: 'search',
+      id: 'serpent-infection-test',
+      fen,
+      boardSize: 8,
+      customRules: { ...customRules, customPieces: [definition] },
+      customMovementBySquare: [],
+      customPieceBySquare: [['c3', definition.id]],
+      bot: { depth: 2, thinkMs: 1000, maxNodes: 20000 },
+    });
+    const result = messages.find((message) => message.type === 'bestmove');
+    assert(result, `Worker returned no best move: ${JSON.stringify(messages)}`);
+    assert.equal(result.move, 'c3d4', 'The Serpent capture c3d4 wins the queen by poison and is the best move.');
+  });
+
   test('does not apply standard insufficient-material checks to a live Studio piece', () => {
     class ChessWithoutStandardMaterialCheck extends Chess {
       insufficient_material() {

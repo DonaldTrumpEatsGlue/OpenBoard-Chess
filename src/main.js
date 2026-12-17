@@ -4065,7 +4065,13 @@ function piecePositionValue(piece, square, plyCount, identitySquare = square) {
   if (originalType === 'p') positional = advancement * 7;
   if (originalType === 'n' || originalType === 'b') positional = (7 - centerDistance) * 4;
   if (originalType === 'k' && plyCount > 20) positional = (7 - centerDistance) * 2;
-  return (pieceValues[originalType] ?? pieceValues[piece.type] ?? 0) + positional;
+  const studio = customDefinition?.studio;
+  const abilityValue = studio
+    ? (studio.infection === true ? 70 : 0)
+      + (studio.crush === true ? 90 : 0)
+      + (studio.projectile && typeof studio.projectile === 'object' ? 70 : 0)
+    : 0;
+  return (pieceValues[originalType] ?? pieceValues[piece.type] ?? 0) + positional + abilityValue;
 }
 
 function search(depth, alpha, beta) {
@@ -4240,6 +4246,7 @@ function requestBotMove(bot, token) {
     }
   }
   const needsVariantSearch = activeBoardSize > 8 || hasMultipleKings() || customRules.customPieces.length > 0
+    || customPieceBySquare.size > 0 || customMovementBySquare.size > 0
     || Object.entries(customRules.pieceMovements).some(([piece, sides]) => ['w', 'b'].some((color) => {
       const movements = Array.isArray(sides) ? sides : sides?.[color] ?? [piece];
       return movements.length !== 1 || movements[0] !== piece;
@@ -4437,8 +4444,9 @@ function applyFallbackMove(bot, token) {
     bot = {
       ...bot,
       unrestricted: true,
+      maximumEffort: true,
       variety: 1,
-      depth: Math.max(Number(bot.depth) || 1, 4),
+      depth: Math.max(Number(bot.depth) || 1, 5),
       thinkMs: Math.max(Number(bot.thinkMs) || 0, 3000),
     };
   }
@@ -4447,7 +4455,7 @@ function applyFallbackMove(bot, token) {
   if (activeBoardSize >= 8) {
     let worker;
     try {
-      worker = new Worker(new URL('./src/variant-engine-worker.js?v=2', document.baseURI));
+      worker = new Worker(new URL('./src/variant-engine-worker.js?v=3', document.baseURI));
       activeWorker = worker;
     } catch (error) {
       console.error('The local engine could not start:', error);
@@ -4458,14 +4466,15 @@ function applyFallbackMove(bot, token) {
     }
     const budget = botSearchBudget(bot);
     const botElo = budget.elo;
-    const workerDepth = budget.depth;
+    const maximumEffort = bot.maximumEffort === true;
+    const workerDepth = maximumEffort ? Math.max(budget.depth, 5) : budget.depth;
     // Large custom boards have many more pieces than 8x8, so MAX ENGINE
     // gets extra search time there while the search still stops at the cap.
     const workerThinkMs = activeBoardSize > 8 && bot.unrestricted === true
-      ? Math.max(budget.thinkMs, 10000)
+      ? Math.max(budget.thinkMs, maximumEffort ? 15000 : 10000)
       : budget.thinkMs;
     const workerMaxNodes = activeBoardSize > 8
-      ? Math.max(budget.maxNodes, 300000)
+      ? Math.max(budget.maxNodes, maximumEffort ? 400000 : 300000)
       : budget.maxNodes;
 
     const stopWorker = () => {
@@ -4593,6 +4602,7 @@ function applyFallbackMove(bot, token) {
           maxNodes: workerMaxNodes,
           elo: botElo,
           unrestricted: bot.unrestricted === true,
+          maximumEffort,
           variety: Math.max(1, Number(bot.variety) || 1),
           openingCounts: botOpeningCounts(bot, game.fen()),
           ply: game.history().length,
@@ -13500,7 +13510,7 @@ function requestMoveSuggestion() {
   gameMessage.textContent = 'Searching for a move suggestion…';
   let worker;
   try {
-    worker = new Worker(new URL('./src/variant-engine-worker.js?v=2', document.baseURI));
+    worker = new Worker(new URL('./src/variant-engine-worker.js?v=3', document.baseURI));
   } catch (error) {
     console.error('The suggestion engine could not start:', error);
     suggestionPending = false;

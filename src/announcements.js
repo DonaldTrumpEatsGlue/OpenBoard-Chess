@@ -2,6 +2,18 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-17-bot-reads-chaos-abilities',
+    date: 'December 17, 2026',
+    title: 'The bot now reads Chaos abilities and defends harder against the Slippery Serpent',
+    changes: [
+      'The 18×18 bot now counts the Serpent poison and the Anvil slam in its search. It can see those threats before it moves.',
+      'The bot now values each custom piece by its ability, such as poison, slam and projectiles, so it trades those pieces better.',
+      'Custom pieces and custom movement rules always use the custom-piece engine, never standard Stockfish.',
+      'The bot now checks your best reply after a projectile shot. It no longer fires a shot that lets you mate at once.',
+      'When you play the Slippery Serpent, the bot searches deeper for up to 15 seconds and takes its best move to counter you.',
+    ],
+  },
+  {
     id: '2026-12-17-slippery-serpent-counter',
     date: 'December 17, 2026',
     title: 'The bot now fights the Slippery Serpent at full strength',
