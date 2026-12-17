@@ -39,11 +39,11 @@
     "label": "Blindspot",
     "color": "#ff6b57",
     "winLossMax": 18.0,
-    "trigger": "Opponent just blundered/stumbled, and player missed the winning tactical punishment"
+    "trigger": "Opponent just blundered/fumbled, and player missed the winning tactical punishment"
   },
   {
-    "id": "stumble",
-    "label": "Stumble",
+    "id": "fumble",
+    "label": "Fumble",
     "color": "#e67322",
     "winLossMax": 18.0,
     "trigger": "Mistake that drops 5.0% - 18.0% win chance"

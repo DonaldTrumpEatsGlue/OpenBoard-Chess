@@ -2702,7 +2702,7 @@ function analyzeShotQuality(from, to) {
   const previousGrade = lastShot && lastShot.ply === game.history().length && lastShot.grade
     ? lastShot.grade
     : moveInsights[game.history().length - 1]?.grade ?? null;
-  const opponentBlundered = ['stumble', 'fatal', 'blindspot'].includes(previousGrade?.id ?? '');
+  const opponentBlundered = ['fumble', 'fatal', 'blindspot'].includes(previousGrade?.id ?? '');
   return {
     grade: window.OpenboardGameInsights.classifyMove({
       loss,
@@ -3218,7 +3218,7 @@ function analyzeMoveQuality(move) {
   const previousGrade = lastShot && lastShot.ply === game.history().length && lastShot.grade
     ? lastShot.grade
     : moveInsights[game.history().length - 1]?.grade ?? null;
-  const opponentBlundered = ['stumble', 'fatal', 'blindspot'].includes(previousGrade?.id ?? '');
+  const opponentBlundered = ['fumble', 'fatal', 'blindspot'].includes(previousGrade?.id ?? '');
   return {
     grade: window.OpenboardGameInsights.classifyMove({
       loss,
@@ -3475,7 +3475,7 @@ async function gradeMoveWithStockfish(engine, { ply, fenBefore, move, generation
   if (game.history()[ply] !== applied.san) return;
   const loss = Math.max(0, bestScore - scoreAfter);
   const previousGrade = moveInsights[ply - 1]?.grade ?? null;
-  const opponentBlundered = ['stumble', 'fatal', 'blindspot'].includes(previousGrade?.id ?? '');
+  const opponentBlundered = ['fumble', 'fatal', 'blindspot'].includes(previousGrade?.id ?? '');
   const grade = window.OpenboardGameInsights.classifyMove({
     loss,
     bestGap: Number.isFinite(secondBestScore) ? bestScore - secondBestScore : 0,

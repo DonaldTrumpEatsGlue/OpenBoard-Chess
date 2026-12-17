@@ -76,7 +76,7 @@ button { -webkit-tap-highlight-color: transparent; }
 .move-grade-excellent { color: #5fd38d; }
 .move-grade-good { color: #9fbf8f; }
 .move-grade-blindspot { color: #ff6b57; }
-.move-grade-stumble { color: #e67322; }
+.move-grade-fumble { color: #e67322; }
 .move-grade-fatal { color: #d62828; }
 
 .topbar { position: relative; height: 74px; padding: 0 clamp(20px, 5vw, 76px); display: flex; align-items: center; justify-content: space-between; gap: 20px; border-bottom: 1px solid #ffffff0e; }

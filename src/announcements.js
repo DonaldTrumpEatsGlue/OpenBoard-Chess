@@ -2,6 +2,15 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-17-grade-icon-art-fumble',
+    date: 'December 17, 2026',
+    title: 'New move grade icons',
+    changes: [
+      'All move grade icons now use the new art. Each SVG icon now shows the same picture as its PNG sprite.',
+      'The Stumble grade is now called Fumble. It uses the new orange icon.',
+    ],
+  },
+  {
     id: '2026-12-17-projectile-shot-grades',
     date: 'December 17, 2026',
     title: 'Projectile shots now count as moves and get grades',

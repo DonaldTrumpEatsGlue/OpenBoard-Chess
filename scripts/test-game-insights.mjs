@@ -77,7 +77,7 @@ test('classifies move quality conservatively from centipawn loss', () => {
   assert.equal(insights.classifyMove({ loss: 10 }).label, 'Apex');
   assert.equal(insights.classifyMove({ loss: 25 }).label, 'Excellent');
   assert.equal(insights.classifyMove({ loss: 70 }).label, 'Good');
-  assert.equal(insights.classifyMove({ loss: 150 }).label, 'Stumble');
+  assert.equal(insights.classifyMove({ loss: 150 }).label, 'Fumble');
   assert.equal(insights.classifyMove({ loss: 250 }).label, 'Fatal');
   assert.equal(insights.classifyMove({ loss: 400 }).label, 'Fatal');
   assert.equal(insights.classifyMove({ loss: 10, soundSacrifice: true }).label, 'Masterpiece');
@@ -87,12 +87,12 @@ test('uses the win-chance classifications and makes Apex the best move only', ()
   assert.equal(insights.classifyMove({ loss: 0, scoreBefore: 100, scoreAfter: 100, isTopMove: true }).label, 'Apex');
   assert.equal(insights.classifyMove({ loss: 10, scoreBefore: 300, scoreAfter: 280 }).label, 'Excellent');
   assert.equal(insights.classifyMove({ loss: 50, scoreBefore: 300, scoreAfter: 250 }).label, 'Good');
-  assert.equal(insights.classifyMove({ loss: 70, scoreBefore: 300, scoreAfter: 230 }).label, 'Stumble');
+  assert.equal(insights.classifyMove({ loss: 70, scoreBefore: 300, scoreAfter: 230 }).label, 'Fumble');
   assert.notEqual(insights.classifyMove({ loss: 50, scoreBefore: 300, scoreAfter: 250 }).label, 'Apex');
   for (const removed of ['Razor', 'Steady', 'Drift']) {
     assert.notEqual(insights.classifyMove({ loss: 50, scoreBefore: 300, scoreAfter: 250 }).label, removed);
   }
-  assert.equal(insights.classifyMove({ loss: 220, scoreBefore: 300, scoreAfter: 80 }).label, 'Stumble');
+  assert.equal(insights.classifyMove({ loss: 220, scoreBefore: 300, scoreAfter: 80 }).label, 'Fumble');
   assert.equal(insights.classifyMove({ loss: 400, scoreBefore: 300, scoreAfter: -100 }).label, 'Fatal');
   assert.equal(insights.classifyMove({ loss: 0, scoreBefore: 0, scoreAfter: 0, secondBestScore: -400, isTopMove: true }).label, 'Lifeline');
   assert.equal(insights.classifyMove({ loss: 0, scoreBefore: 400, scoreAfter: 400, secondBestScore: -200, isTopMove: true, sacrifice: true }).label, 'Masterpiece');
@@ -101,7 +101,7 @@ test('uses the win-chance classifications and makes Apex the best move only', ()
 });
 
 test('has an SVG icon for every grade and only existing PNG sprites', async () => {
-  const names = ['masterpiece', 'lifeline', 'apex', 'excellent', 'good', 'blindspot', 'stumble', 'fatal', 'book'];
+  const names = ['masterpiece', 'lifeline', 'apex', 'excellent', 'good', 'blindspot', 'fumble', 'fatal', 'book'];
   for (const name of names) {
     await access(new URL(`../Classifications/svg/${name}.svg`, import.meta.url));
     try {

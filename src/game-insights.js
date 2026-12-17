@@ -51,7 +51,7 @@
     excellent: { id: 'excellent', label: 'Excellent', icon: '✦', description: 'A very strong move that loses only 0.5% to 2% win chance.' },
     good: { id: 'good', label: 'Good', icon: '✓', description: 'A sound move that loses 2% to 5% win chance.' },
     blindspot: { id: 'blindspot', label: 'Blindspot', icon: '👁', description: 'The opponent just made a serious error, but this move missed the winning reply.' },
-    stumble: { id: 'stumble', label: 'Stumble', icon: '⚠', description: 'A mistake that drops 5% to 18% win chance.' },
+    fumble: { id: 'fumble', label: 'Fumble', icon: '⚠', description: 'A mistake that drops 5% to 18% win chance.' },
     fatal: { id: 'fatal', label: 'Fatal', icon: '✖', description: 'A game-losing move that drops more than 18% win chance or allows forced mate.' },
   };
 
@@ -172,13 +172,13 @@
       if (isTopMove || drop <= 0.5) return grades.apex;
       if (drop <= 2) return grades.excellent;
       if (drop <= 5) return grades.good;
-      return grades.stumble;
+      return grades.fumble;
     }
     if (soundSacrifice && cpLoss <= 25) return grades.masterpiece;
     if (cpLoss <= 15) return grades.apex;
     if (cpLoss <= 40) return grades.excellent;
     if (cpLoss <= 90) return grades.good;
-    if (cpLoss <= 200) return grades.stumble;
+    if (cpLoss <= 200) return grades.fumble;
     return grades.fatal;
   }
 
