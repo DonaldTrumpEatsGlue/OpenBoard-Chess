@@ -99,6 +99,7 @@ function stockfishFiles() {
           .then((source) => writeFile(resolve(outputVendor, 'chess.js'), patchChessSource(source))),
         copyFile(resolve('node_modules/chess.js/LICENSE'), resolve(outputVendor, 'chess-LICENSE')),
         cp(resolve('Audio'), resolve('dist/Audio'), { recursive: true }),
+        cp(resolve('assets/cat-opponents'), resolve('dist/assets/cat-opponents'), { recursive: true }),
       ]);
     },
   };

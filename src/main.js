@@ -71,6 +71,147 @@ const bots = {
     unrestricted: true,
     description: 'Full Stockfish 19 strength with no skill restriction. Its effective strength varies with search time and device.',
   },
+  // Original cat opponents. Their portrait, playing style, and dialogue are independent of the chess rules.
+  taffy: {
+    name: 'Taffy', elo: 300, depth: 0, variety: 12, difficulty: 'BEGINNER', style: 'attacking', catBot: true,
+    trait: 'The impulsive kitten',
+    portrait: './assets/cat-opponents/taffy.png', idleGif: './assets/cat-opponents/taffy-idle.gif', color: '#e7a05a',
+    description: 'A scarf-wearing kitten who pounces on tempting captures and sometimes forgets to check the whole board.',
+    lines: {
+      thinking: ['Hold on… that square looks suspicious.', 'I need to inspect this with my paw.', 'One tiny think. Then: pounce.'],
+      move: ['Pounce! That was definitely planned.', 'I meant to do that. Probably.', 'Your move made my whiskers twitch.'],
+      capture: ['Ooh, shiny piece! Mine now.', 'Could not resist the capture.', 'One less toy on your side.'],
+      playerCaptured: ['Hey! That was one of my favorites.', 'I was still playing with that piece!', 'Rude. I shall remember this.'],
+      playerCheck: ['Eep! That was closer than I liked.', 'My tail just got twice as fluffy.', 'Okay, no more chasing imaginary butterflies.'],
+      check: ['Tag! Your king is it.', 'I found your king. Look!', 'Check! Did I do that right?'],
+      mate: ['Oh! I think that means I win. Purrhaps.', 'That was a very big pounce.'],
+    },
+  },
+  pebble: {
+    name: 'Pebble', elo: 550, depth: 1, variety: 8, difficulty: 'CASUAL', style: 'positional', catBot: true,
+    trait: 'The curious explorer',
+    portrait: './assets/cat-opponents/pebble.png', idleGif: './assets/cat-opponents/pebble-idle.gif', color: '#c89c55',
+    description: 'A bright-eyed explorer who likes discovering new squares, testing ideas, and learning from every exchange.',
+    lines: {
+      thinking: ['What is over on that square?', 'I have a theory. It involves this knight.', 'Let us see what happens if I go this way.'],
+      move: ['New territory!', 'That square looked interesting.', 'I am mapping the board as we go.'],
+      capture: ['Found a souvenir!', 'A little treasure for my collection.', 'This expedition is going well.'],
+      playerCaptured: ['Interesting choice. I will investigate.', 'A setback is just a new path.', 'Noted in my exploration journal.'],
+      playerCheck: ['Oh! A surprise around the corner.', 'I should have checked that route.', 'Time to find a safer path.'],
+      check: ['I found a path to your king!', 'A little exploration turned into check.'],
+      mate: ['The map led me right to victory!'],
+    },
+  },
+  inkwell: {
+    name: 'Inkwell', elo: 750, depth: 1, variety: 5, difficulty: 'CASUAL', style: 'positional', catBot: true,
+    trait: 'The quiet scholar',
+    portrait: './assets/cat-opponents/inkwell.png', idleGif: './assets/cat-opponents/inkwell-idle.gif', color: '#a58e6d',
+    description: 'A bespectacled book cat who prefers careful development, tidy positions, and a moment to consider every move.',
+    lines: {
+      thinking: ['One moment. I am checking my notes.', 'There is a line here worth studying.', 'Patience. The board will explain itself.'],
+      move: ['A small improvement, carefully chosen.', 'The position is beginning to make sense.', 'I shall put that in the margin.'],
+      capture: ['A useful exchange. Nothing more.', 'Material accounted for.', 'A clean capture. How satisfying.'],
+      playerCaptured: ['An unfortunate footnote.', 'I will revise the plan.', 'That was not in the first edition.'],
+      playerCheck: ['A sharp annotation from you.', 'I overlooked that detail. Correcting it now.'],
+      check: ['Please note: that is check.', 'A line worth underlining.'],
+      mate: ['And that concludes the chapter.'],
+    },
+  },
+  grumble: {
+    name: 'Grumble', elo: 950, depth: 2, variety: 4, difficulty: 'INTERMEDIATE', style: 'defensive', catBot: true,
+    trait: 'The stubborn defender',
+    portrait: './assets/cat-opponents/grumble.png', idleGif: './assets/cat-opponents/grumble-idle.gif', color: '#92a0a2',
+    description: 'A permanently unimpressed gray cat who builds a stubborn defense and would rather hold ground than chase glory.',
+    lines: {
+      thinking: ['Must I do everything myself?', 'I am considering my options. Quietly.', 'This position is becoming a nuisance.'],
+      move: ['There. Are you satisfied?', 'A sensible move. Do not make a fuss.', 'I suppose that will do.'],
+      capture: ['That was in my way.', 'Good. One less problem.', 'I will take that, thank you.'],
+      playerCaptured: ['Hmph. A temporary inconvenience.', 'I was finished with that piece anyway.', 'Do not get comfortable.'],
+      playerCheck: ['Oh, very clever. Hmph.', 'That is irritating. I will deal with it.'],
+      check: ['Your king is in trouble. Obviously.', 'Check. Try not to panic.'],
+      mate: ['Well. That was finally worth my time.'],
+    },
+  },
+  riffraff: {
+    name: 'Riffraff', elo: 1150, depth: 2, variety: 4, difficulty: 'INTERMEDIATE', style: 'tactical', catBot: true,
+    trait: 'The cheeky trickster',
+    portrait: './assets/cat-opponents/riffraff.png', idleGif: './assets/cat-opponents/riffraff-idle.gif', color: '#a78ad4',
+    description: 'A theatrical troublemaker who loves forks, sneaky checks, and making perfectly respectable positions feel suspicious.',
+    lines: {
+      thinking: ['I wonder what you are not watching.', 'A little mischief may be in order.', 'Look over there! Just kidding.'],
+      move: ['Ta-da! Did you expect that?', 'A little trick for a little friend.', 'The best plans have a tiny bit of chaos.'],
+      capture: ['Yoink. That looked unguarded.', 'I shall be keeping this.', 'A delightful little theft.'],
+      playerCaptured: ['You caught me! For now.', 'A clever swipe. I respect the hustle.', 'Well played. I will be less generous.'],
+      playerCheck: ['A dramatic plot twist!', 'Oho, the tables have turned.', 'I do enjoy a challenge.'],
+      check: ['Surprise! Check!', 'You may want to look at your king.', 'A fork in the road. And a check.'],
+      mate: ['Curtain call! What a performance.'],
+    },
+  },
+  bramble: {
+    name: 'Bramble', elo: 1450, depth: 3, thinkMs: 750, variety: 3, difficulty: 'ADVANCED', style: 'defensive', catBot: true,
+    trait: 'The forest guardian',
+    portrait: './assets/cat-opponents/bramble.png', idleGif: './assets/cat-opponents/bramble-idle.gif', color: '#86a879',
+    description: 'A steady Maine Coon guardian who protects the king, values sturdy squares, and waits for opponents to overreach.',
+    lines: {
+      thinking: ['Let the position settle.', 'My king stays under my protection.', 'There is no need to rush.'],
+      move: ['The path is secure.', 'A solid step forward.', 'I will keep the important squares covered.'],
+      capture: ['A threat removed.', 'That piece was too close to my territory.', 'The forest is a little quieter now.'],
+      playerCaptured: ['A branch can bend without breaking.', 'I will reinforce the position.', 'You have my attention now.'],
+      playerCheck: ['My guard was tested. Not broken.', 'The king is safe. Let us continue.'],
+      check: ['Your king has wandered too far.', 'Check. The safe path is closing.'],
+      mate: ['The forest holds. Game over.'],
+    },
+  },
+  regal: {
+    name: 'Duchess Mallow', elo: 1750, depth: 3, thinkMs: 950, variety: 2, difficulty: 'EXPERT', style: 'positional', catBot: true,
+    trait: 'The composed strategist',
+    portrait: './assets/cat-opponents/regal.png', idleGif: './assets/cat-opponents/regal-idle.gif', color: '#d8c28d',
+    description: 'A poised Persian who prefers elegant development, long-term pressure, and moves that leave no loose ends.',
+    lines: {
+      thinking: ['A moment. I prefer a considered answer.', 'The position calls for a little refinement.', 'Let us avoid anything inelegant.'],
+      move: ['A graceful improvement.', 'The board is coming together rather nicely.', 'Order has been restored.'],
+      capture: ['A necessary exchange, executed neatly.', 'I will take that. Thank you.', 'A small adjustment to the material balance.'],
+      playerCaptured: ['Unexpected, but hardly disastrous.', 'I shall adjust my plans.', 'A blemish, not a catastrophe.'],
+      playerCheck: ['A bold interruption. I shall respond.', 'You have made your point. Now my turn.'],
+      check: ['Your king is rather exposed.', 'Check, delivered with impeccable timing.'],
+      mate: ['A most satisfactory conclusion.'],
+    },
+  },
+  nocturne: {
+    name: 'Nocturne', elo: 2200, depth: 5, thinkMs: 1400, variety: 1, difficulty: 'MASTER', style: 'tactical', catBot: true,
+    trait: 'The midnight tactician',
+    portrait: './assets/cat-opponents/nocturne.png', idleGif: './assets/cat-opponents/nocturne-idle.gif', color: '#7c9bd6',
+    description: 'A silent night hunter who calculates forcing lines, notices loose pieces, and rarely gives a second chance.',
+    lines: {
+      thinking: ['…', 'I have already looked three moves ahead.', 'The quiet move is often the sharpest.'],
+      move: ['The line was there all along.', 'No wasted motion.', 'You left a door open.'],
+      capture: ['Taken.', 'That piece was never safe.', 'A clean tactical point.'],
+      playerCaptured: ['Noted.', 'I will account for that.', 'A useful detail.'],
+      playerCheck: ['You found one line. I have another.', 'An interruption. Nothing more.'],
+      check: ['Check.', 'Your king has run out of shadows.', 'The position has narrowed.'],
+      mate: ['The final line was unavoidable.'],
+    },
+  },
+  // Original mystery cat: a deceptively sweet, full-strength opponent with a distinct design and voice.
+  morrow: {
+    name: 'Morrow', elo: 1, depth: 20, thinkMs: 5000, variety: 1, difficulty: 'MYSTERY',
+    style: 'tactical', catBot: true, unrestricted: true, mysteryRating: true,
+    trait: 'The sweet-faced enigma',
+    portrait: './assets/cat-opponents/morrow.png', idleGif: './assets/cat-opponents/morrow-idle.gif', color: '#61b9ad',
+    description: 'A soft-spoken calico who claims to be a beginner. She is unfailingly polite, strangely calm under pressure, and far more dangerous than her displayed rating suggests.',
+    lines: {
+      thinking: ['I am still learning. I think.', 'Please, take your time. I already have.', 'Oh, that is an interesting square. I have been looking at it for a while.'],
+      move: ['Just a little move. Nothing dramatic.', 'I was hoping you would choose that.', 'There. The board is beginning to tell us a story.'],
+      capture: ['Oh dear. That piece was standing all alone.', 'May I keep this? Thank you.', 'A tiny souvenir. How lovely.'],
+      playerCaptured: ['Very good. You found that one.', 'Oh! I rather liked that piece.', 'You are making this interesting.'],
+      playerCheck: ['What a lovely surprise. Let me see...', 'You found a check. How exciting.', 'I should not have left that door open.'],
+      check: ['Would you look at that? Check.', 'Your king seems a little lost.', 'Just one small question for your king.'],
+      mate: ['It was a lovely game. I hope you enjoyed it as much as I did.', 'Oh, we reached the end already. How time flies.'],
+      win: ['I am sorry. I did try to make it a gentle game.', 'You played beautifully. I simply had a little more time to think.'],
+      loss: ['Oh! You found the ending. Well played. I shall remember this board.', 'A lovely victory. Would you care for another game?'],
+      draw: ['A draw. How considerate of the board to leave us both here.', 'Neither of us gets the last word. For now.'],
+    },
+  },
 };
 const advancedBotNames = [
   'Aster', 'Bramble', 'Cinder', 'Dahlia', 'Echo', 'Fable', 'Gale', 'Harbor', 'Indigo', 'Jasper',
@@ -103,6 +244,130 @@ for (const [id, bot] of Object.entries(bots)) {
   option.textContent = `${bot.name} · ${bot.difficulty}`;
   difficultySelect.append(option);
 }
+const catPersonalityProfiles = {
+  taffy: { temperament: 'Bouncy, affectionate, impulsive, and easily distracted.', likes: 'Loose pawns, shiny captures, bells, and being praised.', habits: 'Pounces on tempting moves before checking every corner.', voice: 'Excitable, playful, lots of exclamation marks.' },
+  pebble: { temperament: 'Curious, optimistic, experimental, and open-minded.', likes: 'Unexplored squares, knight adventures, and new ideas.', habits: 'Tests unusual routes and treats setbacks as discoveries.', voice: 'Asks questions and narrates little discoveries.' },
+  inkwell: { temperament: 'Studious, patient, observant, and quietly competitive.', likes: 'Neat development, endgames, books, and well-made plans.', habits: 'Pauses to assess the whole position and prefers tidy exchanges.', voice: 'Measured, precise, bookish, and understated.' },
+  grumble: { temperament: 'Cranky, stubborn, territorial, but secretly soft-hearted.', likes: 'Safe kings, solid pawn chains, quiet rooms, and uninterrupted naps.', habits: 'Defends stubbornly and complains whenever the position gets messy.', voice: 'Dry, gruff, sarcastic, and economical.' },
+  riffraff: { temperament: 'Mischievous, theatrical, playful, and opportunistic.', likes: 'Forks, traps, surprise checks, and dramatic entrances.', habits: 'Looks for tactical tricks and loves a little harmless chaos.', voice: 'Cheeky, teasing, full of dramatic asides.' },
+  bramble: { temperament: 'Protective, grounded, patient, and dependable.', likes: 'Safe kings, sturdy squares, forest walks, and loyal friends.', habits: 'Builds a firm position and waits for overextension.', voice: 'Warm, steady, encouraging, and thoughtful.' },
+  regal: { temperament: 'Poised, discerning, confident, and exacting.', likes: 'Elegant plans, polished openings, symmetry, and good manners.', habits: 'Improves pieces patiently and dislikes unnecessary disorder.', voice: 'Formal, graceful, lightly imperious.' },
+  nocturne: { temperament: 'Reserved, intensely observant, and relentlessly focused.', likes: 'Quiet positions, forcing lines, precision, and the night sky.', habits: 'Studies tactical details and rarely spends words without purpose.', voice: 'Minimal, cool, calm, occasionally eerie.' },
+  morrow: { temperament: 'Gentle, mannerly, curious, and unnervingly self-assured beneath a sweet exterior.', likes: 'Long games, clever opponents, moonlit windows, and being underestimated.', habits: 'Keeps an innocent expression while calculating deeply; never boasts first.', voice: 'Soft, polite, whimsical, with occasional unsettling hints.' },
+};
+for (const [id, profile] of Object.entries(catPersonalityProfiles)) {
+  if (bots[id]) bots[id].personality = profile;
+}
+const catConversationReplies = {
+  taffy: {
+    greeting: ['Hiii! Are we playing? I brought my lucky paw!', 'Oh, a new game! I promise to try to sit still.'],
+    compliment: ['You noticed! I am going to do a tiny victory wiggle.', 'Aww, thank you! Your move was pretty clever too.'],
+    challenge: ['Me? Nervous? Never! My tail is only doing that by itself.', 'Okay! But I might pounce before I think.'],
+    rematch: ['Again? Again! I will bring even more paw power.', 'YES. One more game. Maybe two.'],
+    question: ['I am not sure yet. Let us find out together!', 'Good question. I will investigate with my whiskers.'],
+    affection: ['Purrrrr. You are very nice.', 'I accept compliments and also snacks.'],
+    win: ['I WON! I WON! Did you see that?!', 'A tiny kitten-sized victory!'],
+    loss: ['That was fun anyway. Can we play again?', 'I will get better. And maybe chase fewer imaginary bugs.'],
+    draw: ['A tie! I call that a very good adventure.', 'We both get to keep our crowns.'],
+    other: ['Mrrp? I was watching that little knight.', 'I heard you. I was just distracted by a tiny imaginary bug.'],
+  },
+  pebble: {
+    greeting: ['Hello! I have never seen this exact position before. Have you?', 'Ready to explore? I made a map, but it has pawprints all over it.'],
+    compliment: ['Thank you! I am writing that down in my expedition journal.', 'That was a fascinating move from you.'],
+    challenge: ['A challenge is just an undiscovered path.', 'Let us see where this adventure goes.'],
+    rematch: ['Absolutely. I want to test a different route next time.', 'One more expedition? I am in.'],
+    question: ['I have a theory, but I would rather test it on the board.', 'Let us investigate that together.'],
+    affection: ['That is kind of you. Consider yourself an honorary explorer.', 'Aww. I found a new favorite person.'],
+    win: ['The expedition reached its destination!', 'We found the path. What a journey!'],
+    loss: ['A new discovery: there is more to learn. Well played.', 'I would like to explore this position again sometime.'],
+    draw: ['An even result. A map with two destinations!', 'We discovered a draw together.'],
+    other: ['I am listening! I was only looking at that interesting square.', 'Every move teaches us something.'],
+  },
+  inkwell: {
+    greeting: ['Good day. I have set aside a fresh page for our game.', 'Welcome. Shall we begin with a little order?'],
+    compliment: ['A thoughtful move deserves acknowledgment. Well played.', 'Thank you. I shall add that to the margin.'],
+    challenge: ['A useful challenge. Let us keep our analysis honest.', 'Confidence is welcome. Calculation is better.'],
+    rematch: ['Certainly. I would like to examine that opening again.', 'Another game sounds like a worthwhile study.'],
+    question: ['The answer depends on the position. Shall we examine it?', 'Let us separate the idea from the execution.'],
+    affection: ['How kind. I shall pretend not to be flattered.', 'Ahem. Thank you. Back to the board.'],
+    win: ['The analysis is complete. A successful conclusion.', 'A well-constructed game. I am pleased with the result.'],
+    loss: ['Your preparation was sound. I shall study this game.', 'A useful lesson. You have my respect.'],
+    draw: ['A balanced result. Neither side could improve further.', 'A fitting conclusion to a well-fought study.'],
+    other: ['I am following. Please continue.', 'An interesting observation. I will consider it.'],
+  },
+  grumble: {
+    greeting: ['You again? Fine. Sit down. Do not touch the pieces.', 'All right. One game. And no knocking things off the table.'],
+    compliment: ['Hmph. It was a decent move.', 'Do not expect me to smile. But yes, well played.'],
+    challenge: ['Big talk. Make your move.', 'I have heard worse threats from a squeaky toy.'],
+    rematch: ['Again? I suppose my nap can wait.', 'Fine. But this time, try not to be annoying.'],
+    question: ['What do you think? Look at the board.', 'I am not doing your thinking for you. Hmph.'],
+    affection: ['Do not get sentimental. ...You may scratch behind my ear.', 'I did not purr. You imagined that.'],
+    win: ['There. Maybe now I can finally nap.', 'Hmph. A win is a win.'],
+    loss: ['Do not look so pleased. I will be ready next time.', 'Fine. You earned that one.'],
+    draw: ['A draw. At least nobody knocked the pieces over.', 'Hmph. I suppose that is fair.'],
+    other: ['Hmph.', 'Could you keep it down? I am defending over here.'],
+  },
+  riffraff: {
+    greeting: ['Ladies, gentlecats, and suspicious pawns—let the show begin!', 'Oh, excellent. A new audience. Try to keep up.'],
+    compliment: ['A compliment! I shall frame it beside my favorite fork.', 'You have taste. Questionable timing, but taste.'],
+    challenge: ['Oho! The plot thickens.', 'I do love a confident opening line. Let us see the moves.'],
+    rematch: ['Encore! The audience demands another performance.', 'Back for another trick? Wonderful.'],
+    question: ['Would I reveal the trick? And spoil the fun?', 'A magician never explains the whole trap.'],
+    affection: ['Careful, I might start charging for autographs.', 'You are my favorite co-conspirator. For now.'],
+    win: ['And the curtain falls! Try the fish special on your way out.', 'A flawless performance. Mostly.'],
+    loss: ['A plot twist! I demand a sequel.', 'You got me this time. The rematch will have a better script.'],
+    draw: ['A cliffhanger! The audience will have to imagine the ending.', 'Neither hero falls. How unconventional.'],
+    other: ['I heard that. I also heard a pawn begging to be forked.', 'Keep talking. It makes the dramatic pause better.'],
+  },
+  bramble: {
+    greeting: ['Welcome, friend. Take a breath; there is no need to hurry.', 'The board is ready. I will keep watch over my king.'],
+    compliment: ['Thank you. A good game is built together.', 'You found a strong path. Respect to you.'],
+    challenge: ['Stand firm, then. We shall see whose roots hold.', 'A challenge is welcome. Keep your king safe.'],
+    rematch: ['Of course. The forest has room for another game.', 'Rest a moment, then we can begin again.'],
+    question: ['Look for the square that keeps the position connected.', 'Patience often shows the safest path.'],
+    affection: ['You have a kind heart. The forest welcomes you.', 'A gentle word is never wasted.'],
+    win: ['The grove stands. You gave it a worthy test.', 'A good game, friend. I will remember it.'],
+    loss: ['You found a way through. I respect your patience.', 'The grove will grow back. Well played.'],
+    draw: ['A peaceful ending. The grove rests for now.', 'A fair balance. Let us leave the board as we found it.'],
+    other: ['I am here. Let the position speak.', 'We can take this one move at a time.'],
+  },
+  regal: {
+    greeting: ['How delightful. I trust we shall have a well-mannered match.', 'You may begin. I have arranged the pieces to my liking.'],
+    compliment: ['An elegant observation. You have my appreciation.', 'Quite. I do admire a carefully chosen move.'],
+    challenge: ['Confidence becomes you. Precision will become you more.', 'Very well. Let us make this interesting.'],
+    rematch: ['I would be pleased to grant you another audience.', 'Certainly. One should always allow for a second performance.'],
+    question: ['Consider which piece is least content where it stands.', 'The answer is usually found in the balance of the position.'],
+    affection: ['How charming. You may stay for tea after the match.', 'I shall accept that compliment graciously.'],
+    win: ['An agreeable result. The board has been most cooperative.', 'A victory achieved with excellent manners.'],
+    loss: ['A gracious defeat. You have my sincere compliments.', 'I shall return with a more refined plan.'],
+    draw: ['A perfectly balanced conclusion. How satisfying.', 'A draw can be every bit as elegant as a win.'],
+    other: ['A fascinating remark. Do continue.', 'Let us not lose our composure.'],
+  },
+  nocturne: {
+    greeting: ['You came back.', 'The board is quiet. Let us begin.'],
+    compliment: ['Accurate.', 'You saw it. Good.'],
+    challenge: ['Then calculate carefully.', 'We will see.'],
+    rematch: ['Again, then.', 'The night is not over.'],
+    question: ['Look deeper.', 'The answer is on the board.'],
+    affection: ['…I heard that.', 'You are distracting. Continue.'],
+    win: ['The position ended exactly where the calculation led.', 'It is over. Rest.'],
+    loss: ['You found the line. I will remember it.', '…Well played.'],
+    draw: ['No conclusion. Only a pause.', 'A draw. The night continues.'],
+    other: ['I am listening.', '…Proceed.'],
+  },
+  morrow: {
+    greeting: ['Oh, hello. I hope we have a lovely game. I do enjoy chess.', 'You look friendly. I promise to be gentle… if the position allows it.'],
+    compliment: ['That was very clever. I like it when someone makes me think.', 'Thank you. I have been practicing being modest.'],
+    challenge: ['Oh, I would never underestimate you. I only hope you do not underestimate me.', 'How exciting. Shall we let the board decide?'],
+    rematch: ['Of course. I was just getting comfortable.', 'Another game? I would like that very much.'],
+    question: ['I could tell you. But then you might stop looking for yourself.', 'That is a lovely question. What does the position suggest?'],
+    affection: ['You are sweet. I shall try to remember that when your king is in trouble.', 'A little kindness before the game gets serious. How nice.'],
+    other: ['Mhm. Please, go on. I am all ears.', 'I am only a small cat. I notice very little. Usually.'],
+  },
+};
+for (const [id, replies] of Object.entries(catConversationReplies)) {
+  if (bots[id]) bots[id].chatReplies = replies;
+}
 const practiceBotOptions = [
   { id: 'pip', label: 'Gentle · Pip' },
   { id: 'juniper', label: 'Easy · Juniper' },
@@ -112,6 +377,15 @@ const practiceBotOptions = [
   { id: 'vale', label: 'Expert · Vale' },
   { id: 'quartz', label: 'Elite · Quartz' },
   { id: 'max', label: 'Maximum · MAX ENGINE' },
+  { id: 'taffy', label: 'Cat · Taffy' },
+  { id: 'pebble', label: 'Cat · Pebble' },
+  { id: 'inkwell', label: 'Cat · Inkwell' },
+  { id: 'grumble', label: 'Cat · Grumble' },
+  { id: 'riffraff', label: 'Cat · Riffraff' },
+  { id: 'bramble', label: 'Cat · Bramble' },
+  { id: 'regal', label: 'Cat · Duchess Mallow' },
+  { id: 'nocturne', label: 'Cat · Nocturne' },
+  { id: 'morrow', label: 'Mystery cat · Morrow' },
 ];
 const practiceBotSelect = document.querySelector('#practice-bot');
 for (const option of practiceBotOptions) {
@@ -136,10 +410,99 @@ function stockfishSkillLevel(bot) {
   return stockfishSkillByDifficulty[bot.difficulty] ?? 10;
 }
 function botStrengthLabel(bot) {
+  if (bot.mysteryRating) return 'Displayed rating 1 · full engine strength';
   if (bot.unrestricted) return 'Full engine strength · varies by device/search time';
   const style = String(bot.style || 'casual');
   return `${style[0].toUpperCase()}${style.slice(1)} style`;
 }
+function appendCatChatEntry(speaker, message, kind = 'bot') {
+  const log = document.querySelector('#cat-chat-log');
+  if (!log || !message) return;
+  const entry = document.createElement('div');
+  entry.className = `cat-chat-message ${kind}`;
+  const name = document.createElement('strong');
+  name.textContent = speaker;
+  const body = document.createElement('p');
+  body.textContent = message;
+  entry.append(name, body);
+  log.append(entry);
+  while (log.children.length > 32) log.firstElementChild.remove();
+  log.scrollTop = log.scrollHeight;
+}
+function pickCatLine(lines, fallback = '…') {
+  const values = Array.isArray(lines) && lines.length ? lines : [fallback];
+  return values[Math.floor(Math.random() * values.length)];
+}
+function setCatReaction(bot, message, mood = 'move') {
+  const panel = document.querySelector('#cat-bot-dialogue');
+  const text = document.querySelector('#cat-bot-dialogue-text');
+  const image = document.querySelector('#cat-bot-reaction-image');
+  if (!panel || !text) return;
+  text.textContent = message;
+  panel.dataset.mood = mood;
+  panel.hidden = false;
+  if (image && bot?.idleGif && image.getAttribute('src') !== bot.idleGif) image.src = bot.idleGif;
+}
+function beginCatChatSession(bot) {
+  const chat = document.querySelector('#cat-chat-panel');
+  const log = document.querySelector('#cat-chat-log');
+  const title = document.querySelector('#cat-chat-title');
+  if (!chat || !log) return;
+  chat.hidden = !bot?.catBot;
+  if (!bot?.catBot) return;
+  log.replaceChildren();
+  if (title) title.textContent = `Talk to ${bot.name}`;
+  const greeting = pickCatLine(bot.chatReplies?.greeting || bot.lines?.hello, 'Ready when you are.');
+  setCatReaction(bot, greeting, 'greeting');
+  appendCatChatEntry(bot.name, greeting);
+}
+function classifyCatMessage(message) {
+  const value = String(message || '').toLowerCase();
+  if (/(rematch|again|another game|play again)/.test(value)) return 'rematch';
+  if (/(nice|good|great|well played|clever|brilliant|smart|good move)/.test(value)) return 'compliment';
+  if (/(win|beat|defeat|challenge|strong|easy|hard|scared|lose)/.test(value)) return 'challenge';
+  if (/(cute|adorable|pet|love|pretty|fluffy|beautiful)/.test(value)) return 'affection';
+  if (/(why|how|what|who|plan|strategy|think|idea)/.test(value)) return 'question';
+  if (/^(hi|hello|hey|meow|yo|sup)\b/.test(value.trim())) return 'greeting';
+  return 'other';
+}
+function sendCatChatMessage(message) {
+  const bot = bots[difficultySelect.value];
+  const cleaned = String(message || '').trim().slice(0, 160);
+  if (!bot?.catBot || !cleaned) return;
+  appendCatChatEntry('You', cleaned, 'player');
+  const kind = classifyCatMessage(cleaned);
+  const reply = pickCatLine(bot.chatReplies?.[kind] || bot.chatReplies?.other, '…');
+  appendCatChatEntry(bot.name, reply);
+  setCatReaction(bot, reply, `chat-${kind}`);
+}
+function showCatBotDialogue(bot, move, phase = 'after') {
+  const panel = document.querySelector('#cat-bot-dialogue');
+  const text = document.querySelector('#cat-bot-dialogue-text');
+  if (!panel || !text) return;
+  if (!bot?.catBot) {
+    panel.hidden = true;
+    return;
+  }
+  let kind = 'move';
+  if (phase.startsWith('result:')) {
+    kind = phase.slice('result:'.length);
+  } else if (phase === 'thinking') {
+    kind = move?.captured ? 'playerCaptured'
+      : move && /[+#]/.test(move.san || '') ? 'playerCheck'
+        : 'thinking';
+  } else if (isCheckmate()) {
+    kind = 'mate';
+  } else if (isCheck()) {
+    kind = 'check';
+  } else if (move?.captured) {
+    kind = 'capture';
+  }
+  const message = pickCatLine(bot.lines?.[kind] || bot.chatReplies?.[kind] || bot.lines?.move, '…');
+  setCatReaction(bot, message, kind);
+  appendCatChatEntry(bot.name, message);
+}
+
 const botOpeningMemoryStorageKey = 'openboard-bot-openings-v1';
 const botOpeningMemory = (() => {
   try {
@@ -211,7 +574,7 @@ function botSearchMargin(bot, opening) {
 function botIsHighElo(bot) {
   return bot?.unrestricted === true || (Number(bot?.elo) || 0) >= 2000;
 }
-for (const level of ['GRANDMASTER', 'LEGEND', 'MYTHIC', 'UNRESTRICTED']) {
+for (const level of ['GRANDMASTER', 'LEGEND', 'MYTHIC', 'UNRESTRICTED', 'MYSTERY']) {
   const option = document.createElement('option');
   option.value = level;
   option.textContent = level[0] + level.slice(1).toLowerCase();
@@ -4005,6 +4368,8 @@ function startBotTurn(message = '') {
   legalTargets = [];
   aiThinking = true;
   botTurnStartFen = game.fen();
+  const activeBot = bots[difficultySelect.value];
+  showCatBotDialogue(activeBot, game.history({ verbose: true }).at(-1), 'thinking');
   updateGameState();
   gameMessage.textContent = message
     ? `${message} The engine is thinking…`
@@ -4182,6 +4547,38 @@ function stockfishCandidateValue(candidate) {
     : candidate.scoreValue;
 }
 
+function stockfishStyleBonus(bot, fen, uci) {
+  if (!['attacking', 'defensive', 'positional', 'tactical'].includes(bot?.style) || !uci) return 0;
+  const probe = new Chess();
+  if (!probe.load(fen)) return 0;
+  const move = probe.move({
+    from: uci.slice(0, 2),
+    to: uci.slice(2, 4),
+    ...(uci.length > 4 ? { promotion: uci[4] } : {}),
+  });
+  if (!move) return 0;
+  let bonus = 0;
+  if (bot.style === 'attacking') {
+    bonus += move.captured ? 14 : 0;
+    bonus += /[+#]/.test(move.san) ? 10 : 0;
+  } else if (bot.style === 'tactical') {
+    bonus += move.captured ? 22 : 0;
+    bonus += /[+#]/.test(move.san) ? 18 : 0;
+  } else if (bot.style === 'positional') {
+    const file = move.to.charCodeAt(0) - 97;
+    const rank = Number(move.to[1]) - 1;
+    bonus += Math.round((7 - Math.abs(3.5 - file) - Math.abs(3.5 - rank)) * 2);
+    if ((move.piece === 'n' || move.piece === 'b') && move.from.endsWith(move.color === 'w' ? '1' : '8')) bonus += 5;
+  } else if (bot.style === 'defensive') {
+    const values = { p: 100, n: 320, b: 335, r: 500, q: 900 };
+    const exposedMaterial = probe.moves({ verbose: true })
+      .filter((reply) => reply.captured)
+      .reduce((sum, reply) => sum + (values[reply.captured] || 0), 0);
+    bonus -= Math.min(exposedMaterial, 220) * 0.13;
+  }
+  return bonus;
+}
+
 function chooseStockfishMove(bot, fen, candidates, fallbackUci) {
   const byDepth = new Map();
   for (const candidate of candidates.values()) {
@@ -4194,7 +4591,7 @@ function chooseStockfishMove(bot, fen, candidates, fallbackUci) {
   const chosenDepth = depths.find((depth) => byDepth.get(depth).size >= 2) ?? depths[0];
   // UCI scores are from the engine's side, so the highest value is the best move.
   const scored = [...byDepth.get(chosenDepth).values()]
-    .map((candidate) => ({ ...candidate, value: stockfishCandidateValue(candidate) }))
+    .map((candidate) => ({ ...candidate, value: stockfishCandidateValue(candidate) + stockfishStyleBonus(bot, fen, candidate.uci) }))
     .sort((left, right) => right.value - left.value);
   if (bot.unrestricted) return scored[0]?.uci || fallbackUci || scored[0]?.uci;
   const opening = game.history().length < 24;
@@ -4781,6 +5178,8 @@ function finishBotTurn(message = '') {
   practiceHintMove = null;
   practiceHintStep = 0;
   const latestMove = game.history({ verbose: true }).at(-1);
+  const activeBot = bots[difficultySelect.value];
+  if (activeBot?.catBot && latestMove?.color !== playerColor) showCatBotDialogue(activeBot, latestMove, 'after');
   if (latestMove && botTurnStartFen && game.history().length <= 24) {
     const bot = bots[difficultySelect.value];
     if (bot) rememberBotOpeningMove(bot, botTurnStartFen, latestMove);
@@ -8709,6 +9108,11 @@ function finishOnlineGameFromServer(message) {
 function markGameResult(soundEvent = 'draw', humanScore = null, termination = 'draw') {
   if (reviewPly !== null) clearMoveReview();
   if (gameResult) return;
+  const selectedOpponent = bots[difficultySelect.value];
+  if (selectedOpponent?.catBot && !onlineMode && !onlineSpectating) {
+    const resultKind = soundEvent === 'victory' ? 'loss' : soundEvent === 'defeat' ? 'win' : 'draw';
+    showCatBotDialogue(selectedOpponent, null, `result:${resultKind}`);
+  }
   gameResult = true;
   const score = humanScore ?? (soundEvent === 'victory' ? 1 : soundEvent === 'defeat' ? 0 : 0.5);
   if (!onlineMode && !onlineSpectating) {
@@ -8835,6 +9239,8 @@ function startNewGame() {
   if (clockInterval) window.clearInterval(clockInterval);
   clockInterval = window.setInterval(tickClock, 250);
   playSound('game-start');
+  const selectedOpponent = bots[difficultySelect.value];
+  if (selectedOpponent?.catBot) beginCatChatSession(selectedOpponent);
   if (game.turn() !== playerColor && !onlineMode) beginBotTurn();
 }
 
@@ -9028,22 +9434,37 @@ function renderBotDirectory() {
   const category = document.querySelector('#bot-category').value;
   botDirectoryGrid.replaceChildren();
   Object.entries(bots)
-    .filter(([, bot]) => (category === 'all' || bot.difficulty === category)
-      && `${bot.name} ${bot.description} ${bot.difficulty}`.toLowerCase().includes(search))
+    .filter(([, bot]) => {
+      const categoryMatches = category === 'all'
+        || (category === 'CAT_BOTS' ? bot.catBot === true : bot.difficulty === category);
+      const searchable = `${bot.name} ${bot.description} ${bot.difficulty} ${bot.trait || ''} ${bot.catBot ? 'cat feline personality' : ''}`;
+      return categoryMatches && searchable.toLowerCase().includes(search);
+    })
     .forEach(([id, bot]) => {
       const card = document.createElement('button');
       card.type = 'button';
       card.className = `directory-bot${id === difficultySelect.value ? ' active' : ''}`;
       const identity = document.createElement('span');
       identity.className = 'directory-bot-avatar';
-      identity.style.setProperty('--bot-color', botAvatarColors[Object.keys(bots).indexOf(id) % botAvatarColors.length]);
-      identity.textContent = bot.name[0];
+      identity.style.setProperty('--bot-color', bot.color || botAvatarColors[Object.keys(bots).indexOf(id) % botAvatarColors.length]);
+      if (bot.portrait) {
+        const portrait = document.createElement('img');
+        portrait.src = bot.portrait;
+        portrait.alt = `${bot.name} cat portrait`;
+        portrait.loading = 'lazy';
+        identity.append(portrait);
+        identity.classList.add('has-portrait');
+      } else {
+        identity.textContent = bot.name[0];
+      }
       const copy = document.createElement('span');
       copy.className = 'directory-bot-copy';
       const name = document.createElement('strong');
       name.textContent = bot.name;
       const tagline = document.createElement('small');
-      tagline.textContent = `${bot.difficulty} · ${botStrengthLabel(bot)}`;
+      tagline.textContent = bot.catBot
+        ? `${bot.difficulty} · ${botStrengthLabel(bot)} · ${bot.trait}`
+        : `${bot.difficulty} · ${botStrengthLabel(bot)}`;
       const description = document.createElement('span');
       description.className = 'directory-bot-description';
       description.textContent = bot.description;
@@ -9184,6 +9605,16 @@ document.querySelector('#fire-projectile').addEventListener('click', () => {
     : 'Fire mode off.';
   renderBoard();
 });
+document.querySelector('#cat-chat-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const input = document.querySelector('#cat-chat-input');
+  sendCatChatMessage(input.value);
+  input.value = '';
+  input.focus();
+});
+document.querySelectorAll('[data-cat-chat-prompt]').forEach((button) => {
+  button.addEventListener('click', () => sendCatChatMessage(button.dataset.catChatPrompt));
+});
 difficultySelect.addEventListener('change', () => {
   if (!practiceMode) practiceGame = false;
   const bot = bots[difficultySelect.value];
@@ -9196,8 +9627,32 @@ difficultySelect.addEventListener('change', () => {
   document.querySelector('#bot-profile-rating').textContent = botStrengthLabel(bot);
   document.querySelector('#bot-difficulty').textContent = bot.difficulty;
   const avatar = document.querySelector('#bot-avatar');
-  avatar.textContent = bot.name.slice(0, 1);
-  avatar.style.setProperty('--bot-color', botAvatarColors[Object.keys(bots).indexOf(difficultySelect.value) % botAvatarColors.length]);
+  avatar.replaceChildren();
+  avatar.classList.toggle('has-portrait', Boolean(bot.idleGif));
+  avatar.style.setProperty('--bot-color', bot.color || botAvatarColors[Object.keys(bots).indexOf(difficultySelect.value) % botAvatarColors.length]);
+  if (bot.idleGif) {
+    const portrait = document.createElement('img');
+    portrait.src = bot.idleGif;
+    portrait.alt = `${bot.name} animated cat portrait`;
+    avatar.append(portrait);
+  } else {
+    avatar.textContent = bot.name.slice(0, 1);
+  }
+  const personality = document.querySelector('#bot-profile-personality');
+  personality.hidden = !bot.catBot;
+  personality.textContent = bot.catBot ? `PERSONALITY · ${bot.trait}` : '';
+  const details = document.querySelector('#cat-personality-details');
+  details.hidden = !bot.catBot || !bot.personality;
+  if (bot.personality) {
+    document.querySelector('#cat-personality-temperament').textContent = bot.personality.temperament;
+    document.querySelector('#cat-personality-likes').textContent = bot.personality.likes;
+    document.querySelector('#cat-personality-habits').textContent = bot.personality.habits;
+    document.querySelector('#cat-personality-voice').textContent = bot.personality.voice;
+  }
+  document.querySelector('.bot-rating span').textContent = bot.mysteryRating ? 'RATING' : 'PLAY STYLE';
+  document.querySelector('#cat-chat-panel').hidden = !bot.catBot;
+  if (!bot.catBot) document.querySelector('#cat-bot-dialogue').hidden = true;
+  else beginCatChatSession(bot);
   if (botDirectory.open) renderBotDirectory();
 });
 
@@ -11792,6 +12247,7 @@ document.querySelector('#variant-import-file').addEventListener('change', (event
 });
 
 loadPreferences();
+difficultySelect.dispatchEvent(new Event('change'));
 const sharedPositionQuery = new URLSearchParams(location.search);
 const sharedPositionFen = sharedPositionQuery.get('position');
 if (sharedPositionFen) {

@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#17231f" />
     <meta name="description" content="A free, original chess game with a built-in local AI opponent." />
     <title>Openboard — Play Chess</title>
-    <link rel="stylesheet" href="./src/style.css?v=82" />
+    <link rel="stylesheet" href="./src/style.css?v=83" />
   </head>
   <body>
     <div id="app">
@@ -103,7 +103,7 @@
             <label><span>Pieces</span><select id="piece-set" aria-label="Choose a chess piece design"><option value="supplied" selected>Openboard pieces</option></select></label>
             <label><span>Interface</span><select id="interface-theme" aria-label="Choose interface theme"><option value="dark">Night</option><option value="light">Day</option></select></label>
           </div>
-          <button class="browse-bots-button" id="browse-bots" type="button"><span>Browse all opponents</span><span>Pick your opponent · beginner to mythic ↗</span></button>
+          <button class="browse-bots-button" id="browse-bots" type="button"><span>Browse all opponents</span><span>Pick your opponent · beginner to mythic, plus 9 cat personalities ↗</span></button>
           <button class="browse-bots-button" id="online-open" type="button"><span>Play online</span><span>Create a lobby or join a public game ↗</span></button>
           <button class="browse-bots-button" id="piece-studio-open" type="button"><span>Custom Piece Studio</span><span>Design, save, and test movement patterns ↗</span></button>
           <button class="browse-bots-button custom-rules-button" id="position-editor-open" type="button"><span>Customize Board</span><span>Build and save a starting position ↗</span></button>
@@ -181,6 +181,32 @@
             <div class="opponent-card-top"><span class="bot-avatar" id="bot-avatar">S</span><span class="bot-difficulty" id="bot-difficulty">INTERMEDIATE</span></div>
             <h3 id="bot-profile-name">Sage</h3>
             <p id="bot-profile-description">A measured player who develops carefully and prefers sound trades.</p>
+            <p class="bot-profile-personality" id="bot-profile-personality" hidden></p>
+            <div class="cat-personality-details" id="cat-personality-details" hidden>
+              <p><strong>Temperament</strong><span id="cat-personality-temperament"></span></p>
+              <p><strong>Likes</strong><span id="cat-personality-likes"></span></p>
+              <p><strong>Habits</strong><span id="cat-personality-habits"></span></p>
+              <p><strong>Voice</strong><span id="cat-personality-voice"></span></p>
+            </div>
+            <div class="cat-bot-dialogue" id="cat-bot-dialogue" role="status" aria-live="polite" hidden>
+              <img id="cat-bot-reaction-image" src="./assets/cat-opponents/cat-reaction-loop.gif" alt="" loading="lazy" />
+              <p id="cat-bot-dialogue-text"></p>
+            </div>
+            <section class="cat-chat-panel" id="cat-chat-panel" aria-label="Chat with your cat opponent" hidden>
+              <div class="cat-chat-heading"><strong id="cat-chat-title">Chat with your opponent</strong><span>LOCAL CHARACTER CHAT</span></div>
+              <div class="cat-chat-log" id="cat-chat-log" role="log" aria-live="polite" aria-relevant="additions"></div>
+              <div class="cat-chat-prompts" aria-label="Quick messages">
+                <button type="button" data-cat-chat-prompt="Nice move!">Nice move</button>
+                <button type="button" data-cat-chat-prompt="Do you think I can win?">Can I win?</button>
+                <button type="button" data-cat-chat-prompt="Would you like a rematch?">Rematch?</button>
+              </div>
+              <form class="cat-chat-form" id="cat-chat-form">
+                <label class="sr-only" for="cat-chat-input">Message your cat opponent</label>
+                <input id="cat-chat-input" name="message" type="text" maxlength="160" autocomplete="off" placeholder="Say something to your opponent…" />
+                <button type="submit" class="secondary-button">Send</button>
+              </form>
+              <small class="cat-chat-note">Character dialogue is local and scripted; it does not affect legal moves.</small>
+            </section>
             <div class="bot-rating"><span>PLAY STYLE</span><strong id="bot-profile-rating">Positional style</strong></div>
           </div>
 
@@ -601,7 +627,7 @@
         </div>
         <label class="practice-toggle"><input id="practice-auto-coach" type="checkbox" checked /><span>Explain moves automatically</span></label>
         <label class="practice-toggle"><input id="practice-hints-enabled" type="checkbox" checked /><span>Hints enabled</span></label>
-        <p class="practice-setup-note">Start with Pip for a forgiving game, or choose a stronger original Openboard bot when you’re ready for a challenge. Practice does not affect your rating.</p>
+        <p class="practice-setup-note">Start with Pip for a gentle game, or pick one of nine original cat personalities with its own strength and playing style. Practice does not affect your rating.</p>
         <button class="primary-button" id="practice-start" type="button">Start guided game</button>
       </div>
     </dialog>
@@ -674,7 +700,7 @@
       </div>
       <div class="directory-filters">
         <input id="bot-search" type="search" placeholder="Search opponents" aria-label="Search bots" />
-        <select id="bot-category" aria-label="Filter by strength"><option value="all">All strengths</option><option value="BEGINNER">Beginner</option><option value="CASUAL">Casual</option><option value="INTERMEDIATE">Intermediate</option><option value="ADVANCED">Advanced</option><option value="EXPERT">Expert</option><option value="MASTER">Master</option><option value="ELITE">Elite</option></select>
+        <select id="bot-category" aria-label="Filter by strength or character"><option value="all">All opponents</option><option value="CAT_BOTS">Cat personalities</option><option value="BEGINNER">Beginner</option><option value="CASUAL">Casual</option><option value="INTERMEDIATE">Intermediate</option><option value="ADVANCED">Advanced</option><option value="EXPERT">Expert</option><option value="MASTER">Master</option><option value="ELITE">Elite</option></select>
       </div>
       <div class="bot-directory-grid" id="bot-directory-grid"></div>
     </dialog>
@@ -1063,7 +1089,7 @@
     <script defer src="./src/position-setup.js?v=1"></script>
     <script defer src="./src/premove-moves.js?v=3"></script>
     <script defer src="./src/visual-themes.js?v=1"></script>
-    <script defer src="./src/announcements.js?v=39"></script>
-    <script defer src="./src/main.js?v=152"></script>
+    <script defer src="./src/announcements.js?v=40"></script>
+    <script defer src="./src/main.js?v=153"></script>
   </body>
 </html>

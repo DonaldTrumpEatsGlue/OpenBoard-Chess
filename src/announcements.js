@@ -2,6 +2,18 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-18-cat-personalities',
+    date: 'December 18, 2026',
+    title: 'Nine cat personalities now play and talk',
+    changes: [
+      'Find the cats in Browse all opponents. Use the Cat personalities filter to see all nine.',
+      'Each cat has its own portrait, playing style, and voice. You can chat with your cat during a game.',
+      'The cats react to moves, captures, checks, and the game result. Their chat is local and does not change the chess rules.',
+      'Morrow is a mystery cat. The card shows a rating of 1, but she plays at full engine strength.',
+      'All nine cats also show in the guided practice opponent list.',
+    ],
+  },
+  {
     id: '2026-12-18-50-board-styles',
     date: 'December 18, 2026',
     title: '50 board and piece styles are now live',
