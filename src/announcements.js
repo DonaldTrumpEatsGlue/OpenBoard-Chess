@@ -2,6 +2,17 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-18-cat-dialog-fixes',
+    date: 'December 18, 2026',
+    title: 'Cat talk has rewind lines and no more repeated lines',
+    changes: [
+      'When you undo or redo a move, the cat now says a rewind line in its speech bubble.',
+      'Cats no longer say the same line twice in a row. Each line in a group is used before any line in that group repeats.',
+      'The bubble hides while you review an old move, and it comes back when you return to the live game.',
+      'The bubble no longer shows wrong lines in puzzles, analysis, or online games.',
+    ],
+  },
+  {
     id: '2026-12-18-cat-speech-bubbles',
     date: 'December 18, 2026',
     title: 'Cats now talk in speech bubbles and have 100 new lines',

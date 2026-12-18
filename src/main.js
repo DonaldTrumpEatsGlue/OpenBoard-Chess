@@ -89,6 +89,7 @@ const bots = {
       win: ['I WON! I WON! Did you see that?!', 'A tiny kitten-sized victory!'],
       loss: ['That was fun anyway. Can we play again?', 'I will get better. And maybe chase fewer imaginary bugs.'],
       draw: ['A tie! I call that a very good adventure.', 'We both get to keep our crowns.'],
+      rewind: ['Back we go! Do-over!', 'Rewind? Okay, but I am pouncing again.', 'Wait, we are back here? I like this square.'],
     },
   },
   pebble: {
@@ -108,6 +109,7 @@ const bots = {
       win: ['The expedition reached its destination!', 'We found the path. What a journey!'],
       loss: ['A new discovery: there is more to learn. Well played.', 'I would like to explore this position again sometime.'],
       draw: ['An even result. A map with two destinations!', 'We discovered a draw together.'],
+      rewind: ['Back to an earlier square. Another path to explore.', 'A rewind! Let us see where this route goes.', 'Returning to a spot on the map.'],
     },
   },
   inkwell: {
@@ -127,6 +129,7 @@ const bots = {
       win: ['The analysis is complete. A successful conclusion.', 'A well-constructed game. I am pleased with the result.'],
       loss: ['Your preparation was sound. I shall study this game.', 'A useful lesson. You have my respect.'],
       draw: ['A balanced result. Neither side could improve further.', 'A fitting conclusion to a well-fought study.'],
+      rewind: ['Back to the previous page.', 'A revision. Let us study this line once more.', 'Rewind noted. I shall rewrite the paragraph.'],
     },
   },
   grumble: {
@@ -146,6 +149,7 @@ const bots = {
       win: ['There. Maybe now I can finally nap.', 'Hmph. A win is a win.'],
       loss: ['Do not look so pleased. I will be ready next time.', 'Fine. You earned that one.'],
       draw: ['A draw. At least nobody knocked the pieces over.', 'Hmph. I suppose that is fair.'],
+      rewind: ['Back again? Hmph. Fine.', 'Rewind. I was not finished complaining about that.', 'We are back here? Make up your mind.'],
     },
   },
   riffraff: {
@@ -165,6 +169,7 @@ const bots = {
       win: ['And the curtain falls! Try the fish special on your way out.', 'A flawless performance. Mostly.'],
       loss: ['A plot twist! I demand a sequel.', 'You got me this time. The rematch will have a better script.'],
       draw: ['A cliffhanger! The audience will have to imagine the ending.', 'Neither hero falls. How unconventional.'],
+      rewind: ['Rewind! A plot twist in reverse.', 'Back to the last scene. Shall we try a new script?', 'Encore of the previous position!'],
     },
   },
   bramble: {
@@ -184,6 +189,7 @@ const bots = {
       win: ['The grove stands. You gave it a worthy test.', 'A good game, friend. I will remember it.'],
       loss: ['You found a way through. I respect your patience.', 'The grove will grow back. Well played.'],
       draw: ['A peaceful ending. The grove rests for now.', 'A fair balance. Let us leave the board as we found it.'],
+      rewind: ['Back to the roots, then.', 'A rewind. We can walk this path again.', 'The board returns to an earlier step. Take your time.'],
     },
   },
   regal: {
@@ -203,6 +209,7 @@ const bots = {
       win: ['An agreeable result. The board has been most cooperative.', 'A victory achieved with excellent manners.'],
       loss: ['A gracious defeat. You have my sincere compliments.', 'I shall return with a more refined plan.'],
       draw: ['A perfectly balanced conclusion. How satisfying.', 'A draw can be every bit as elegant as a win.'],
+      rewind: ['Back to the previous arrangement. How tidy.', 'A rewind. One should never be afraid to reconsider.', 'We return to this position. Very well.'],
     },
   },
   nocturne: {
@@ -222,6 +229,7 @@ const bots = {
       win: ['The position ended exactly where the calculation led.', 'It is over. Rest.'],
       loss: ['You found the line. I will remember it.', '…Well played.'],
       draw: ['No conclusion. Only a pause.', 'A draw. The night continues.'],
+      rewind: ['Back.', 'We return. I will look again.', 'Rewind. The line is not finished.'],
     },
   },
   // Original mystery cat: a deceptively sweet, full-strength opponent with a distinct design and voice.
@@ -243,6 +251,7 @@ const bots = {
       win: ['I am sorry. I did try to make it a gentle game.', 'You played beautifully. I simply had a little more time to think.', 'Oh, I won? How unexpected. And yet, how nice.'],
       loss: ['Oh! You found the ending. Well played. I shall remember this board.', 'A lovely victory. Would you care for another game?', 'You were wonderful. I hope I made you think a little.'],
       draw: ['A draw. How considerate of the board to leave us both here.', 'Neither of us gets the last word. For now.', 'We shall have to settle this another time. I look forward to it.'],
+      rewind: ['Back we go. I do not mind; I like this part.', 'A rewind? How fun. I get to see your idea twice.', 'The board returns to where it was. Take your time.'],
     },
   },
 };
@@ -338,9 +347,48 @@ function botStrengthLabel(bot) {
   const style = String(bot.style || 'casual');
   return `${style[0].toUpperCase()}${style.slice(1)} style`;
 }
-function pickCatLine(lines, fallback = '…') {
-  const values = Array.isArray(lines) && lines.length ? lines : [fallback];
-  return values[Math.floor(Math.random() * values.length)];
+const catLineBags = new WeakMap();
+const catLastSpoken = new WeakMap();
+function catSpeechAllowed(bot) {
+  return Boolean(bot?.catBot) && !onlineMode && !onlineSpectating && !analysisMode && !puzzleMode
+    && reviewPly === null && reviewShot === null && reviewGame === null;
+}
+function pickCatLineFor(bot, kind, fallback = '…') {
+  const raw = bot?.lines?.[kind];
+  const values = Array.isArray(raw) && raw.length
+    ? raw
+    : (Array.isArray(bot?.lines?.move) && bot.lines.move.length ? bot.lines.move : [fallback]);
+  let byKind = catLineBags.get(bot);
+  if (!byKind) {
+    byKind = new Map();
+    catLineBags.set(bot, byKind);
+  }
+  let bag = byKind.get(kind);
+  if (!bag || !bag.length) {
+    bag = values.map((_, index) => index);
+    for (let i = bag.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [bag[i], bag[j]] = [bag[j], bag[i]];
+    }
+    const last = catLastSpoken.get(bot);
+    if (bag.length > 1 && last != null && values[bag[0]] === last) {
+      [bag[0], bag[bag.length - 1]] = [bag[bag.length - 1], bag[0]];
+    }
+    byKind.set(kind, bag);
+  }
+  let index = bag.pop();
+  let line = values[index] ?? values[0] ?? fallback;
+  if (values.length > 1 && line === catLastSpoken.get(bot)) {
+    if (bag.length) {
+      index = bag.pop();
+      line = values[index] ?? line;
+    } else {
+      line = values[(values.indexOf(line) + 1) % values.length];
+      byKind.set(kind, []);
+    }
+  }
+  catLastSpoken.set(bot, line);
+  return line;
 }
 function setCatReaction(bot, message, mood = 'move') {
   const panel = document.querySelector('#cat-bot-dialogue');
@@ -349,24 +397,36 @@ function setCatReaction(bot, message, mood = 'move') {
   if (!panel || !text) return;
   text.textContent = message;
   panel.dataset.mood = mood;
-  panel.hidden = false;
+  panel.hidden = !catSpeechAllowed(bot);
   if (image && bot?.idleGif && image.getAttribute('src') !== bot.idleGif) image.src = bot.idleGif;
 }
+function updateCatBubbleVisibility() {
+  const panel = document.querySelector('#cat-bot-dialogue');
+  const text = document.querySelector('#cat-bot-dialogue-text');
+  if (!panel) return;
+  const bot = bots[difficultySelect.value];
+  panel.hidden = !catSpeechAllowed(bot) || !text?.textContent;
+}
 function beginCatSpeech(bot) {
-  if (!bot?.catBot) return;
-  const greeting = pickCatLine(bot.lines?.hello || bot.lines?.move, 'Ready when you are.');
+  if (!catSpeechAllowed(bot)) {
+    updateCatBubbleVisibility();
+    return;
+  }
+  const greeting = pickCatLineFor(bot, 'hello', 'Ready when you are.');
   setCatReaction(bot, greeting, 'hello');
 }
 function showCatBotDialogue(bot, move, phase = 'after') {
   const panel = document.querySelector('#cat-bot-dialogue');
   const text = document.querySelector('#cat-bot-dialogue-text');
   if (!panel || !text) return;
-  if (!bot?.catBot) {
+  if (!catSpeechAllowed(bot)) {
     panel.hidden = true;
     return;
   }
   let kind = 'move';
-  if (phase.startsWith('result:')) {
+  if (phase === 'rewind') {
+    kind = 'rewind';
+  } else if (phase.startsWith('result:')) {
     kind = phase.slice('result:'.length);
   } else if (phase === 'thinking') {
     kind = move?.captured ? 'playerCaptured'
@@ -379,8 +439,16 @@ function showCatBotDialogue(bot, move, phase = 'after') {
   } else if (move?.captured) {
     kind = 'capture';
   }
-  const message = pickCatLine(bot.lines?.[kind] || bot.lines?.move, '…');
+  const message = pickCatLineFor(bot, kind);
   setCatReaction(bot, message, kind);
+}
+function speakCatRewind() {
+  const bot = bots[difficultySelect.value];
+  if (!catSpeechAllowed(bot)) {
+    updateCatBubbleVisibility();
+    return;
+  }
+  showCatBotDialogue(bot, null, 'rewind');
 }
 
 const botOpeningMemoryStorageKey = 'openboard-bot-openings-v1';
@@ -3116,6 +3184,7 @@ function exitMoveReview(fromUser = false) {
   reviewExitAt = fromUser ? performance.now() : 0;
   updateGameState();
   renderBoard();
+  updateCatBubbleVisibility();
 }
 
 function enterMoveReview(ply) {
@@ -3145,6 +3214,7 @@ function enterMoveReview(ply) {
   reviewPly = ply;
   reviewShot = null;
   reviewGame = board;
+  updateCatBubbleVisibility();
   const last = history[ply - 1];
   reviewLastMove = last ? { from: last.from, to: last.to } : null;
   selectedSquare = null;
@@ -3181,6 +3251,7 @@ function enterShotReview(shot) {
   }
   reviewPly = shot.ply;
   reviewShot = shot;
+  updateCatBubbleVisibility();
   reviewGame = board;
   reviewLastMove = { from: shot.from, to: shot.to };
   selectedSquare = null;
@@ -9007,6 +9078,7 @@ function markGameResult(soundEvent = 'draw', humanScore = null, termination = 'd
 
 function startNewGame() {
   drawnArrows = [];
+  updateCatBubbleVisibility();
   boardArrowDrag = null;
   arrowBoardFen = '';
   clearMoveReview();
@@ -9448,6 +9520,7 @@ document.querySelector('#undo').addEventListener('click', () => {
   updateGameState();
   renderBoard();
   resumeBotTurn();
+  speakCatRewind();
 });
 document.querySelector('#redo').addEventListener('click', () => {
   if (reviewPly !== null) clearMoveReview();
@@ -9460,6 +9533,7 @@ document.querySelector('#redo').addEventListener('click', () => {
   updateGameState();
   renderBoard();
   resumeBotTurn();
+  speakCatRewind();
 });
 document.querySelector('#flip').addEventListener('click', () => {
   flipped = !flipped;
