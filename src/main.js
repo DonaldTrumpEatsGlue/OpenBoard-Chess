@@ -9277,6 +9277,52 @@ timeControlSelect.addEventListener('change', () => {
   savePreferences();
   startNewGame();
 });
+const visualStyles = Array.isArray(window.OpenboardVisualStyles) && window.OpenboardVisualStyles.length
+  ? window.OpenboardVisualStyles
+  : [
+      { id: 'meadow', name: 'Meadow', category: 'Natural & Classic', light: '#e8e9d8', dark: '#78965f', frame: '#26342d', hue: '82', saturation: '1.55', texture: 'wood' },
+      { id: 'glacier', name: 'Glacier', category: 'Natural & Classic', light: '#e4e9ef', dark: '#7593ad', frame: '#263746', hue: '210', saturation: '1.7', texture: 'frost' },
+      { id: 'walnut', name: 'Walnut', category: 'Natural & Classic', light: '#ead9bd', dark: '#a76d45', frame: '#352820', hue: '28', saturation: '1.8', texture: 'wood' },
+    ];
+const legacyBoardThemes = { classic: 'meadow', blue: 'glacier', walnut: 'walnut' };
+function findVisualStyle(styleId) {
+  const key = legacyBoardThemes[styleId] || styleId;
+  return visualStyles.find((style) => style.id === key) || visualStyles[0];
+}
+function populateBoardThemeOptions() {
+  const categories = new Map();
+  for (const style of visualStyles) {
+    if (!categories.has(style.category)) categories.set(style.category, []);
+    categories.get(style.category).push(style);
+  }
+  for (const select of [boardThemeSelect, document.querySelector('#dock-board-theme')]) {
+    if (!select) continue;
+    select.replaceChildren();
+    for (const [category, styles] of categories) {
+      const group = document.createElement('optgroup');
+      group.label = category;
+      for (const style of styles) {
+        const option = document.createElement('option');
+        option.value = style.id;
+        option.textContent = style.name;
+        group.append(option);
+      }
+      select.append(group);
+    }
+  }
+}
+function applyBoardStyle(styleId) {
+  const style = findVisualStyle(styleId);
+  document.body.dataset.boardTheme = style.id;
+  document.body.dataset.boardTexture = style.texture || 'none';
+  document.body.style.setProperty('--light-square', style.light);
+  document.body.style.setProperty('--dark-square', style.dark);
+  document.body.style.setProperty('--board-frame', style.frame);
+  document.body.style.setProperty('--piece-hue', `${style.hue}deg`);
+  document.body.style.setProperty('--piece-saturation', style.saturation);
+}
+populateBoardThemeOptions();
+boardThemeSelect.addEventListener('change', () => applyBoardStyle(boardThemeSelect.value));
 boardThemeSelect.addEventListener('change', () => {
   document.body.dataset.boardTheme = boardThemeSelect.value;
   savePreferences();
@@ -10723,7 +10769,9 @@ function loadPreferences() {
   }
   if (saved.color === 'b' || saved.color === 'w') playerColor = saved.color;
   if (['0', '60', '180', '300', '600'].includes(String(saved.clock))) timeControlSelect.value = String(saved.clock);
-  if (['classic', 'blue', 'walnut'].includes(saved.theme)) boardThemeSelect.value = saved.theme;
+  const savedStyle = findVisualStyle(saved.theme);
+  if (saved.theme && savedStyle.id === (legacyBoardThemes[saved.theme] || saved.theme)) boardThemeSelect.value = savedStyle.id;
+  applyBoardStyle(boardThemeSelect.value);
   if (saved.pieceSet === 'supplied') pieceSetSelect.value = saved.pieceSet;
   if (['dark', 'light'].includes(saved.interfaceTheme)) interfaceThemeSelect.value = saved.interfaceTheme;
   if (typeof saved.selectedStartingFen === 'string' && saved.selectedStartingFen.length <= 512) {

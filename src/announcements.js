@@ -2,6 +2,17 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-18-50-board-styles',
+    date: 'December 18, 2026',
+    title: '50 board and piece styles are now live',
+    changes: [
+      'Choose a style in the Board list on the play screen or the Board style list in the side panel settings.',
+      'There are 50 styles in 5 groups: Natural & Classic, Royal & Elegant, Neon & Futuristic, Dark & Dramatic, and Soft & Playful.',
+      'Each style sets the board colours, the frame colour, the board finish, and a matching piece tint.',
+      'Your pick is saved on this device. Old picks such as Meadow, Glacier, and Walnut still work.',
+    ],
+  },
+  {
     id: '2026-12-18-no-bot-elo-labels',
     date: 'December 18, 2026',
     title: 'Choose your opponent from the Browse all opponents button',
