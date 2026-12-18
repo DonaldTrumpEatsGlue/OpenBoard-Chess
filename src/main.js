@@ -9318,8 +9318,11 @@ function applyBoardStyle(styleId) {
   document.body.style.setProperty('--light-square', style.light);
   document.body.style.setProperty('--dark-square', style.dark);
   document.body.style.setProperty('--board-frame', style.frame);
-  document.body.style.setProperty('--piece-hue', `${style.hue}deg`);
-  document.body.style.setProperty('--piece-saturation', style.saturation);
+  const hue = Number(style.hue) || 0;
+  const saturation = Math.max(0.35, Number(style.saturation) || 1);
+  const sepia = Math.max(0.1, Math.min(0.9, 0.35 + saturation * 0.2));
+  document.body.style.setProperty('--piece-white-filter', `sepia(${sepia.toFixed(2)}) saturate(${saturation.toFixed(2)}) hue-rotate(${hue}deg)`);
+  document.body.style.setProperty('--piece-black-filter', `sepia(${(sepia * 0.8).toFixed(2)}) saturate(${saturation.toFixed(2)}) hue-rotate(${hue}deg) brightness(1.08)`);
 }
 populateBoardThemeOptions();
 boardThemeSelect.addEventListener('change', () => applyBoardStyle(boardThemeSelect.value));
