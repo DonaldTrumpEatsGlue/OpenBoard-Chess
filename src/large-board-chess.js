@@ -252,6 +252,39 @@
             dx /= divisor;
             dy /= divisor;
           }
+          if (part.multiCapture === true && part.movementType === 'slide') {
+            const captures = [];
+            for (let distance = 1; distance <= part.range; distance += 1) {
+              const row = position.row - dy * distance;
+              const col = position.col + dx * distance;
+              if (!this.isInside(row, col)) break;
+              const target = this.squares[row][col];
+              if (attacksOnly) {
+                if (target && target.color === piece.color) break;
+                destinations.set(`${row},${col}`, this.makeMove(from, row, col, piece, target));
+                if (target && target.type === 'k') break;
+                continue;
+              }
+              if (!target) {
+                if (isMove && (!capturesOnly || captures.length)) {
+                  destinations.set(`${row},${col}`, this.makeMove(from, row, col, piece, null, '', captures));
+                }
+                continue;
+              }
+              if (target.color === piece.color) break;
+              if (target.type === 'k') {
+                if (mode === 'both' || mode === 'capture') {
+                  destinations.set(`${row},${col}`, this.makeMove(from, row, col, piece, target, '', captures));
+                }
+                break;
+              }
+              if (mode === 'both' || mode === 'capture') {
+                destinations.set(`${row},${col}`, this.makeMove(from, row, col, piece, target, '', captures));
+              }
+              captures.push({ square: this.positionToSquare(row, col), type: target.type });
+            }
+            continue;
+          }
           const maxDistance = part.movementType === 'slide' ? part.range : 1;
           for (let distance = 1; distance <= maxDistance; distance += 1) {
             const row = position.row - dy * distance;
@@ -284,18 +317,24 @@
         : [move]);
     }
 
-    makeMove(from, row, col, piece, captured, specialFlag = '') {
+    makeMove(from, row, col, piece, captured, specialFlag = '', multiCaptures = null) {
       const to = this.positionToSquare(row, col);
       const promotion = piece.type === 'p' && (row === 0 || row === this.size - 1) ? 'q' : undefined;
+      const multi = multiCaptures && multiCaptures.length ? multiCaptures : null;
+      const isCapture = Boolean(captured || multi);
       return {
         color: piece.color,
         from,
         to,
         piece: piece.type,
-        captured: captured?.type,
+        captured: captured?.type ?? (multi ? multi[multi.length - 1].type : undefined),
         promotion,
-        flags: specialFlag || (captured ? 'c' : 'n'),
-        san: `${piece.type === 'p' ? '' : piece.type.toUpperCase()}${captured ? 'x' : ''}${to}`,
+        flags: specialFlag || (isCapture ? 'c' : 'n'),
+        san: `${piece.type === 'p' ? '' : piece.type.toUpperCase()}${isCapture ? 'x' : ''}${to}`,
+        ...(multi ? {
+          multiCaptures: multi.map((entry) => entry.square),
+          multiCapturedTypes: multi.map((entry) => entry.type),
+        } : {}),
       };
     }
 
@@ -319,15 +358,23 @@
         enPassantSquare: this.enPassantSquare,
       };
       const flags = move.flags ?? (captured ? 'c' : 'n');
+      const capturedType = (flags.includes('e') ? this.squares[fromPosition.row][toPosition.col] : captured)?.type
+        ?? move.captured;
       const applied = {
         ...move,
         color: piece.color,
         piece: move.piece ?? piece.type,
-        captured: (flags.includes('e') ? this.squares[fromPosition.row][toPosition.col] : captured)?.type,
+        captured: capturedType,
         flags,
-        san: move.san ?? `${piece.type === 'p' ? '' : piece.type.toUpperCase()}${captured || flags.includes('e') ? 'x' : ''}${move.to}`,
+        san: move.san ?? `${piece.type === 'p' ? '' : piece.type.toUpperCase()}${capturedType ? 'x' : ''}${move.to}`,
       };
       this.movesHistory.push({ move: applied, snapshot });
+      for (const extraSquare of applied.multiCaptures ?? []) {
+        const extraPosition = this.squareToPosition(extraSquare);
+        if (!extraPosition) continue;
+        this.squares[extraPosition.row][extraPosition.col] = null;
+        this.customMovements.delete(extraSquare);
+      }
       if (flags.includes('e')) {
         const capturedSquare = this.positionToSquare(fromPosition.row, toPosition.col);
         this.squares[fromPosition.row][toPosition.col] = null;

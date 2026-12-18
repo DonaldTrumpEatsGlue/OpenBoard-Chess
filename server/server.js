@@ -168,7 +168,13 @@ function normalizeStudioMovement(value) {
       if (!Number.isInteger(part.range) || part.range < 1 || part.range > 8) return null;
       const vectors = normalizeVectors(part.vectors);
       if (!vectors) return null;
-      return { movementType: part.movementType, range: part.range, jump: part.jump === true, vectors };
+      return {
+        movementType: part.movementType,
+        range: part.range,
+        jump: part.jump === true,
+        ...(part.multiCapture === true ? { multiCapture: true } : {}),
+        vectors,
+      };
     });
     if (parts.some((entry) => !entry)) return null;
   } else {
@@ -750,6 +756,10 @@ function makeRoomMove(room, from, to, promotion, simulate = false, customPromoti
   const capturedSquare = move.flags.includes('e') ? `${capturedFile}${capturedRank}` : move.to;
   room.customMovementBySquare.delete(capturedSquare);
   room.customPieceBySquare.delete(capturedSquare);
+  for (const extraSquare of move.multiCaptures ?? []) {
+    room.customMovementBySquare.delete(extraSquare);
+    room.customPieceBySquare.delete(extraSquare);
+  }
   const movingIdentity = room.customMovementBySquare.get(from);
   room.customMovementBySquare.delete(from);
   room.customMovementBySquare.delete(to);

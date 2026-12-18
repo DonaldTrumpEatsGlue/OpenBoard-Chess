@@ -1071,6 +1071,11 @@ function makeGameMove(move, prevalidated = false) {
   const customPromotionAllowed = Boolean(customPromotionDefinition)
     && isPawnIdentity(legalMove.from)
     && isPromotionSquare(legalMove.to, movingPiece.color, promotionDefinitionAt(legalMove.from));
+  const multiCapturedPieces = [];
+  for (const extraSquare of legalMove.multiCaptures ?? []) {
+    const extraPiece = game.get(extraSquare);
+    if (extraPiece) multiCapturedPieces.push({ square: extraSquare, type: extraPiece.type });
+  }
   const stateSnapshot = captureGameState();
   let result;
   try {
@@ -1101,6 +1106,15 @@ function makeGameMove(move, prevalidated = false) {
   customPieceBySquare.delete(capturedSquare);
   moveIdentity(customMovementBySquare, result.from, result.to);
   moveIdentity(customPieceBySquare, result.from, result.to);
+  for (const entry of multiCapturedPieces) {
+    if (typeof game.setCustomMovement === 'function') game.setCustomMovement(entry.square, null);
+    customMovementBySquare.delete(entry.square);
+    customPieceBySquare.delete(entry.square);
+  }
+  if (multiCapturedPieces.length) {
+    result.multiCaptured = multiCapturedPieces;
+    if (!result.captured) result.captured = multiCapturedPieces[multiCapturedPieces.length - 1].type;
+  }
   if ((movingIdentity?.original === 'p' || (!movingCustomPiece?.studio && movingCustomPiece?.replaces === 'p'))
     && isPromotionSquare(result.to, result.color, movingCustomPiece?.studio ?? movingCustomPiece ?? null)) {
     const promotedType = move.promotion || 'q';
@@ -1530,6 +1544,7 @@ function studioAttackSpec(definition, color) {
           slides.set(key, {
             range: Math.max(part.range, existing?.range ?? 1),
             jump,
+            multiCapture: part.multiCapture === true || existing?.multiCapture === true,
           });
         } else {
           steps.add(`${dx},${-dy}`);
@@ -1558,6 +1573,7 @@ function studioAttackSpec(definition, color) {
         slides.set(nextKey, {
           range: Math.max(value.range, existing?.range ?? 1),
           jump: value.jump,
+          multiCapture: value.multiCapture === true || existing?.multiCapture === true,
         });
       }
       cached.black = { steps, slides };
@@ -1581,6 +1597,16 @@ function studioPieceAttacks(definition, piece, fromRow, fromCol, targetRow, targ
   const distance = a || 1;
   const slide = spec.slides.get(`${dc / distance},${dr / distance}`);
   if (!slide || distance > slide.range) return false;
+  if (slide.multiCapture) {
+    const rowStep = dr / distance;
+    const colStep = dc / distance;
+    for (let step = 1; step < distance; step += 1) {
+      const occupant = board[fromRow + rowStep * step][fromCol + colStep * step];
+      if (occupant && occupant.color === piece.color) return false;
+    }
+    const targetOccupant = board[targetRow][targetCol];
+    return !(targetOccupant && targetOccupant.color === piece.color);
+  }
   if (!slide.jump) {
     const rowStep = dr / distance;
     const colStep = dc / distance;
@@ -1726,11 +1752,19 @@ function getLegalMoves(options = {}) {
         }
         const key = `${candidate.from}${candidate.to}${candidate.promotion ?? ''}`;
         if (seen.has(key)) continue;
+        if ((candidate.multiCaptures ?? []).some((square) => game.get(square)?.type === 'k')) continue;
         // Checking the king only needs square occupancy, so place the pieces
         // directly on the board instead of a full move and undo.
         const capturedSquare = candidate.flags.includes('e') ? enPassantCapturedSquare(candidate) : candidate.to;
         const movingPiece = game.get(candidate.from);
         const capturedPiece = game.get(capturedSquare);
+        const multiCapturedPieces = [];
+        for (const extraSquare of candidate.multiCaptures ?? []) {
+          const extraPiece = game.get(extraSquare);
+          if (!extraPiece) continue;
+          game.remove(extraSquare);
+          multiCapturedPieces.push({ square: extraSquare, piece: extraPiece });
+        }
         let castlingRook = null;
         if (candidate.flags.includes('k') || candidate.flags.includes('q')) {
           const { from: rookFrom, to: rookTo } = castlingRookSquares(candidate.color, candidate.flags);
@@ -1750,6 +1784,7 @@ function getLegalMoves(options = {}) {
           game.put({ type: castlingRook.piece.type, color: castlingRook.piece.color }, castlingRook.from);
         }
         if (capturedPiece) game.put({ type: capturedPiece.type, color: capturedPiece.color }, capturedSquare);
+        for (const entry of multiCapturedPieces) game.put(entry.piece, entry.square);
         if (movingPiece) game.put({ type: movingPiece.type, color: movingPiece.color }, candidate.from);
         if (safe) {
           legal.push(candidate);
@@ -2027,6 +2062,7 @@ function studioMovementPatterns(piece) {
         movementType: entry.movementType,
         range: entry.range,
         jump: entry.jump === true,
+        multiCapture: entry.multiCapture === true,
         vectors: entry.vectors.map((vector) => ({
           dx: vector.dx,
           dy: vector.dy,
@@ -11735,7 +11771,7 @@ function setChessTypeState(state) {
   }
 }
 
-  const chaosArmyVersion = 17;
+  const chaosArmyVersion = 18;
 const chaosArmySize = 18;
 const chaosArmyStandardRank = ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'];
 const chaosArmyPawnRank = 6;

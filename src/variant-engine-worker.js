@@ -1,5 +1,5 @@
 importScripts('../vendor/chess.js');
-importScripts('./large-board-chess.js?v=4');
+importScripts('./large-board-chess.js?v=5');
 
 const pieceValues = { p: 100, n: 320, b: 335, r: 500, q: 900, k: 0 };
 let game;
@@ -71,8 +71,9 @@ function buildStudioAttackSpec(studio, flipRow) {
         if (existing) {
           existing.range = Math.max(existing.range, part.range);
           if (jump) existing.jump = true;
+          if (part.multiCapture === true) existing.multiCapture = true;
         } else {
-          const entry = { dx, rowStep, range: part.range, jump };
+          const entry = { dx, rowStep, range: part.range, jump, multiCapture: part.multiCapture === true };
           slides.push(entry);
           slideIndex.set(key, entry);
         }
@@ -122,6 +123,14 @@ function studioPieceAttacks(definition, piece, fromRow, fromCol, targetRow, targ
     }
   }
   if (!slide || distance > slide.range) return false;
+  if (slide.multiCapture) {
+    for (let step = 1; step < distance; step += 1) {
+      const occupant = board[fromRow + rowStep * step][fromCol + colStep * step];
+      if (occupant && occupant.color === piece.color) return false;
+    }
+    const targetOccupant = board[targetRow][targetCol];
+    return !(targetOccupant && targetOccupant.color === piece.color);
+  }
   if (!slide.jump) {
     for (let step = 1; step < distance; step += 1) {
       if (board[fromRow + rowStep * step][fromCol + colStep * step]) return false;
@@ -403,6 +412,11 @@ function applySearchMove(move) {
   customPieceBySquare.delete(capturedSquare);
   moveIdentity(customMovementBySquare, played.from, played.to);
   moveIdentity(customPieceBySquare, played.from, played.to);
+  for (const extraSquare of played.multiCaptures ?? []) {
+    customMovementBySquare.delete(extraSquare);
+    customPieceBySquare.delete(extraSquare);
+    if (typeof game.setCustomMovement === 'function') game.setCustomMovement(extraSquare, null);
+  }
 
   if (played.promotion) {
     customMovementBySquare.delete(played.to);
@@ -534,6 +548,21 @@ function getLegalMoves(options = {}) {
           if (capturesOnly && !castling && !candidate.captured && !candidate.promotion) continue;
           const key = `${candidate.from}${candidate.to}${candidate.promotion ?? ''}`;
           if (seen.has(key)) continue;
+          const extraCaptures = [];
+          let extraKing = false;
+          for (const extraSquare of candidate.multiCaptures ?? []) {
+            const extraPos = squareIndex.get(extraSquare);
+            const extraPiece = extraPos ? board[extraPos.row][extraPos.col] : null;
+            if (extraPiece?.type === 'k') { extraKing = true; break; }
+            if (extraPiece && extraPos) {
+              extraCaptures.push({ row: extraPos.row, col: extraPos.col, piece: extraPiece });
+              board[extraPos.row][extraPos.col] = null;
+            }
+          }
+          if (extraKing) {
+            for (const extra of extraCaptures) board[extra.row][extra.col] = extra.piece;
+            continue;
+          }
           if (castling) {
             if (variantIsInCheck(candidate.color)) continue;
             const rank = candidate.color === 'w' ? '1' : String(size);
@@ -578,6 +607,7 @@ function getLegalMoves(options = {}) {
           }
           board[toPos.row][toPos.col] = targetPiece ?? null;
           if (capturedPiece && capturedPos) board[capturedPos.row][capturedPos.col] = capturedPiece;
+          for (const extra of extraCaptures) board[extra.row][extra.col] = extra.piece;
           board[fromPos.row][fromPos.col] = movingPiece;
           if (safe) {
             legal.push(candidate);
@@ -619,6 +649,20 @@ function getLegalMoves(options = {}) {
         const capturedSquare = candidate.flags.includes('e') ? enPassantCapturedSquare(candidate) : candidate.to;
         const movingPiece = game.get(candidate.from);
         const capturedPiece = game.get(capturedSquare);
+        const extraCaptures = [];
+        let extraKing = false;
+        for (const extraSquare of candidate.multiCaptures ?? []) {
+          const extraPiece = game.get(extraSquare);
+          if (extraPiece?.type === 'k') { extraKing = true; break; }
+          if (extraPiece) {
+            extraCaptures.push({ square: extraSquare, piece: extraPiece });
+            game.remove(extraSquare);
+          }
+        }
+        if (extraKing) {
+          for (const extra of extraCaptures) game.put(extra.piece, extra.square);
+          continue;
+        }
         let castlingRook = null;
         if (castling) {
           const rank = candidate.color === 'w' ? '1' : String(size);
@@ -641,6 +685,7 @@ function getLegalMoves(options = {}) {
           game.put({ type: castlingRook.piece.type, color: castlingRook.piece.color }, castlingRook.from);
         }
         if (capturedPiece) game.put({ type: capturedPiece.type, color: capturedPiece.color }, capturedSquare);
+        for (const extra of extraCaptures) game.put(extra.piece, extra.square);
         if (movingPiece) game.put({ type: movingPiece.type, color: movingPiece.color }, candidate.from);
         if (safe) {
           legal.push(candidate);

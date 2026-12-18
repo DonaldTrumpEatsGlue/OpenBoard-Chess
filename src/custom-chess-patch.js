@@ -140,6 +140,11 @@ export function patchChessSource(source) {
         for (var distance = 1; distance <= limit; distance++) {
           var target = from + custom_vector_offset(vector, board[from].color, definition, distance, part.movementType)
           if (target & 0x88) break
+          if (part.multiCapture === true && part.movementType === 'slide') {
+            if (board[target] != null && board[target].color === board[from].color) break
+            if (target === to) return true
+            continue
+          }
           if (target === to) return true
           if (board[target] != null && !part.jump && !definition.jump && part.movementType !== 'leap') break
         }
@@ -163,6 +168,55 @@ export function patchChessSource(source) {
           && ((us === WHITE && rank(i) === RANK_2) || (us === BLACK && rank(i) === RANK_7))
         for (var partIndex = 0; partIndex < customParts.length; partIndex++) {
           var part = customParts[partIndex]
+          if (part.multiCapture === true && part.movementType === 'slide') {
+            for (var mcVectorIndex = 0; mcVectorIndex < part.vectors.length; mcVectorIndex++) {
+              var mcVector = part.vectors[mcVectorIndex]
+              var mcMode = custom_vector_mode(definition, mcVector)
+              if (mcMode === 'attack') continue
+              var mcCaptured = []
+              for (var mcDistance = 1; mcDistance <= part.range; mcDistance++) {
+                var mcTarget = i + custom_vector_offset(mcVector, us, definition, mcDistance, 'slide')
+                if (mcTarget & 0x88) break
+                var mcOccupant = board[mcTarget]
+                if (mcOccupant == null) {
+                  if ((mcMode === 'both' || mcMode === 'move') && !destinations[mcTarget]) {
+                    var mcEmptyStart = moves.length
+                    add_move(board, moves, i, mcTarget, BITS.NORMAL)
+                    if (mcCaptured.length) {
+                      for (var mcEmpty = mcEmptyStart; mcEmpty < moves.length; mcEmpty++) {
+                        moves[mcEmpty].multiCaptures = mcCaptured.map(function(entry) { return entry.square })
+                        moves[mcEmpty].multiCapturedTypes = mcCaptured.map(function(entry) { return entry.type })
+                        moves[mcEmpty].captured = mcCaptured[mcCaptured.length - 1].type
+                      }
+                    }
+                    destinations[mcTarget] = true
+                  }
+                  continue
+                }
+                if (mcOccupant.color === us) break
+                if (mcOccupant.type === KING) {
+                  if ((mcMode === 'both' || mcMode === 'capture') && !destinations[mcTarget]) {
+                    add_move(board, moves, i, mcTarget, BITS.CAPTURE)
+                    destinations[mcTarget] = true
+                  }
+                  break
+                }
+                if ((mcMode === 'both' || mcMode === 'capture') && !destinations[mcTarget]) {
+                  var mcCaptureStart = moves.length
+                  add_move(board, moves, i, mcTarget, BITS.CAPTURE)
+                  if (mcCaptured.length) {
+                    for (var mcTake = mcCaptureStart; mcTake < moves.length; mcTake++) {
+                      moves[mcTake].multiCaptures = mcCaptured.map(function(entry) { return entry.square })
+                      moves[mcTake].multiCapturedTypes = mcCaptured.map(function(entry) { return entry.type })
+                    }
+                  }
+                  destinations[mcTarget] = true
+                }
+                mcCaptured.push({ square: algebraic(mcTarget), type: mcOccupant.type })
+              }
+            }
+            continue
+          }
           for (var vectorIndex = 0; vectorIndex < part.vectors.length; vectorIndex++) {
             var vector = part.vectors[vectorIndex]
             var mode = custom_vector_mode(definition, vector)
@@ -353,6 +407,75 @@ export function patchChessSource(source) {
     '    clear: function() {\n      return clear()\n    },\n',
     '    clear: function() {\n      custom_movements = {}\n      return clear()\n    },\n',
     'custom movement clear',
+  );
+  patched = replaceOnce(
+    patched,
+    `      if (move.flags & (BITS.CAPTURE | BITS.EP_CAPTURE)) {
+        if (move.piece === PAWN) {`,
+    `      if ((move.flags & (BITS.CAPTURE | BITS.EP_CAPTURE))
+        || (move.multiCaptures && move.multiCaptures.length)) {
+        if (move.piece === PAWN) {`,
+    'multi-capture SAN',
+  );
+  patched = replaceOnce(
+    patched,
+    `    } else if (move.flags & (BITS.CAPTURE | BITS.EP_CAPTURE)) {
+      half_moves = 0`,
+    `    } else if ((move.flags & (BITS.CAPTURE | BITS.EP_CAPTURE))
+      || (move.multiCaptures && move.multiCaptures.length)) {
+      half_moves = 0`,
+    'multi-capture halfmove clock',
+  );
+  patched = replaceOnce(
+    patched,
+    `    board[move.to] = board[move.from]
+    board[move.from] = null
+`,
+    `    board[move.to] = board[move.from]
+    board[move.from] = null
+
+    /* if a multi-capture charge, remove the extra captured pieces */
+    if (move.multiCaptures && move.multiCaptures.length) {
+      for (var mcTakeIndex = 0; mcTakeIndex < move.multiCaptures.length; mcTakeIndex++) {
+        var mcTakeSquare = SQUARES[move.multiCaptures[mcTakeIndex]]
+        if (mcTakeSquare !== undefined && mcTakeSquare !== move.to) board[mcTakeSquare] = null
+      }
+    }
+`,
+    'multi-capture move application',
+  );
+  patched = replaceOnce(
+    patched,
+    `    board[move.from] = board[move.to]
+    board[move.from].type = move.piece // to undo any promotions
+    board[move.to] = null
+`,
+    `    board[move.from] = board[move.to]
+    board[move.from].type = move.piece // to undo any promotions
+    board[move.to] = null
+
+    /* restore pieces captured by a multi-capture charge */
+    if (move.multiCaptures && move.multiCaptures.length) {
+      for (var mcUndoIndex = 0; mcUndoIndex < move.multiCaptures.length; mcUndoIndex++) {
+        var mcUndoSquare = SQUARES[move.multiCaptures[mcUndoIndex]]
+        if (mcUndoSquare !== undefined && mcUndoSquare !== move.to) {
+          board[mcUndoSquare] = { type: move.multiCapturedTypes[mcUndoIndex], color: them }
+        }
+      }
+    }
+`,
+    'multi-capture undo',
+  );
+  patched = replaceOnce(
+    patched,
+    `    move.flags = flags
+
+    return move`,
+    `    if (move.multiCaptures && move.multiCaptures.length && flags.indexOf('c') < 0) flags += 'c'
+    move.flags = flags
+
+    return move`,
+    'multi-capture pretty flags',
   );
   return patched;
 }

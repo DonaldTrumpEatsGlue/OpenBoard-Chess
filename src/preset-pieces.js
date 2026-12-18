@@ -14,7 +14,9 @@
     vector(1, -3), vector(3, -1), vector(-1, -3), vector(-3, -1),
   ];
   const image = (side, slug) => `./pieces/${side === 'white' ? 'White' : 'Black'}/${side}-${slug}.png?v=3`;
-  const part = (movementType, vectors, range = 1, jump = false) => ({ movementType, vectors, range, jump });
+  const part = (movementType, vectors, range = 1, jump = false, multiCapture = false) => ({
+    movementType, vectors, range, jump, ...(multiCapture ? { multiCapture: true } : {}),
+  });
   const shot = (type, range, directions, options = {}) => ({
     enabled: true,
     type,
@@ -147,11 +149,11 @@
     },
     {
       slug: 'ram', name: 'Ram', symbol: 'R', replaces: 'r',
-      description: 'Charges forward any distance in a straight line and passes over every piece in its path. It can also step one square to the side or backwards, and capture on the forward diagonals.',
-      movement: 'Forward charge through pieces, sideways and backward steps, diagonal capture', ability: 'Jumping forward slider with short side and rear steps',
+      description: 'Charges forward in a straight line of up to seven squares. It captures every enemy piece on the squares it passes and lands on any empty square or enemy beyond them, like a double jump in checkers. Friendly pieces stop the charge. It can also step one square to the side or backwards, and capture on the forward diagonals.',
+      movement: 'Forward charge that captures every enemy in its line, sideways and backward steps, diagonal capture', ability: 'Checkers-style multi-capture charge, short side and rear steps',
       movementType: 'compound', vectors: [], mirror: true,
       parts: [
-        part('slide', [vector(0, 1)], 7, true),
+        part('slide', [vector(0, 1)], 7, true, true),
         part('step', [vector(-1, 0), vector(1, 0), vector(0, -1)], 1),
         part('step', [vector(-1, 1, 'capture'), vector(1, 1, 'capture')], 1),
       ],
