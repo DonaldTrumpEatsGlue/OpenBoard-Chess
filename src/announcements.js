@@ -9,6 +9,7 @@ window.OpenboardAnnouncements = [
       'The cats now speak in a speech bubble next to their portrait. You can no longer type messages to them.',
       'The cats now have 100 more lines. They speak at the start of a game, while thinking, after moves, captures and checks, and at the end of the game.',
       'Each cat still has its own voice. The chat box and quick buttons are gone.',
+      'The speech bubble, personality card, and opponent text now use larger text that scales with the screen.',
     ],
   },
   {
