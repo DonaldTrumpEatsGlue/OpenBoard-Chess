@@ -2,6 +2,17 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-18-no-bot-elo-labels',
+    date: 'December 18, 2026',
+    title: 'Choose your opponent from the Browse all opponents button',
+    changes: [
+      'The opponent drop-down on the play screen is gone. Use the Browse all opponents button to pick your opponent.',
+      'Bot names no longer show estimated Elo numbers. The opponent card and the opponent row now show the bot play style.',
+      'The practice opponent list and the bot directory no longer show Elo numbers.',
+      'This makes room for personality bots, starting with the cat bots in the first wave.',
+    ],
+  },
+  {
     id: '2026-12-17-bot-reads-chaos-abilities',
     date: 'December 17, 2026',
     title: 'The bot now reads Chaos abilities and defends harder against the Slippery Serpent',

@@ -77,25 +77,22 @@
               <p class="eyebrow">PLAY THE COMPUTER</p>
               <h1>Choose your opponent.</h1>
             </div>
-            <label class="difficulty-control">
-                <span>Computer opponent · estimated Elo</span>
-              <select id="difficulty" aria-label="AI difficulty">
-                <option value="pip">Pip · Beginner · ≈250 Elo</option>
-                <option value="juniper">Juniper · Beginner · ≈400 Elo</option>
-                <option value="scout">Scout · Casual · ≈600 Elo</option>
-                <option value="moss">Moss · Casual · ≈800 Elo</option>
-                <option value="sage" selected>Sage · Intermediate · ≈1,000 Elo</option>
-                <option value="ember">Ember · Intermediate · ≈1,200 Elo</option>
-                <option value="rook">Rook · Advanced · ≈1,400 Elo</option>
-                <option value="lyra">Lyra · Advanced · ≈1,600 Elo</option>
-                <option value="vale">Vale · Expert · ≈1,800 Elo</option>
-                <option value="atlas">Atlas · Expert · ≈2,000 Elo</option>
-                <option value="nyx">Nyx · Master · ≈2,200 Elo</option>
-                <option value="sol">Sol · Master · ≈2,400 Elo</option>
-                <option value="quartz">Quartz · Elite · ≈2,600 Elo</option>
-                <option value="max">MAX ENGINE · Unrestricted · ≈3,200+ Elo</option>
-              </select>
-            </label>
+            <select id="difficulty" aria-label="AI difficulty" hidden>
+              <option value="pip">Pip · Beginner</option>
+              <option value="juniper">Juniper · Beginner</option>
+              <option value="scout">Scout · Casual</option>
+              <option value="moss">Moss · Casual</option>
+              <option value="sage" selected>Sage · Intermediate</option>
+              <option value="ember">Ember · Intermediate</option>
+              <option value="rook">Rook · Advanced</option>
+              <option value="lyra">Lyra · Advanced</option>
+              <option value="vale">Vale · Expert</option>
+              <option value="atlas">Atlas · Expert</option>
+              <option value="nyx">Nyx · Master</option>
+              <option value="sol">Sol · Master</option>
+              <option value="quartz">Quartz · Elite</option>
+              <option value="max">MAX ENGINE · Unrestricted</option>
+            </select>
           </div>
 
           <div class="match-settings" aria-label="Game settings">
@@ -106,7 +103,7 @@
             <label><span>Pieces</span><select id="piece-set" aria-label="Choose a chess piece design"><option value="supplied" selected>Openboard pieces</option></select></label>
             <label><span>Interface</span><select id="interface-theme" aria-label="Choose interface theme"><option value="dark">Night</option><option value="light">Day</option></select></label>
           </div>
-          <button class="browse-bots-button" id="browse-bots" type="button"><span>Browse all opponents</span><span>63 original bots · beginner to mythic ↗</span></button>
+          <button class="browse-bots-button" id="browse-bots" type="button"><span>Browse all opponents</span><span>Pick your opponent · beginner to mythic ↗</span></button>
           <button class="browse-bots-button" id="online-open" type="button"><span>Play online</span><span>Create a lobby or join a public game ↗</span></button>
           <button class="browse-bots-button" id="piece-studio-open" type="button"><span>Custom Piece Studio</span><span>Design, save, and test movement patterns ↗</span></button>
           <button class="browse-bots-button custom-rules-button" id="position-editor-open" type="button"><span>Customize Board</span><span>Build and save a starting position ↗</span></button>
@@ -115,7 +112,7 @@
 
           <div class="player-row opponent-row">
             <div class="avatar computer-avatar" aria-hidden="true">✦</div>
-            <div class="player-details"><strong id="opponent-name">Sage</strong><span id="opponent-description">A measured player who develops carefully and prefers sound trades.</span><span id="opponent-strength">≈1,000 estimated Openboard Elo</span><span class="captured-pieces" id="opponent-captured-pieces" aria-label="Pieces captured by your opponent" hidden></span></div>
+            <div class="player-details"><strong id="opponent-name">Sage</strong><span id="opponent-description">A measured player who develops carefully and prefers sound trades.</span><span id="opponent-strength">Positional style</span><span class="captured-pieces" id="opponent-captured-pieces" aria-label="Pieces captured by your opponent" hidden></span></div>
             <div class="player-tag" id="opponent-color-tag">BLACK</div>
             <time class="clock" id="opponent-clock" hidden>05:00</time>
           </div>
@@ -184,7 +181,7 @@
             <div class="opponent-card-top"><span class="bot-avatar" id="bot-avatar">S</span><span class="bot-difficulty" id="bot-difficulty">INTERMEDIATE</span></div>
             <h3 id="bot-profile-name">Sage</h3>
             <p id="bot-profile-description">A measured player who develops carefully and prefers sound trades.</p>
-            <div class="bot-rating"><span>ESTIMATED OPENBOARD ELO</span><strong id="bot-profile-rating">≈1,000 estimated Openboard Elo</strong></div>
+            <div class="bot-rating"><span>PLAY STYLE</span><strong id="bot-profile-rating">Positional style</strong></div>
           </div>
 
           <section class="moves-section">
@@ -1002,7 +999,7 @@
         <button class="directory-close" id="close-display-settings" type="button" aria-label="Close display settings">×</button>
       </div>
       <div class="sound-settings-controls">
-        <label class="rule-toggle"><input type="checkbox" id="show-opponent-card" checked /><span><strong>Opponent card</strong><small>Hides the bot name, difficulty, and estimated Elo card.</small></span></label>
+        <label class="rule-toggle"><input type="checkbox" id="show-opponent-card" checked /><span><strong>Opponent card</strong><small>Hides the bot name, difficulty, and play style card.</small></span></label>
         <label class="rule-toggle"><input type="checkbox" id="show-move-list" checked /><span><strong>Move list</strong><small>Hides the move history beside the board.</small></span></label>
         <label class="rule-toggle"><input type="checkbox" id="show-opening-insights" checked /><span><strong>Opening &amp; move notes</strong><small>Hides the opening name and quick move feedback card.</small></span></label>
         <label class="rule-toggle"><input type="checkbox" id="show-panel-footer" checked /><span><strong>Info footer</strong><small>Hides the privacy note, engine note, and sound controls.</small></span></label>
@@ -1065,7 +1062,7 @@
     <script defer src="./src/profile-utils.js?v=1"></script>
     <script defer src="./src/position-setup.js?v=1"></script>
     <script defer src="./src/premove-moves.js?v=3"></script>
-    <script defer src="./src/announcements.js?v=37"></script>
-    <script defer src="./src/main.js?v=149"></script>
+    <script defer src="./src/announcements.js?v=38"></script>
+    <script defer src="./src/main.js?v=150"></script>
   </body>
 </html>

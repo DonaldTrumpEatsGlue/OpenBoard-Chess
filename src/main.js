@@ -93,25 +93,25 @@ advancedBotNames.forEach((name, index) => {
     variety: index > 35 ? 1 : index > 18 ? 2 : 3,
     difficulty,
     style,
-    description: `${difficulty[0]}${difficulty.slice(1).toLowerCase()} challenge profile with an estimated ${elo} Openboard Elo and a ${style} style.`,
+    description: `${difficulty[0]}${difficulty.slice(1).toLowerCase()} challenge profile with a ${style} style.`,
   };
 });
 for (const [id, bot] of Object.entries(bots)) {
   if ([...difficultySelect.options].some((option) => option.value === id)) continue;
   const option = document.createElement('option');
   option.value = id;
-  option.textContent = `${bot.name} · ${bot.difficulty} · ${botEloLabel(bot)}`;
+  option.textContent = `${bot.name} · ${bot.difficulty}`;
   difficultySelect.append(option);
 }
 const practiceBotOptions = [
-  { id: 'pip', label: 'Gentle · Pip · ≈250 Elo' },
-  { id: 'juniper', label: 'Easy · Juniper · ≈400 Elo' },
-  { id: 'scout', label: 'Casual · Scout · ≈600 Elo' },
-  { id: 'sage', label: 'Intermediate · Sage · ≈1,000 Elo' },
-  { id: 'rook', label: 'Advanced · Rook · ≈1,400 Elo' },
-  { id: 'vale', label: 'Expert · Vale · ≈1,800 Elo' },
-  { id: 'quartz', label: 'Elite · Quartz · ≈2,600 Elo' },
-  { id: 'max', label: 'Maximum · MAX ENGINE · ≈3,200+ Elo' },
+  { id: 'pip', label: 'Gentle · Pip' },
+  { id: 'juniper', label: 'Easy · Juniper' },
+  { id: 'scout', label: 'Casual · Scout' },
+  { id: 'sage', label: 'Intermediate · Sage' },
+  { id: 'rook', label: 'Advanced · Rook' },
+  { id: 'vale', label: 'Expert · Vale' },
+  { id: 'quartz', label: 'Elite · Quartz' },
+  { id: 'max', label: 'Maximum · MAX ENGINE' },
 ];
 const practiceBotSelect = document.querySelector('#practice-bot');
 for (const option of practiceBotOptions) {
@@ -135,15 +135,10 @@ const stockfishSkillByDifficulty = {
 function stockfishSkillLevel(bot) {
   return stockfishSkillByDifficulty[bot.difficulty] ?? 10;
 }
-function botEloLabel(bot) {
-  return bot.unrestricted
-    ? '≈3,200+ estimated Openboard Elo'
-    : `≈${bot.elo.toLocaleString('en-US')} estimated Openboard Elo`;
-}
 function botStrengthLabel(bot) {
-  return bot.unrestricted
-    ? `${botEloLabel(bot)} · varies by device/search time`
-    : botEloLabel(bot);
+  if (bot.unrestricted) return 'Full engine strength · varies by device/search time';
+  const style = String(bot.style || 'casual');
+  return `${style[0].toUpperCase()}${style.slice(1)} style`;
 }
 const botOpeningMemoryStorageKey = 'openboard-bot-openings-v1';
 const botOpeningMemory = (() => {
