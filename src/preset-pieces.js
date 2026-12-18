@@ -149,13 +149,11 @@
     },
     {
       slug: 'ram', name: 'Ram', symbol: 'R', replaces: 'r',
-      description: 'Charges forward in a straight line of up to seven squares. It captures every enemy piece on the squares it passes and lands on any empty square or enemy beyond them, like a double jump in checkers. Friendly pieces stop the charge. It can also step one square to the side or backwards, and capture on the forward diagonals.',
-      movement: 'Forward charge that captures every enemy in its line, sideways and backward steps, diagonal capture', ability: 'Checkers-style multi-capture charge, short side and rear steps',
-      movementType: 'compound', vectors: [], mirror: true,
+      description: 'Rams in a straight line in any of eight directions, up to seven squares. It captures every enemy piece on the squares it passes and lands on any empty square or enemy beyond them, like a double jump in checkers. Friendly pieces stop the charge. A charge that captures nothing can only move one square.',
+      movement: 'One-square move in any direction, or a straight-line ram in any direction', ability: 'Checkers-style multi-capture ram in all eight directions',
+      movementType: 'compound', vectors: [],
       parts: [
-        part('slide', [vector(0, 1)], 7, true, true),
-        part('step', [vector(-1, 0), vector(1, 0), vector(0, -1)], 1),
-        part('step', [vector(-1, 1, 'capture'), vector(1, 1, 'capture')], 1),
+        part('slide', all8, 7, true, true),
       ],
     },
     {

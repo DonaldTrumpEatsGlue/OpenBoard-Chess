@@ -1,5 +1,5 @@
 importScripts('../vendor/chess.js');
-importScripts('./large-board-chess.js?v=5');
+importScripts('./large-board-chess.js?v=6');
 
 const pieceValues = { p: 100, n: 320, b: 335, r: 500, q: 900, k: 0 };
 let game;

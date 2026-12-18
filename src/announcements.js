@@ -2,6 +2,17 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-18-ram-any-line-one-step',
+    date: 'December 18, 2026',
+    title: 'Ram rams in any direction and moves one square',
+    changes: [
+      'The Ram now rams in a straight line in any of eight directions, not only forward.',
+      'It still captures every enemy piece in its line, like a multi-jump in checkers.',
+      'Its normal move is now only one square. A charge only goes far when it captures a piece.',
+      'Chaos Chess starts a fresh board so the Ram gets its new rules there.',
+    ],
+  },
+  {
     id: '2026-12-18-ram-multi-capture',
     date: 'December 18, 2026',
     title: 'Ram now captures several pieces in one charge',

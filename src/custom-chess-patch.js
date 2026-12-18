@@ -179,7 +179,8 @@ export function patchChessSource(source) {
                 if (mcTarget & 0x88) break
                 var mcOccupant = board[mcTarget]
                 if (mcOccupant == null) {
-                  if ((mcMode === 'both' || mcMode === 'move') && !destinations[mcTarget]) {
+                  if ((mcMode === 'both' || mcMode === 'move') && !destinations[mcTarget]
+                    && (mcDistance === 1 || mcCaptured.length)) {
                     var mcEmptyStart = moves.length
                     add_move(board, moves, i, mcTarget, BITS.NORMAL)
                     if (mcCaptured.length) {

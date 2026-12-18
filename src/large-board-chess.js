@@ -266,7 +266,7 @@
                 continue;
               }
               if (!target) {
-                if (isMove && (!capturesOnly || captures.length)) {
+                if (isMove && (!capturesOnly || captures.length) && (distance === 1 || captures.length)) {
                   destinations.set(`${row},${col}`, this.makeMove(from, row, col, piece, null, '', captures));
                 }
                 continue;

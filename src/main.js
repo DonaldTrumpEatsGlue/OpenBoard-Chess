@@ -4862,7 +4862,7 @@ function applyFallbackMove(bot, token) {
   if (activeBoardSize >= 8) {
     let worker;
     try {
-      worker = new Worker(new URL('./src/variant-engine-worker.js?v=3', document.baseURI));
+      worker = new Worker(new URL('./src/variant-engine-worker.js?v=4', document.baseURI));
       activeWorker = worker;
     } catch (error) {
       console.error('The local engine could not start:', error);
@@ -11771,7 +11771,7 @@ function setChessTypeState(state) {
   }
 }
 
-  const chaosArmyVersion = 18;
+  const chaosArmyVersion = 19;
 const chaosArmySize = 18;
 const chaosArmyStandardRank = ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'];
 const chaosArmyPawnRank = 6;
