@@ -2,6 +2,18 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-18-ram-buff-projectile-check',
+    date: 'December 18, 2026',
+    title: 'Ram is stronger, and projectiles obey check',
+    changes: [
+      'The Ram now charges forward any distance in a straight line and passes over every piece in its path.',
+      'The Ram can also step one square to the side or backwards. It still captures on the forward diagonals.',
+      'You can no longer fire a projectile while your king is in check, unless the shot stops the check.',
+      'The fire line only shows legal targets. If you are in check, unsafe targets are hidden.',
+      'Chaos Chess starts a fresh board so the Ram gets its new moves there.',
+    ],
+  },
+  {
     id: '2026-12-18-cat-dialog-fixes',
     date: 'December 18, 2026',
     title: 'Cat talk has rewind lines and no more repeated lines',

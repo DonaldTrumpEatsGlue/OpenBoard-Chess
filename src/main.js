@@ -2349,7 +2349,7 @@ function renderBoard() {
       if (!tutorialDemoGame && !reviewing && fireMode && piece && piece.color === fireColor && pieceHasProjectile(square)) button.classList.add('fire-ready');
       if (!tutorialDemoGame && !reviewing && fireMode && selectedSquare === square) button.classList.add('fire-source');
       if (!tutorialDemoGame && !reviewing && fireMode && selectedSquare
-        && projectileTargetSquares(selectedSquare).has(square)) button.classList.add('projectile-target');
+        && legalProjectileTargets(selectedSquare).has(square)) button.classList.add('projectile-target');
       if (premoveShot?.from === square || premoveQueue.some((move) => move.from === square)) button.classList.add('premove-from');
       if (premoveShot?.to === square || premoveQueue.some((move) => move.to === square)) button.classList.add('premove-to');
       if (currentCheck && checkedKingSquares.includes(square)) button.classList.add('in-check');
@@ -2892,8 +2892,31 @@ function projectileShotIsSafe(from, to) {
   if (!shooter) return false;
   const victim = game.remove(to);
   if (!victim) return false;
+  const crushed = [];
+  if (pieceHasCrush(from)) {
+    for (const neighbor of orthogonalNeighbors(to)) {
+      const target = game.get(neighbor);
+      if (!target || target.color === shooter.color || target.type === 'k') continue;
+      game.remove(neighbor);
+      crushed.push({ square: neighbor, piece: target });
+    }
+  }
   const safe = !variantIsInCheck(shooter.color);
+  for (const entry of crushed) {
+    if (!game.get(entry.square)) game.put(entry.piece, entry.square);
+  }
   game.put(victim, to);
+  return safe;
+}
+
+function legalProjectileTargets(square) {
+  const targets = projectileTargetSquares(square);
+  const piece = game.get(square);
+  if (!piece || piece.color !== game.turn()) return targets;
+  const safe = new Set();
+  for (const target of targets) {
+    if (projectileShotIsSafe(square, target)) safe.add(target);
+  }
   return safe;
 }
 
@@ -2906,6 +2929,7 @@ function legalProjectileShots(color = game.turn()) {
     for (const target of projectileTargetSquares(square)) {
       const victim = game.get(target);
       if (!victim || victim.color === color) continue;
+      if (!projectileShotIsSafe(square, target)) continue;
       shots.push({ from: square, to: target, piece: piece.type, captured: victim.type, shot: true });
     }
   }
@@ -3105,6 +3129,10 @@ function fireProjectile(from, to) {
   const victim = game.get(to);
   const shooter = game.get(from);
   if (!victim || !shooter || shooter.color !== game.turn() || victim.color === shooter.color) return false;
+  if (!projectileShotIsSafe(from, to)) {
+    gameMessage.textContent = 'You are in check. That shot does not stop the check. Move your king, block the attack, or capture the attacker.';
+    return false;
+  }
   const projectileType = pieceProjectileConfig(from)?.type ?? 'bolt';
   const shotQuality = analyzeShotQuality(from, to);
   const shotResult = performProjectileShot(from, to);
@@ -3947,7 +3975,7 @@ function onSquareClick(square) {
       const selection = game.get(square);
       if (selection?.color === fireTurnColor && pieceHasProjectile(square)) {
         selectedSquare = square;
-        legalTargets = [...projectileTargetSquares(square)];
+        legalTargets = [...legalProjectileTargets(square)];
         gameMessage.textContent = 'Dots show the firing line. Choose a highlighted enemy piece to fire at, or click the piece again to cancel.';
         renderBoard();
         return;
@@ -3965,7 +3993,7 @@ function onSquareClick(square) {
     }
     if (projectileTargetSquares(shooter).has(square)) {
       if (premoving) queuePremoveShot(shooter, square);
-      else fireProjectile(shooter, square);
+      else if (!fireProjectile(shooter, square)) renderBoard();
       return;
     }
     const candidate = game.get(square);
@@ -11707,7 +11735,7 @@ function setChessTypeState(state) {
   }
 }
 
-const chaosArmyVersion = 15;
+  const chaosArmyVersion = 16;
 const chaosArmySize = 18;
 const chaosArmyStandardRank = ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'];
 const chaosArmyPawnRank = 6;
