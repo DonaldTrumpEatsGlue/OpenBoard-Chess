@@ -2,6 +2,17 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-18-archer-buff',
+    date: 'December 18, 2026',
+    title: 'Archer moves better and shoots farther',
+    changes: [
+      'The Archer now steps one square in any direction, like a king.',
+      'The Archer can also slide two squares along diagonals.',
+      'The Archer arrow now reaches up to four squares in any direction, up from three.',
+      'Chaos Chess starts a fresh board so the Archer gets its new moves there.',
+    ],
+  },
+  {
     id: '2026-12-18-ram-buff-projectile-check',
     date: 'December 18, 2026',
     title: 'Ram is stronger, and projectiles obey check',

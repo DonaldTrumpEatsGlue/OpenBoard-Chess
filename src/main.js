@@ -11735,7 +11735,7 @@ function setChessTypeState(state) {
   }
 }
 
-  const chaosArmyVersion = 16;
+  const chaosArmyVersion = 17;
 const chaosArmySize = 18;
 const chaosArmyStandardRank = ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'];
 const chaosArmyPawnRank = 6;

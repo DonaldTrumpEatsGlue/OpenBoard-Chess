@@ -265,10 +265,11 @@
     },
     {
       slug: 'archer', name: 'Archer', symbol: 'A', replaces: 'n',
-      description: 'Steps forward and looses an arrow up to three squares in any direction.',
-      movement: 'Forward step', ability: 'Arrow projectile, 3 squares, all directions',
-      vectors: [vector(0, 1)], movementType: 'step', range: 1, mirror: true,
-      projectile: shot('arrow', 3, 'all'),
+      description: 'Steps one square in any direction, slides two squares along diagonals, and looses an arrow up to four squares in any direction.',
+      movement: 'King step plus short diagonal slide', ability: 'Compound king and short bishop; arrow projectile, 4 squares, all directions',
+      movementType: 'compound', vectors: [],
+      parts: [part('step', all8, 1), part('slide', diag, 2)],
+      projectile: shot('arrow', 4, 'all'),
     },
     {
       slug: 'jester', name: 'Jester', symbol: 'J', replaces: 'n',
