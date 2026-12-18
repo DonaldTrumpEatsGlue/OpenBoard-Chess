@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#17231f" />
     <meta name="description" content="A free, original chess game with a built-in local AI opponent." />
     <title>Openboard — Play Chess</title>
-    <link rel="stylesheet" href="./src/style.css?v=83" />
+    <link rel="stylesheet" href="./src/style.css?v=84" />
   </head>
   <body>
     <div id="app">
@@ -192,21 +192,6 @@
               <img id="cat-bot-reaction-image" src="./assets/cat-opponents/cat-reaction-loop.gif" alt="" loading="lazy" />
               <p id="cat-bot-dialogue-text"></p>
             </div>
-            <section class="cat-chat-panel" id="cat-chat-panel" aria-label="Chat with your cat opponent" hidden>
-              <div class="cat-chat-heading"><strong id="cat-chat-title">Chat with your opponent</strong><span>LOCAL CHARACTER CHAT</span></div>
-              <div class="cat-chat-log" id="cat-chat-log" role="log" aria-live="polite" aria-relevant="additions"></div>
-              <div class="cat-chat-prompts" aria-label="Quick messages">
-                <button type="button" data-cat-chat-prompt="Nice move!">Nice move</button>
-                <button type="button" data-cat-chat-prompt="Do you think I can win?">Can I win?</button>
-                <button type="button" data-cat-chat-prompt="Would you like a rematch?">Rematch?</button>
-              </div>
-              <form class="cat-chat-form" id="cat-chat-form">
-                <label class="sr-only" for="cat-chat-input">Message your cat opponent</label>
-                <input id="cat-chat-input" name="message" type="text" maxlength="160" autocomplete="off" placeholder="Say something to your opponent…" />
-                <button type="submit" class="secondary-button">Send</button>
-              </form>
-              <small class="cat-chat-note">Character dialogue is local and scripted; it does not affect legal moves.</small>
-            </section>
             <div class="bot-rating"><span>PLAY STYLE</span><strong id="bot-profile-rating">Positional style</strong></div>
           </div>
 
@@ -1089,7 +1074,7 @@
     <script defer src="./src/position-setup.js?v=1"></script>
     <script defer src="./src/premove-moves.js?v=3"></script>
     <script defer src="./src/visual-themes.js?v=1"></script>
-    <script defer src="./src/announcements.js?v=40"></script>
-    <script defer src="./src/main.js?v=153"></script>
+    <script defer src="./src/announcements.js?v=41"></script>
+    <script defer src="./src/main.js?v=154"></script>
   </body>
 </html>

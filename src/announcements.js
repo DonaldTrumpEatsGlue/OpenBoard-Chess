@@ -2,12 +2,22 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-18-cat-speech-bubbles',
+    date: 'December 18, 2026',
+    title: 'Cats now talk in speech bubbles and have 100 new lines',
+    changes: [
+      'The cats now speak in a speech bubble next to their portrait. You can no longer type messages to them.',
+      'The cats now have 100 more lines. They speak at the start of a game, while thinking, after moves, captures and checks, and at the end of the game.',
+      'Each cat still has its own voice. The chat box and quick buttons are gone.',
+    ],
+  },
+  {
     id: '2026-12-18-cat-personalities',
     date: 'December 18, 2026',
     title: 'Nine cat personalities now play and talk',
     changes: [
       'Find the cats in Browse all opponents. Use the Cat personalities filter to see all nine.',
-      'Each cat has its own portrait, playing style, and voice. You can chat with your cat during a game.',
+      'Each cat has its own portrait, playing style, and voice. Each cat speaks during a game.',
       'The cats react to moves, captures, checks, and the game result. Their chat is local and does not change the chess rules.',
       'Morrow is a mystery cat. The card shows a rating of 1, but she plays at full engine strength.',
       'All nine cats also show in the guided practice opponent list.',
