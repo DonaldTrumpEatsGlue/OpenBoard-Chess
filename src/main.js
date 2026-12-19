@@ -13356,7 +13356,7 @@ function setChessTypeState(state) {
   }
 }
 
-const chessWarsArmyVersion = 21;
+const chessWarsArmyVersion = 22;
 const chaosArmySize = 18;
 // The full Chess Wars preset roster. It stays in every mode's rules so custom
 // rules, pawn promotion, saved variants, and online rooms keep working.
@@ -13375,32 +13375,32 @@ const chessWarsModes = [
   {
     id: 'war-skirmish', key: 'skirmish', name: 'Skirmish', difficulty: 'Intermediate', pace: '',
     boardSize: 10, piecesPerSide: 26, castling: 'KQkq',
-    customCount: 8, customRankSizes: [8], pawnCount: 10,
-    description: 'Intermediate 10×10 battle. The original back rank, 8 custom pieces, and a full 10-pawn line give 26 pieces per side, 52 in total.',
+    customCount: 8, pawnCount: 10,
+    description: 'Intermediate 10×10 battle. The original back rank, 8 custom pieces in one full row, a deployment gap, and a full 10-pawn line give 26 pieces per side, 52 in total.',
   },
   {
     id: 'war-vanguard', key: 'vanguard', name: 'Vanguard', difficulty: 'Tactical', pace: '',
     boardSize: 12, piecesPerSide: 32, castling: 'KQkq',
-    customCount: 12, customRankSizes: [8, 4], pawnCount: 12,
-    description: 'Tactical 12×12 battle. The original back rank, 12 custom pieces across two ranks, and a full 12-pawn line give 32 pieces per side, 64 in total.',
+    customCount: 12, pawnCount: 12,
+    description: 'Tactical 12×12 battle. The original back rank, 12 custom pieces in one full row, a deployment gap, and a full 12-pawn line give 32 pieces per side, 64 in total.',
   },
   {
     id: 'war-battalion', key: 'battalion', name: 'Battalion', difficulty: 'Strategic', pace: '',
     boardSize: 14, piecesPerSide: 38, castling: 'KQkq',
-    customCount: 16, customRankSizes: [8, 8], pawnCount: 14,
-    description: 'Strategic 14×14 battle. The original back rank, 16 custom pieces across two ranks, and a full 14-pawn line give 38 pieces per side, 76 in total.',
+    customCount: 16, pawnCount: 14,
+    description: 'Strategic 14×14 battle. The original back rank, 16 custom pieces in rows of 14 and 2 centered, a deployment gap, and a full 14-pawn line give 38 pieces per side, 76 in total.',
   },
   {
     id: 'war-siege', key: 'siege', name: 'Siege', difficulty: 'Heavy', pace: '',
     boardSize: 16, piecesPerSide: 48, castling: 'KQkq',
-    customCount: 24, customRankSizes: [8, 8, 8], pawnCount: 16,
-    description: 'Heavy 16×16 battle. The original back rank, 24 custom pieces across three ranks, and a full 16-pawn line give 48 pieces per side, 96 in total.',
+    customCount: 24, pawnCount: 16,
+    description: 'Heavy 16×16 battle. The original back rank, 24 custom pieces in rows of 16 and 8 centered, a deployment gap, and a full 16-pawn line give 48 pieces per side, 96 in total.',
   },
   {
     id: 'war-conquest', key: 'conquest', name: 'Conquest', difficulty: 'Flagship', pace: 'Max',
-    boardSize: 18, piecesPerSide: 68, castling: 'KQkq',
-    customCount: 42, customRankSizes: [8, 8, 8, 8, 10], pawnCount: 18,
-    description: 'Flagship 18×18 battle. The original back rank, all 42 unique custom pieces across five ranks, and a full 18-pawn line give 68 pieces per side, 136 in total.',
+    boardSize: 18, piecesPerSide: 74, castling: 'KQkq',
+    customCount: 48, pawnCount: 18, pawnRank: 8,
+    description: 'Flagship 18×18 battle. The original back rank, 48 special pieces in rows of 18, 18, and 12 centered, a clear deployment gap, and a full 18-pawn line give 74 pieces per side, 148 in total.',
   },
 ];
 const chessWarsModeById = new Map(chessWarsModes.map((mode) => [mode.id, mode]));
@@ -13431,6 +13431,153 @@ const chessTypeNames = {
   ...Object.fromEntries(chessWarsModes.map((mode) => [mode.id, `Chess Wars: ${mode.name}`])),
 };
 const chessWarsArmyCache = new Map();
+
+function chessWarsSpecialRosterForMode(mode) {
+  const count = Math.max(0, Number(mode?.customCount) || 0);
+  const base = chessWarsCustomRoster;
+  if (count <= base.length) return base.slice(0, count);
+  const roster = base.slice();
+  for (let index = 0; roster.length < count && base.length; index += 1) {
+    roster.push(base[index % base.length]);
+  }
+  return roster.slice(0, count);
+}
+
+// Reusable starting-formation generator. It accepts any board size, back rank,
+// special-piece roster, pawn count, and color. Special rows fill from left to
+// right; only the last partial row is centered.
+function buildChessWarsFormation({
+  boardWidth,
+  boardHeight = boardWidth,
+  backRank = chessWarsBackRank,
+  specialPieces = [],
+  pawnCount = boardWidth,
+  color = 'w',
+  pawnRank = null,
+  minimumGapRows = 1,
+}) {
+  const width = Number(boardWidth);
+  const height = Number(boardHeight);
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 8 || height < 8
+    || width !== height) throw new Error('Chess Wars formations need a square board of at least 8×8.');
+  if (!Array.isArray(backRank) || !backRank.length || backRank.length > width) {
+    throw new Error('The original back rank must fit on the board.');
+  }
+  if (Number(pawnCount) !== width) {
+    throw new Error('The pawn line must occupy every file.');
+  }
+  const specialRows = Math.ceil(specialPieces.length / width);
+  const lastSpecialRank = 1 + specialRows;
+  const gapRows = Math.max(1, Number(minimumGapRows) || 1);
+  const requiredPawnRank = lastSpecialRank + gapRows + 1;
+  const resolvedPawnRank = Math.max(requiredPawnRank, Number(pawnRank) || 0);
+  const blackPawnRank = height - resolvedPawnRank + 1;
+  if (resolvedPawnRank >= blackPawnRank - 1) {
+    throw new Error('The formation leaves no playable central area between the pawn lines.');
+  }
+  const placements = [];
+  const whiteSpecialRanks = [];
+  const backStart = Math.floor((width - backRank.length) / 2);
+  const place = (slug, whiteRank, column) => {
+    const rank = color === 'b' ? height - whiteRank + 1 : whiteRank;
+    if (rank < 1 || rank > height || column < 0 || column >= width) {
+      throw new Error('A formation piece is outside the board.');
+    }
+    placements.push({ slug, rank, whiteRank, column });
+  };
+  backRank.forEach((slug, index) => place(slug, 1, backStart + index));
+  const specialRowSizes = [];
+  for (let rowOffset = 0; rowOffset < specialRows; rowOffset += 1) {
+    const rowPieces = specialPieces.slice(rowOffset * width, (rowOffset + 1) * width);
+    if (!rowPieces.length) continue;
+    const whiteRank = 2 + rowOffset;
+    whiteSpecialRanks.push(whiteRank);
+    specialRowSizes.push(rowPieces.length);
+    const firstColumn = rowPieces.length === width ? 0 : Math.floor((width - rowPieces.length) / 2);
+    rowPieces.forEach((slug, index) => place(slug, whiteRank, firstColumn + index));
+  }
+  for (let column = 0; column < width; column += 1) place('p', resolvedPawnRank, column);
+  return {
+    boardWidth: width,
+    boardHeight: height,
+    color,
+    backRank: backRank.slice(),
+    specialRows,
+    specialRowSizes,
+    pawnCount: width,
+    pawnRank: resolvedPawnRank,
+    blackPawnRank,
+    specialRanks: {
+      w: whiteSpecialRanks.slice(),
+      b: whiteSpecialRanks.map((rank) => height - rank + 1),
+    },
+    placements,
+  };
+}
+
+function validateChessWarsFormation(cells, formation, mode) {
+  const size = cells.length;
+  const colorAt = (rank, column, color) => {
+    const row = size - rank;
+    return cells[row]?.[column] || null;
+  };
+  const flatCells = cells.flat();
+  if (flatCells.filter((piece) => piece?.color === 'w').length !== mode.piecesPerSide
+    || flatCells.filter((piece) => piece?.color === 'b').length !== mode.piecesPerSide) {
+    throw new Error(`${mode.name} has the wrong total army count.`);
+  }
+  for (const color of ['w', 'b']) {
+    const backRank = formation.backRank;
+    const start = Math.floor((size - backRank.length) / 2);
+    const backRankNumber = color === 'w' ? 1 : size;
+    for (let column = 0; column < size; column += 1) {
+      const expected = column >= start && column < start + backRank.length
+        ? backRank[column - start] : null;
+      const piece = colorAt(backRankNumber, column, color);
+      if (expected ? (piece?.type !== expected.toLowerCase() || piece.color !== color) : Boolean(piece)) {
+        throw new Error(`${mode.name} back rank is not centered or is missing pieces.`);
+      }
+    }
+    const pawnRank = color === 'w' ? formation.pawnRank : formation.blackPawnRank;
+    for (let column = 0; column < size; column += 1) {
+      const piece = colorAt(pawnRank, column, color);
+      if (piece?.type !== 'p' || piece.color !== color) {
+        throw new Error(`${mode.name} pawn line has a gap.`);
+      }
+    }
+    const specialRanks = formation.specialRanks[color];
+    specialRanks.forEach((rank, rowIndex) => {
+      const expectedCount = formation.specialRowSizes[rowIndex];
+      const first = Math.floor((size - expectedCount) / 2);
+      const full = expectedCount === size;
+      for (let column = 0; column < size; column += 1) {
+        const shouldHavePiece = full || (column >= first && column < first + expectedCount);
+        const piece = colorAt(rank, column, color);
+        if (Boolean(piece) !== shouldHavePiece) {
+          throw new Error(`${mode.name} special rows must be full, with only the final partial row centered.`);
+        }
+        if (piece && piece.color !== color) {
+          throw new Error(`${mode.name} has a piece on the wrong side.`);
+        }
+      }
+    });
+    const gapRanks = color === 'w'
+      ? Array.from({ length: Math.max(0, pawnRank - (2 + formation.specialRows)) }, (_, i) => 2 + formation.specialRows + i)
+      : Array.from({ length: Math.max(0, (size - 1 - formation.specialRows) - pawnRank) }, (_, i) => pawnRank + 1 + i);
+    for (const rank of gapRanks) {
+      const row = size - rank;
+      if (cells[row]?.some((piece) => piece?.color === color)) {
+        throw new Error(`${mode.name} must keep a clear deployment gap before the pawns.`);
+      }
+    }
+  }
+  for (let rank = formation.pawnRank + 1; rank < formation.blackPawnRank; rank += 1) {
+    const row = size - rank;
+    if (cells[row]?.some(Boolean)) {
+      throw new Error(`${mode.name} must start with an empty playable central area.`);
+    }
+  }
+}
 
 function chessWarsArmySetup(modeId = 'war-conquest') {
   const requestedMode = chessWarsModeById.get(normalizeChessTypeId(modeId))
@@ -13482,22 +13629,57 @@ function chessWarsArmySetup(modeId = 'war-conquest') {
       cells[blackRow][column] = { ...template, color: 'b' };
     });
   };
-  // Three-layer army: original back rank, custom ranks in front, then a full
-  // uninterrupted pawn line. Rows are mirrored for Black and White.
-  addRow(1, chessWarsBackRank);
-  let customIndex = 0;
-  requestedMode.customRankSizes.forEach((rankSize, rankOffset) => {
-    const slugs = chessWarsCustomRoster.slice(customIndex, customIndex + rankSize);
-    customIndex += rankSize;
-    addRow(2 + rankOffset, slugs);
+  // Reusable formation generator: pack special pieces into full rows from
+  // left to right, center only the final partial row, keep the back rank
+  // centered, add a deployment gap, then place one pawn on every file.
+  const specialPieces = chessWarsSpecialRosterForMode(requestedMode);
+  const formation = buildChessWarsFormation({
+    boardWidth: size,
+    boardHeight: size,
+    backRank: chessWarsBackRank,
+    specialPieces,
+    pawnCount: requestedMode.pawnCount,
+    pawnRank: requestedMode.pawnRank,
+    color: 'w',
   });
-  const pawnRank = 2 + requestedMode.customRankSizes.length;
-  addRow(pawnRank, Array(requestedMode.pawnCount).fill('p'));
+  const blackFormation = buildChessWarsFormation({
+    boardWidth: size,
+    boardHeight: size,
+    backRank: chessWarsBackRank,
+    specialPieces,
+    pawnCount: requestedMode.pawnCount,
+    pawnRank: requestedMode.pawnRank,
+    color: 'b',
+  });
+  for (const [color, placements] of [['w', formation.placements], ['b', blackFormation.placements]]) {
+    for (const placement of placements) {
+      const whiteRow = size - placement.rank;
+      const column = placement.column;
+      if (whiteRow < 0 || whiteRow >= size || column < 0 || column >= size) {
+        throw new Error(`${requestedMode.name} formation is outside the board.`);
+      }
+      if (cells[whiteRow][column]) {
+        throw new Error(`${requestedMode.name} formation has overlapping pieces.`);
+      }
+      const slug = placement.slug;
+      let template;
+      if (['p', 'n', 'b', 'r', 'q', 'k'].includes(slug)) {
+        template = { type: slug };
+      } else {
+        const definition = definitionFor(slug);
+        if (!definition) throw new Error(`${requestedMode.name} is missing custom piece ${slug}.`);
+        template = { type: definition.replaces, id: definition.id };
+      }
+      cells[whiteRow][column] = { ...template, color };
+    }
+  }
   const whiteCount = cells.flat().filter((cell) => cell?.color === 'w').length;
   const blackCount = cells.flat().filter((cell) => cell?.color === 'b').length;
   if (whiteCount !== requestedMode.piecesPerSide || blackCount !== requestedMode.piecesPerSide) {
     throw new Error(`${requestedMode.name} must start with ${requestedMode.piecesPerSide} pieces per side.`);
   }
+  validateChessWarsFormation(cells, formation, requestedMode);
+  const pawnRank = formation.pawnRank;
   const warPawnStartRows = { w: size - pawnRank, b: pawnRank - 1 };
   const rankRows = cells.map((row) => {
     let encoded = '';
@@ -13530,6 +13712,13 @@ function chessWarsArmySetup(modeId = 'war-conquest') {
       chaosVersion: chessWarsArmyVersion,
       warMode: requestedMode.id,
       warPawnStartRows,
+    },
+    formation: {
+      specialRows: formation.specialRows,
+      specialRowSizes: formation.specialRowSizes,
+      pawnRank: formation.pawnRank,
+      blackPawnRank: formation.blackPawnRank,
+      specialRanks: formation.specialRanks,
     },
   };
   chessWarsArmyCache.set(requestedMode.id, army);

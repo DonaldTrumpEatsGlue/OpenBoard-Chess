@@ -22,6 +22,7 @@
     "test:profile-utils": "node --test scripts/test-profile-utils.test.mjs",
     "test:online": "node --test server/test/*.test.js",
     "test:piece-styles": "node scripts/test-piece-styles.mjs",
+    "test:chess-wars-formations": "node scripts/verify-chess-wars-formations.mjs",
     "online-server": "node server/server.js",
     "desktop": "npm run build && electron .",
     "dist:win": "npm run build && electron-builder --win nsis"

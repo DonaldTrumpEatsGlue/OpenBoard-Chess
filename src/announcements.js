@@ -2,6 +2,18 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-19-chess-wars-packed-formations',
+    date: 'December 19, 2026',
+    title: 'Chess Wars automatic packed formations',
+    changes: [
+      'Chess Wars now packs special pieces into full horizontal rows from left to right. Only the final incomplete row is centered.',
+      'Every mode keeps a centered original back rank, a clear deployment gap, and one full uninterrupted pawn line across the board.',
+      'Skirmish has 8 special pieces in one row. Vanguard has 12 in one full row. Battalion has 16 in rows of 14 and 2 centered. Siege has 24 in rows of 16 and 8 centered.',
+      'Conquest has 48 special pieces in rows of 18, 18, and 12 centered on ranks 2–4, pawns on rank 8, and 74 pieces per side (148 total). Black mirrors the formation on ranks 15–18 with pawns on rank 11.',
+      'Saved positions and games in progress keep their current pieces. Only new matches use the new packed formations.',
+    ],
+  },
+  {
     id: '2026-12-19-chess-wars-three-layer-armies',
     date: 'December 19, 2026',
     title: 'Chess Wars three-layer armies and five modes',
