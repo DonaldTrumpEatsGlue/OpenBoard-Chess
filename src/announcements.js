@@ -2,6 +2,18 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-19-chess-wars-three-layer-armies',
+    date: 'December 19, 2026',
+    title: 'Chess Wars three-layer armies and five modes',
+    changes: [
+      'Duel (6×6) and Blitz (8×8) are removed. Chess Wars now has five modes: Skirmish (10×10), Vanguard (12×12), Battalion (14×14), Siege (16×16), and Conquest (18×18).',
+      'Every side now has the original eight-piece back rank, custom pieces directly in front of it, and one uninterrupted pawn line across the full board width.',
+      'Skirmish has 8 custom pieces and 26 pieces per side. Vanguard has 12 custom pieces and 32 per side. Battalion has 16 custom pieces and 38 per side. Siege has 24 custom pieces and 48 per side.',
+      'Conquest has all 42 unique custom piece types across five ranks, 18 pawns, and 68 pieces per side. Every custom type appears once per side.',
+      'Piece limits, mode descriptions, and stale saved armies now use the new formations.',
+    ],
+  },
+  {
     id: '2026-12-19-chess-wars-ladder',
     date: 'December 19, 2026',
     title: 'Chess Wars mode ladder and chess-type categories',

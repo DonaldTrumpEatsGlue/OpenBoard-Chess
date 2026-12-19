@@ -876,7 +876,7 @@ const authSessionStorageKey = 'openboard-auth-session';
 const onlineRoomStorageKey = 'openboard-last-online-room';
 const offlineRatingStorageKey = 'openboard-offline-ratings';
 const offlineGameHistoryStoragePrefix = 'openboard-game-history-offline';
-const playableBoardSizes = [6, 8, 10, 12, 14, 16, 18, 20];
+const playableBoardSizes = [8, 10, 12, 14, 16, 18, 20];
 let authSession = null;
 let authUsername = '';
 let sidebarProfileRequestFor = '';
@@ -12410,7 +12410,7 @@ function setChessTypeState(state) {
   }
 }
 
-const chessWarsArmyVersion = 20;
+const chessWarsArmyVersion = 21;
 const chaosArmySize = 18;
 // The full Chess Wars preset roster. It stays in every mode's rules so custom
 // rules, pawn promotion, saved variants, and online rooms keep working.
@@ -12423,72 +12423,47 @@ const chessWarsPresetRanks = [
   ['archer', 'witch', 'ballista', 'jester', 'halberdier', 'monk',
     'spearpawn', 'star', 'unicorn', 'viking', 'astral_globe'],
 ];
+const chessWarsBackRank = ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'];
+const chessWarsCustomRoster = chessWarsPresetRanks.flat();
 const chessWarsModes = [
   {
-    id: 'war-duel', key: 'duel', name: 'Duel', difficulty: 'Easy', pace: 'Ultra-Fast',
-    boardSize: 6, piecesPerSide: 4, castling: '-',
-    description: 'Fast 6×6 duel. Each side starts with a rook, queen, king, and knight — 4 pieces per side, 8 in total.',
-    rows: [{ rank: 1, slugs: ['r', 'q', 'k', 'n'] }],
-  },
-  {
-    id: 'war-blitz', key: 'blitz', name: 'Blitz', difficulty: 'Easy', pace: 'Fast',
-    boardSize: 8, piecesPerSide: 7, castling: '-',
-    description: 'Fast 8×8 skirmish. Each side starts with a rook, two knights, a bishop, queen, and king — 7 pieces per side, 14 in total.',
-    rows: [{ rank: 1, slugs: ['r', 'n', 'b', 'q', 'k', 'n', 'r'] }],
-  },
-  {
     id: 'war-skirmish', key: 'skirmish', name: 'Skirmish', difficulty: 'Intermediate', pace: '',
-    boardSize: 10, piecesPerSide: 10, castling: 'KQkq',
-    description: 'Intermediate 10×10 battle. The standard back rank is joined by a Hound and an Archer — 10 pieces per side, 20 in total.',
-    rows: [
-      { rank: 1, slugs: ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'] },
-      { rank: 2, slugs: ['hound', 'archer'] },
-    ],
+    boardSize: 10, piecesPerSide: 26, castling: 'KQkq',
+    customCount: 8, customRankSizes: [8], pawnCount: 10,
+    description: 'Intermediate 10×10 battle. The original back rank, 8 custom pieces, and a full 10-pawn line give 26 pieces per side, 52 in total.',
   },
   {
     id: 'war-vanguard', key: 'vanguard', name: 'Vanguard', difficulty: 'Tactical', pace: '',
-    boardSize: 12, piecesPerSide: 13, castling: 'KQkq',
-    description: 'Tactical 12×12 battle. The standard back rank, three pawns, a Monk, and an Archer give 13 pieces per side, 26 in total.',
-    rows: [
-      { rank: 1, slugs: ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'] },
-      { rank: 2, slugs: ['p', 'p', 'p'] },
-      { rank: 3, slugs: ['monk', 'archer'] },
-    ],
+    boardSize: 12, piecesPerSide: 32, castling: 'KQkq',
+    customCount: 12, customRankSizes: [8, 4], pawnCount: 12,
+    description: 'Tactical 12×12 battle. The original back rank, 12 custom pieces across two ranks, and a full 12-pawn line give 32 pieces per side, 64 in total.',
   },
   {
     id: 'war-battalion', key: 'battalion', name: 'Battalion', difficulty: 'Strategic', pace: '',
-    boardSize: 14, piecesPerSide: 17, castling: 'KQkq',
-    description: 'Strategic 14×14 battle. The standard back rank, seven pawns, a Viking, and a Ram give 17 pieces per side, 34 in total.',
-    rows: [
-      { rank: 1, slugs: ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'] },
-      { rank: 2, slugs: ['p', 'p', 'p', 'p', 'p', 'p', 'p'] },
-      { rank: 3, slugs: ['viking', 'ram'] },
-    ],
+    boardSize: 14, piecesPerSide: 38, castling: 'KQkq',
+    customCount: 16, customRankSizes: [8, 8], pawnCount: 14,
+    description: 'Strategic 14×14 battle. The original back rank, 16 custom pieces across two ranks, and a full 14-pawn line give 38 pieces per side, 76 in total.',
   },
   {
     id: 'war-siege', key: 'siege', name: 'Siege', difficulty: 'Heavy', pace: '',
-    boardSize: 16, piecesPerSide: 20, castling: 'KQkq',
-    description: 'Heavy 16×16 battle. The standard back rank, nine pawns, and a Cannon, Catapult, and Monk give 20 pieces per side, 40 in total.',
-    rows: [
-      { rank: 1, slugs: ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'] },
-      { rank: 2, slugs: ['p', 'p', 'p', 'p', 'p', 'p', 'p', 'p', 'p'] },
-      { rank: 3, slugs: ['cannon', 'catapult', 'monk'] },
-    ],
+    boardSize: 16, piecesPerSide: 48, castling: 'KQkq',
+    customCount: 24, customRankSizes: [8, 8, 8], pawnCount: 16,
+    description: 'Heavy 16×16 battle. The original back rank, 24 custom pieces across three ranks, and a full 16-pawn line give 48 pieces per side, 96 in total.',
   },
   {
     id: 'war-conquest', key: 'conquest', name: 'Conquest', difficulty: 'Flagship', pace: 'Max',
-    boardSize: 18, piecesPerSide: 24, castling: 'KQkq',
-    description: 'Flagship 18×18 battle. The standard back rank, eight elite presets, and eight pawns give 24 pieces per side — 48 in total, the Chess Wars maximum.',
-    rows: [
-      { rank: 1, slugs: ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'] },
-      { rank: 2, slugs: ['paladin', 'valkyrie', 'templar', 'samurai', 'chancellor', 'archbishop', 'noble', 'monk'] },
-      { rank: 6, slugs: ['p', 'p', 'p', 'p', 'p', 'p', 'p', 'p'] },
-    ],
+    boardSize: 18, piecesPerSide: 68, castling: 'KQkq',
+    customCount: 42, customRankSizes: [8, 8, 8, 8, 10], pawnCount: 18,
+    description: 'Flagship 18×18 battle. The original back rank, all 42 unique custom pieces across five ranks, and a full 18-pawn line give 68 pieces per side, 136 in total.',
   },
 ];
 const chessWarsModeById = new Map(chessWarsModes.map((mode) => [mode.id, mode]));
 const chessWarsModeByBoardSize = new Map(chessWarsModes.map((mode) => [mode.boardSize, mode]));
-const chessWarsLegacyTypeAliases = { 'chaos-chess': 'war-conquest' };
+const chessWarsLegacyTypeAliases = {
+  'chaos-chess': 'war-conquest',
+  'war-duel': 'war-skirmish',
+  'war-blitz': 'war-skirmish',
+};
 let selectedWarModeId = 'war-conquest';
 
 function normalizeChessTypeId(id) {
@@ -12540,14 +12515,11 @@ function chessWarsArmySetup(modeId = 'war-conquest') {
   // Keep the full Chess Wars preset roster for pawn promotion, custom rules, and
   // online compatibility even though each mode places only its own piece count.
   chessWarsPresetRanks.flat().forEach((slug) => definitionFor(slug));
-  chessWarsModes.forEach((mode) => mode.rows.forEach((row) => row.slugs.forEach((slug) => {
-    if (!['p', 'n', 'b', 'r', 'q', 'k'].includes(slug)) definitionFor(slug);
-  })));
   const size = requestedMode.boardSize;
   const cells = Array.from({ length: size }, () => Array(size).fill(null));
-  for (const rowSpec of requestedMode.rows) {
-    const firstColumn = Math.floor((size - rowSpec.slugs.length) / 2);
-    rowSpec.slugs.forEach((slug, index) => {
+  const addRow = (rank, slugs) => {
+    const firstColumn = Math.floor((size - slugs.length) / 2);
+    slugs.forEach((slug, index) => {
       const column = firstColumn + index;
       if (column < 0 || column >= size) return;
       let template;
@@ -12558,21 +12530,29 @@ function chessWarsArmySetup(modeId = 'war-conquest') {
         if (!definition) return;
         template = { type: definition.replaces, id: definition.id };
       }
-      const whiteRow = size - rowSpec.rank;
-      const blackRow = rowSpec.rank - 1;
+      const whiteRow = size - rank;
+      const blackRow = rank - 1;
       cells[whiteRow][column] = { ...template, color: 'w' };
       cells[blackRow][column] = { ...template, color: 'b' };
     });
-  }
+  };
+  // Three-layer army: original back rank, custom ranks in front, then a full
+  // uninterrupted pawn line. Rows are mirrored for Black and White.
+  addRow(1, chessWarsBackRank);
+  let customIndex = 0;
+  requestedMode.customRankSizes.forEach((rankSize, rankOffset) => {
+    const slugs = chessWarsCustomRoster.slice(customIndex, customIndex + rankSize);
+    customIndex += rankSize;
+    addRow(2 + rankOffset, slugs);
+  });
+  const pawnRank = 2 + requestedMode.customRankSizes.length;
+  addRow(pawnRank, Array(requestedMode.pawnCount).fill('p'));
   const whiteCount = cells.flat().filter((cell) => cell?.color === 'w').length;
   const blackCount = cells.flat().filter((cell) => cell?.color === 'b').length;
   if (whiteCount !== requestedMode.piecesPerSide || blackCount !== requestedMode.piecesPerSide) {
     throw new Error(`${requestedMode.name} must start with ${requestedMode.piecesPerSide} pieces per side.`);
   }
-  const pawnRow = requestedMode.rows.find((row) => row.slugs.includes('p'));
-  const warPawnStartRows = pawnRow
-    ? { w: size - pawnRow.rank, b: pawnRow.rank - 1 }
-    : { w: size - 2, b: 1 };
+  const warPawnStartRows = { w: size - pawnRank, b: pawnRank - 1 };
   const rankRows = cells.map((row) => {
     let encoded = '';
     let empty = 0;
