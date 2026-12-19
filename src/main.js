@@ -12259,6 +12259,7 @@ const chessTypeNames = {
   'custom-chess': 'Custom Chess',
 };
 const gameModeDialog = document.querySelector('#game-mode-dialog');
+document.querySelector('#game-mode-close').addEventListener('click', () => gameModeDialog.close());
 
 function cloneRules(rules) {
   return JSON.parse(JSON.stringify(rules));

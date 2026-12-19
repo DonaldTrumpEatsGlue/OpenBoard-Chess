@@ -2,6 +2,14 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-19-game-mode-close-button',
+    date: 'December 19, 2026',
+    title: 'Game mode X button now closes the window',
+    changes: [
+      'The X button in the Chess type / Game mode window now closes it.',
+    ],
+  },
+  {
     id: '2026-12-19-piece-collections-expansion',
     date: 'December 19, 2026',
     title: 'Massive piece collection expansion with a new picker',
