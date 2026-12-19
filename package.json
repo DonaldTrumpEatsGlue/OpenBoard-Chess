@@ -21,6 +21,7 @@
     "test:academy-content": "node --test scripts/test-academy-content.test.mjs",
     "test:profile-utils": "node --test scripts/test-profile-utils.test.mjs",
     "test:online": "node --test server/test/*.test.js",
+    "test:piece-styles": "node scripts/test-piece-styles.mjs",
     "online-server": "node server/server.js",
     "desktop": "npm run build && electron .",
     "dist:win": "npm run build && electron-builder --win nsis"

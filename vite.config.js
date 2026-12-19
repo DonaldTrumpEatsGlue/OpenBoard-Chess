@@ -87,12 +87,14 @@ function stockfishFiles() {
         mkdir(resolve('dist/pieces'), { recursive: true }),
       ]);
       await Promise.all([
-        ...['main.js', 'variant-engine-worker.js', 'large-board-chess.js', 'piece-theme.js', 'piece-studio.js', 'preset-pieces.js', 'sound-manifest.js', 'game-insights.js', 'learning-content.js', 'academy-content.js', 'profile-utils.js', 'position-setup.js', 'premove-moves.js', 'announcements.js', 'visual-themes.js'].map((fileName) => copyFile(
+        ...['main.js', 'variant-engine-worker.js', 'large-board-chess.js', 'piece-theme.js', 'piece-styles.js', 'piece-studio.js', 'preset-pieces.js', 'sound-manifest.js', 'game-insights.js', 'learning-content.js', 'academy-content.js', 'profile-utils.js', 'position-setup.js', 'premove-moves.js', 'announcements.js', 'visual-themes.js'].map((fileName) => copyFile(
           resolve(sourceScripts, fileName),
           resolve(outputScripts, fileName),
         )),
         cp(resolve('node_modules/flag-icons/flags/4x3'), outputFlags, { recursive: true }),
         cp(resolve('pieces'), resolve('dist/pieces'), { recursive: true }),
+        cp(resolve('piece-styles'), resolve('dist/piece-styles'), { recursive: true }),
+        cp(resolve('board-themes'), resolve('dist/board-themes'), { recursive: true }),
         cp(resolve('Classifications'), resolve('dist/Classifications'), { recursive: true }),
         copyFile(resolve('node_modules/flag-icons/LICENSE'), resolve('dist/flags/LICENSE')),
         readFile(resolve('node_modules/chess.js/chess.js'), 'utf8')

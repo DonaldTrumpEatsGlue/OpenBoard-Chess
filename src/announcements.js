@@ -2,6 +2,19 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-19-piece-collections-expansion',
+    date: 'December 19, 2026',
+    title: 'Massive piece collection expansion with a new picker',
+    changes: [
+      'Openboard now has 106 piece collections: the original set, 38 new original artwork sets, 50 themed packs, and classic colorways.',
+      'Every complete collection has all 48 piece types in White and Black. Every piece is a 128×128 transparent PNG.',
+      'Click Piece collections in the play panel or the settings dock to search, filter by category, and preview any set with White and Black examples.',
+      'Auto match picks a matching collection for all 50 board themes. When you pick a collection by hand, it stays selected when you change the board.',
+      'The partial Enchanted Carving set keeps the original artwork for its missing piece types. The original Openboard collection stays as the default.',
+      'The cat chat panel is back for cat opponents, alongside their speech bubbles and game reactions.',
+    ],
+  },
+  {
     id: '2026-12-18-ram-any-line-one-step',
     date: 'December 18, 2026',
     title: 'Ram rams in any direction and moves one square',

@@ -15,6 +15,33 @@ const maxEngineTimeSelect = document.querySelector('#max-engine-time');
 const maxEngineTimeSetting = document.querySelector('#max-engine-time-setting');
 const boardThemeSelect = document.querySelector('#board-theme');
 const pieceSetSelect = document.querySelector('#piece-set');
+const pieceStyleCatalog = window.OpenboardPieceStyles || { collections: [], byId: new Map(), autoMap: {}, coreSlugs: [], original: null };
+const pieceStyleCollections = Array.isArray(pieceStyleCatalog.collections) ? pieceStyleCatalog.collections : [];
+const pieceStyleById = pieceStyleCatalog.byId instanceof Map ? pieceStyleCatalog.byId : new Map(pieceStyleCollections.map((style) => [style.id, style]));
+function selectedPieceCollection() {
+  const selected = pieceSetSelect?.value || 'supplied';
+  if (selected === 'supplied') return pieceStyleCatalog.original || null;
+  if (selected === 'auto') {
+    const autoId = pieceStyleCatalog.autoMap?.[boardThemeSelect?.value] || pieceStyleCollections[0]?.id;
+    return pieceStyleById.get(autoId) || pieceStyleCollections[0] || null;
+  }
+  return pieceStyleById.get(selected) || null;
+}
+function pieceCollectionAssetUrl(style, sideFolder, prefix, slug, version) {
+  if (!style) return '';
+  const base = String(style.assetBase || './pieces').replace(/^\.\//, '');
+  const suffix = version ? `?v=${version}` : '';
+  return new URL(`./${base}/${sideFolder}/${prefix}-${slug}.png${suffix}`, document.baseURI).href;
+}
+function styledPieceImagePath(original) {
+  const style = selectedPieceCollection();
+  if (!style || style.id === 'supplied') return original;
+  const match = String(original || '').match(/^\.?\/?pieces\/(White|Black)\/(white|black)-([a-z0-9_]+)\.png(?:\?v=\d+)?$/i);
+  if (!match) return original;
+  const slug = match[3];
+  if (style.kind === 'partial' && !(pieceStyleCatalog.coreSlugs || []).includes(slug)) return original;
+  return pieceCollectionAssetUrl(style, match[1], match[2], slug);
+}
 const interfaceThemeSelect = document.querySelector('#interface-theme');
 const soundToggle = document.querySelector('#sound-toggle');
 const messageDialog = document.querySelector('#message-dialog');
@@ -347,6 +374,117 @@ function botStrengthLabel(bot) {
   const style = String(bot.style || 'casual');
   return `${style[0].toUpperCase()}${style.slice(1)} style`;
 }
+
+const catConversationReplies = {
+  taffy: {
+    greeting: ['Hiii! Are we playing? I brought my lucky paw!', 'Oh, a new game! I promise to try to sit still.'],
+    compliment: ['You noticed! I am going to do a tiny victory wiggle.', 'Aww, thank you! Your move was pretty clever too.'],
+    challenge: ['Me? Nervous? Never! My tail is only doing that by itself.', 'Okay! But I might pounce before I think.'],
+    rematch: ['Again? Again! I will bring even more paw power.', 'YES. One more game. Maybe two.'],
+    question: ['I am not sure yet. Let us find out together!', 'Good question. I will investigate with my whiskers.'],
+    affection: ['Purrrrr. You are very nice.', 'I accept compliments and also snacks.'],
+    win: ['I WON! I WON! Did you see that?!', 'A tiny kitten-sized victory!'],
+    loss: ['That was fun anyway. Can we play again?', 'I will get better. And maybe chase fewer imaginary bugs.'],
+    draw: ['A tie! I call that a very good adventure.', 'We both get to keep our crowns.'],
+    other: ['Mrrp? I was watching that little knight.', 'I heard you. I was just distracted by a tiny imaginary bug.'],
+  },
+  pebble: {
+    greeting: ['Hello! I have never seen this exact position before. Have you?', 'Ready to explore? I made a map, but it has pawprints all over it.'],
+    compliment: ['Thank you! I am writing that down in my expedition journal.', 'That was a fascinating move from you.'],
+    challenge: ['A challenge is just an undiscovered path.', 'Let us see where this adventure goes.'],
+    rematch: ['Absolutely. I want to test a different route next time.', 'One more expedition? I am in.'],
+    question: ['I have a theory, but I would rather test it on the board.', 'Let us investigate that together.'],
+    affection: ['That is kind of you. Consider yourself an honorary explorer.', 'Aww. I found a new favorite person.'],
+    win: ['The expedition reached its destination!', 'We found the path. What a journey!'],
+    loss: ['A new discovery: there is more to learn. Well played.', 'I would like to explore this position again sometime.'],
+    draw: ['An even result. A map with two destinations!', 'We discovered a draw together.'],
+    other: ['I am listening! I was only looking at that interesting square.', 'Every move teaches us something.'],
+  },
+  inkwell: {
+    greeting: ['Good day. I have set aside a fresh page for our game.', 'Welcome. Shall we begin with a little order?'],
+    compliment: ['A thoughtful move deserves acknowledgment. Well played.', 'Thank you. I shall add that to the margin.'],
+    challenge: ['A useful challenge. Let us keep our analysis honest.', 'Confidence is welcome. Calculation is better.'],
+    rematch: ['Certainly. I would like to examine that opening again.', 'Another game sounds like a worthwhile study.'],
+    question: ['The answer depends on the position. Shall we examine it?', 'Let us separate the idea from the execution.'],
+    affection: ['How kind. I shall pretend not to be flattered.', 'Ahem. Thank you. Back to the board.'],
+    win: ['The analysis is complete. A successful conclusion.', 'A well-constructed game. I am pleased with the result.'],
+    loss: ['Your preparation was sound. I shall study this game.', 'A useful lesson. You have my respect.'],
+    draw: ['A balanced result. Neither side could improve further.', 'A fitting conclusion to a well-fought study.'],
+    other: ['I am following. Please continue.', 'An interesting observation. I will consider it.'],
+  },
+  grumble: {
+    greeting: ['You again? Fine. Sit down. Do not touch the pieces.', 'All right. One game. And no knocking things off the table.'],
+    compliment: ['Hmph. It was a decent move.', 'Do not expect me to smile. But yes, well played.'],
+    challenge: ['Big talk. Make your move.', 'I have heard worse threats from a squeaky toy.'],
+    rematch: ['Again? I suppose my nap can wait.', 'Fine. But this time, try not to be annoying.'],
+    question: ['What do you think? Look at the board.', 'I am not doing your thinking for you. Hmph.'],
+    affection: ['Do not get sentimental. ...You may scratch behind my ear.', 'I did not purr. You imagined that.'],
+    win: ['There. Maybe now I can finally nap.', 'Hmph. A win is a win.'],
+    loss: ['Do not look so pleased. I will be ready next time.', 'Fine. You earned that one.'],
+    draw: ['A draw. At least nobody knocked the pieces over.', 'Hmph. I suppose that is fair.'],
+    other: ['Hmph.', 'Could you keep it down? I am defending over here.'],
+  },
+  riffraff: {
+    greeting: ['Ladies, gentlecats, and suspicious pawns—let the show begin!', 'Oh, excellent. A new audience. Try to keep up.'],
+    compliment: ['A compliment! I shall frame it beside my favorite fork.', 'You have taste. Questionable timing, but taste.'],
+    challenge: ['Oho! The plot thickens.', 'I do love a confident opening line. Let us see the moves.'],
+    rematch: ['Encore! The audience demands another performance.', 'Back for another trick? Wonderful.'],
+    question: ['Would I reveal the trick? And spoil the fun?', 'A magician never explains the whole trap.'],
+    affection: ['Careful, I might start charging for autographs.', 'You are my favorite co-conspirator. For now.'],
+    win: ['And the curtain falls! Try the fish special on your way out.', 'A flawless performance. Mostly.'],
+    loss: ['A plot twist! I demand a sequel.', 'You got me this time. The rematch will have a better script.'],
+    draw: ['A cliffhanger! The audience will have to imagine the ending.', 'Neither hero falls. How unconventional.'],
+    other: ['I heard that. I also heard a pawn begging to be forked.', 'Keep talking. It makes the dramatic pause better.'],
+  },
+  bramble: {
+    greeting: ['Welcome, friend. Take a breath; there is no need to hurry.', 'The board is ready. I will keep watch over my king.'],
+    compliment: ['Thank you. A good game is built together.', 'You found a strong path. Respect to you.'],
+    challenge: ['Stand firm, then. We shall see whose roots hold.', 'A challenge is welcome. Keep your king safe.'],
+    rematch: ['Of course. The forest has room for another game.', 'Rest a moment, then we can begin again.'],
+    question: ['Look for the square that keeps the position connected.', 'Patience often shows the safest path.'],
+    affection: ['You have a kind heart. The forest welcomes you.', 'A gentle word is never wasted.'],
+    win: ['The grove stands. You gave it a worthy test.', 'A good game, friend. I will remember it.'],
+    loss: ['You found a way through. I respect your patience.', 'The grove will grow back. Well played.'],
+    draw: ['A peaceful ending. The grove rests for now.', 'A fair balance. Let us leave the board as we found it.'],
+    other: ['I am here. Let the position speak.', 'We can take this one move at a time.'],
+  },
+  regal: {
+    greeting: ['How delightful. I trust we shall have a well-mannered match.', 'You may begin. I have arranged the pieces to my liking.'],
+    compliment: ['An elegant observation. You have my appreciation.', 'Quite. I do admire a carefully chosen move.'],
+    challenge: ['Confidence becomes you. Precision will become you more.', 'Very well. Let us make this interesting.'],
+    rematch: ['I would be pleased to grant you another audience.', 'Certainly. One should always allow for a second performance.'],
+    question: ['Consider which piece is least content where it stands.', 'The answer is usually found in the balance of the position.'],
+    affection: ['How charming. You may stay for tea after the match.', 'I shall accept that compliment graciously.'],
+    win: ['An agreeable result. The board has been most cooperative.', 'A victory achieved with excellent manners.'],
+    loss: ['A gracious defeat. You have my sincere compliments.', 'I shall return with a more refined plan.'],
+    draw: ['A perfectly balanced conclusion. How satisfying.', 'A draw can be every bit as elegant as a win.'],
+    other: ['A fascinating remark. Do continue.', 'Let us not lose our composure.'],
+  },
+  nocturne: {
+    greeting: ['You came back.', 'The board is quiet. Let us begin.'],
+    compliment: ['Accurate.', 'You saw it. Good.'],
+    challenge: ['Then calculate carefully.', 'We will see.'],
+    rematch: ['Again, then.', 'The night is not over.'],
+    question: ['Look deeper.', 'The answer is on the board.'],
+    affection: ['…I heard that.', 'You are distracting. Continue.'],
+    win: ['The position ended exactly where the calculation led.', 'It is over. Rest.'],
+    loss: ['You found the line. I will remember it.', '…Well played.'],
+    draw: ['No conclusion. Only a pause.', 'A draw. The night continues.'],
+    other: ['I am listening.', '…Proceed.'],
+  },
+  morrow: {
+    greeting: ['Oh, hello. I hope we have a lovely game. I do enjoy chess.', 'You look friendly. I promise to be gentle… if the position allows it.'],
+    compliment: ['That was very clever. I like it when someone makes me think.', 'Thank you. I have been practicing being modest.'],
+    challenge: ['Oh, I would never underestimate you. I only hope you do not underestimate me.', 'How exciting. Shall we let the board decide?'],
+    rematch: ['Of course. I was just getting comfortable.', 'Another game? I would like that very much.'],
+    question: ['I could tell you. But then you might stop looking for yourself.', 'That is a lovely question. What does the position suggest?'],
+    affection: ['You are sweet. I shall try to remember that when your king is in trouble.', 'A little kindness before the game gets serious. How nice.'],
+    other: ['Mhm. Please, go on. I am all ears.', 'I am only a small cat. I notice very little. Usually.'],
+  },
+};
+for (const [id, replies] of Object.entries(catConversationReplies)) {
+  if (bots[id]) bots[id].chatReplies = replies;
+}
 const catLineBags = new WeakMap();
 const catLastSpoken = new WeakMap();
 function catSpeechAllowed(bot) {
@@ -449,6 +587,57 @@ function speakCatRewind() {
     return;
   }
   showCatBotDialogue(bot, null, 'rewind');
+}
+
+function appendCatChatEntry(speaker, message, kind = 'bot') {
+  const log = document.querySelector('#cat-chat-log');
+  if (!log || !message) return;
+  const entry = document.createElement('div');
+  entry.className = `cat-chat-message ${kind}`;
+  const name = document.createElement('strong');
+  name.textContent = speaker;
+  const body = document.createElement('p');
+  body.textContent = message;
+  entry.append(name, body);
+  log.append(entry);
+  while (log.children.length > 32) log.firstElementChild.remove();
+  log.scrollTop = log.scrollHeight;
+}
+function pickChatLine(lines, fallback = '…') {
+  const values = Array.isArray(lines) && lines.length ? lines : [fallback];
+  return values[Math.floor(Math.random() * values.length)];
+}
+function beginCatChatSession(bot) {
+  const chat = document.querySelector('#cat-chat-panel');
+  const log = document.querySelector('#cat-chat-log');
+  const title = document.querySelector('#cat-chat-title');
+  if (!chat || !log) return;
+  chat.hidden = !bot?.catBot;
+  if (!bot?.catBot) return;
+  log.replaceChildren();
+  if (title) title.textContent = `Talk to ${bot.name}`;
+  const greeting = pickChatLine(bot.chatReplies?.greeting || bot.lines?.hello, 'Ready when you are.');
+  appendCatChatEntry(bot.name, greeting);
+}
+function classifyCatMessage(message) {
+  const value = String(message || '').toLowerCase();
+  if (/(rematch|again|another game|play again)/.test(value)) return 'rematch';
+  if (/(nice|good|great|well played|clever|brilliant|smart|good move)/.test(value)) return 'compliment';
+  if (/(win|beat|defeat|challenge|strong|easy|hard|scared|lose)/.test(value)) return 'challenge';
+  if (/(cute|adorable|pet|love|pretty|fluffy|beautiful)/.test(value)) return 'affection';
+  if (/(why|how|what|who|plan|strategy|think|idea)/.test(value)) return 'question';
+  if (/^(hi|hello|hey|meow|yo|sup)/.test(value.trim())) return 'greeting';
+  return 'other';
+}
+function sendCatChatMessage(message) {
+  const bot = bots[difficultySelect.value];
+  const cleaned = String(message || '').trim().slice(0, 160);
+  if (!bot?.catBot || !cleaned) return;
+  appendCatChatEntry('You', cleaned, 'player');
+  const kind = classifyCatMessage(cleaned);
+  const reply = pickChatLine(bot.chatReplies?.[kind] || bot.chatReplies?.other, '…');
+  appendCatChatEntry(bot.name, reply);
+  setCatReaction(bot, reply, `chat-${kind}`);
 }
 
 const botOpeningMemoryStorageKey = 'openboard-bot-openings-v1';
@@ -1347,11 +1536,16 @@ function isPieceImages(value) {
     && isPieceImageValue(value.w) && isPieceImageValue(value.b));
 }
 
-function pieceImageFor(customIdentity, color) {
+function pieceImageOriginalFor(customIdentity, color) {
   if (!customIdentity) return '';
   const pair = customIdentity.images;
   if (isPieceImages(pair) && isPieceImageValue(pair[color])) return pair[color];
   return isPieceImageValue(customIdentity.image) ? customIdentity.image : '';
+}
+
+function pieceImageFor(customIdentity, color) {
+  const original = pieceImageOriginalFor(customIdentity, color);
+  return original ? styledPieceImagePath(original) : '';
 }
 
 // Keep editor artwork inside its square button even when an older cached
@@ -1410,19 +1604,26 @@ function createPieceElement(piece, customIdentity = null, className = 'piece') {
   const colorName = piece.color === 'w' ? 'white-piece' : 'black-piece';
   const customImage = pieceImageFor(customIdentity, piece.color);
   if (customImage) {
+    const originalCustomImage = pieceImageOriginalFor(customIdentity, piece.color);
     const picture = document.createElement('img');
     picture.className = `${className} ${colorName} piece-image custom-piece-image`;
     picture.src = customImage;
     picture.alt = '';
     picture.draggable = false;
     picture.setAttribute('aria-hidden', 'true');
+    let triedOriginal = false;
     picture.addEventListener('error', () => {
+      if (!triedOriginal && originalCustomImage && originalCustomImage !== customImage) {
+        triedOriginal = true;
+        picture.src = originalCustomImage;
+        return;
+      }
       picture.replaceWith(createPieceElement(
         piece,
         { ...customIdentity, image: '', images: null },
         className,
       ));
-    }, { once: true });
+    });
     return picture;
   }
   const asset = pieceAssetFor(piece, customIdentity);
@@ -1432,6 +1633,12 @@ function createPieceElement(piece, customIdentity = null, className = 'piece') {
     const presetSlug = ({ archbis: 'archbishop', chancel: 'chancellor', rknight: 'knight', rqueen: 'queen', nrking: 'king' })[asset] ?? asset;
     const presetSource = new URL(`./pieces/${sideFolder}/${side}-${presetSlug}.png?v=3`, document.baseURI).href;
     const legacySource = new URL(`./pieces/${sideFolder}/${side}-${asset}.png?v=3`, document.baseURI).href;
+    const activeCollection = selectedPieceCollection();
+    const styleSource = activeCollection && activeCollection.id !== 'supplied'
+      && (activeCollection.kind !== 'partial' || (pieceStyleCatalog.coreSlugs || []).includes(presetSlug))
+      ? pieceCollectionAssetUrl(activeCollection, sideFolder, side, presetSlug)
+      : '';
+    const sources = [...new Set([styleSource, presetSource, legacySource].filter(Boolean))];
     const image = document.createElement('img');
     image.className = `${className} ${colorName} piece-image`;
     image.alt = '';
@@ -1440,8 +1647,8 @@ function createPieceElement(piece, customIdentity = null, className = 'piece') {
     let fallbackStep = 0;
     image.addEventListener('error', () => {
       fallbackStep += 1;
-      if (fallbackStep === 1) {
-        image.src = legacySource;
+      if (fallbackStep < sources.length) {
+        image.src = sources[fallbackStep];
         return;
       }
       image.replaceWith(createPieceElement(
@@ -1450,7 +1657,7 @@ function createPieceElement(piece, customIdentity = null, className = 'piece') {
         className,
       ));
     });
-    image.src = presetSource;
+    image.src = sources[0];
     return image;
   }
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -9257,6 +9464,7 @@ function startNewGame() {
   playSound('game-start');
   const selectedOpponent = bots[difficultySelect.value];
   if (selectedOpponent?.catBot) beginCatSpeech(selectedOpponent);
+  beginCatChatSession(selectedOpponent);
   if (game.turn() !== playerColor && !onlineMode) beginBotTurn();
 }
 
@@ -9660,7 +9868,19 @@ difficultySelect.addEventListener('change', () => {
   document.querySelector('.bot-rating span').textContent = bot.mysteryRating ? 'RATING' : 'PLAY STYLE';
   if (!bot.catBot) document.querySelector('#cat-bot-dialogue').hidden = true;
   else beginCatSpeech(bot);
+  beginCatChatSession(bot);
   if (botDirectory.open) renderBotDirectory();
+});
+
+document.querySelector('#cat-chat-form')?.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const input = document.querySelector('#cat-chat-input');
+  sendCatChatMessage(input.value);
+  input.value = '';
+  input.focus();
+});
+document.querySelectorAll('[data-cat-chat-prompt]').forEach((button) => {
+  button.addEventListener('click', () => sendCatChatMessage(button.dataset.catChatPrompt));
 });
 
 function savePreferences() {
@@ -9751,6 +9971,287 @@ function findVisualStyle(styleId) {
   const key = legacyBoardThemes[styleId] || styleId;
   return visualStyles.find((style) => style.id === key) || visualStyles[0];
 }
+const pieceCollectionFilters = { query: '', category: 'all' };
+function pieceAutoCollection() {
+  const autoId = pieceStyleCatalog.autoMap?.[boardThemeSelect?.value] || pieceStyleCollections[0]?.id;
+  return pieceStyleById.get(autoId) || pieceStyleCollections[0] || pieceStyleCatalog.original || null;
+}
+function pieceCollectionCategoryName(style) {
+  if (!style) return 'Collection';
+  if (style.id === 'supplied') return 'Default collection';
+  const category = (pieceStyleCatalog.categories || []).find((item) => item.id === style.category);
+  return category?.name || (style.source === 'themed-pack' ? 'Themed Piece Packs' : 'Piece collection');
+}
+function pieceCollectionThemeNames(style) {
+  return (style?.matchThemes || [])
+    .map((id) => visualStyles.find((theme) => theme.id === id)?.name)
+    .filter(Boolean);
+}
+function pieceCollectionSampleUrls(style) {
+  if (!style || !style.assetBase) return [];
+  const slugs = style.kind === 'partial' ? ['king', 'knight'] : ['king', 'dragon'];
+  const urls = [];
+  for (const slug of slugs) {
+    urls.push(pieceCollectionAssetUrl(style, 'White', 'white', slug, '3'));
+    urls.push(pieceCollectionAssetUrl(style, 'Black', 'black', slug, '3'));
+  }
+  return urls;
+}
+function pieceCollectionSearchText(style, extra = '') {
+  return [
+    style.name,
+    style.id,
+    style.category,
+    pieceCollectionCategoryName(style),
+    style.source,
+    style.description,
+    ...pieceCollectionThemeNames(style),
+    extra,
+  ].filter(Boolean).join(' ').toLowerCase();
+}
+function pieceCollectionPreviewTheme(style) {
+  const match = (style?.matchThemes || []).map((id) => visualStyles.find((theme) => theme.id === id)).find(Boolean);
+  return match || findVisualStyle(boardThemeSelect?.value);
+}
+function updatePieceCollectionCardStates() {
+  const dialog = document.querySelector('#piece-collections-dialog');
+  if (!dialog) return;
+  const selected = pieceSetSelect.value;
+  for (const card of dialog.querySelectorAll('.piece-collection-card')) {
+    const active = card.dataset.collectionId === selected;
+    card.classList.toggle('selected', active);
+    card.setAttribute('aria-pressed', String(active));
+  }
+}
+function updateFeaturedPreview(value = pieceSetSelect.value, styleOverride = null) {
+  const preview = document.querySelector('#piece-collection-preview-image');
+  if (!preview) return;
+  const label = document.querySelector('#piece-collection-preview-category');
+  const name = document.querySelector('#piece-collection-preview-name');
+  const desc = document.querySelector('#piece-collection-preview-desc');
+  const meta = document.querySelector('#piece-collection-preview-meta');
+  const isAuto = value === 'auto' && !styleOverride;
+  const style = styleOverride || (isAuto ? pieceAutoCollection() : value === 'supplied' ? pieceStyleCatalog.original : pieceStyleById.get(value));
+  if (!style) return;
+  preview.src = style.preview || '';
+  preview.alt = `${style.name} preview`;
+  if (label) {
+    label.textContent = isAuto ? 'AUTO MATCH · BOARD THEME' : value === 'supplied' && !styleOverride
+      ? 'DEFAULT COLLECTION'
+      : `COLLECTION · ${pieceCollectionCategoryName(style).toUpperCase()}`;
+  }
+  if (name) name.textContent = isAuto ? `Auto · ${style.name}` : style.name;
+  if (desc) {
+    desc.textContent = style.description || 'Original Openboard chess artwork for every piece type.';
+  }
+  if (meta) {
+    const boardName = findVisualStyle(boardThemeSelect.value).name;
+    if (isAuto) {
+      meta.textContent = `Follows the board style: ${boardName}. Manual picks stay fixed when you change the board.`;
+    } else if (style.id === 'supplied') {
+      meta.textContent = `${style.pieces.length} piece types · White and Black artwork · Default`;
+    } else if (style.kind === 'partial') {
+      meta.textContent = '12 core piece types in this style. Other piece types use the original artwork.';
+    } else {
+      const matchNames = pieceCollectionThemeNames(style);
+      meta.textContent = `${style.pieces.length} piece types · White and Black artwork${matchNames.length ? ` · Good with ${matchNames.slice(0, 3).join(', ')}` : ''}`;
+    }
+  }
+}
+function applyPieceCollectionFilters() {
+  const dialog = document.querySelector('#piece-collections-dialog');
+  if (!dialog) return;
+  const cards = [...dialog.querySelectorAll('.piece-collection-card')];
+  let visible = 0;
+  for (const card of cards) {
+    const categoryOk = pieceCollectionFilters.category === 'all' || card.dataset.category === pieceCollectionFilters.category;
+    const queryOk = !pieceCollectionFilters.query || card.dataset.search.includes(pieceCollectionFilters.query);
+    const show = categoryOk && queryOk;
+    card.hidden = !show;
+    if (show) visible += 1;
+  }
+  const count = document.querySelector('#piece-collection-count');
+  if (count) count.textContent = `Showing ${visible} of ${cards.length} collections`;
+  const empty = document.querySelector('#piece-collection-empty');
+  if (empty) empty.hidden = visible > 0;
+}
+function renderPieceCollectionCategoryButtons() {
+  const wrap = document.querySelector('#piece-collection-categories');
+  if (!wrap) return;
+  wrap.replaceChildren();
+  const filters = [
+    { id: 'all', label: 'All' },
+    { id: 'auto', label: 'Auto match' },
+    { id: 'original', label: 'Original' },
+    ...(pieceStyleCatalog.categories || []).map((category) => ({ id: category.id, label: category.name })),
+  ];
+  for (const filter of filters) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'piece-collection-chip';
+    button.dataset.filter = filter.id;
+    button.textContent = filter.label;
+    button.setAttribute('aria-pressed', String(pieceCollectionFilters.category === filter.id));
+    button.addEventListener('click', () => {
+      pieceCollectionFilters.category = filter.id;
+      for (const chip of wrap.querySelectorAll('button')) {
+        chip.setAttribute('aria-pressed', String(chip.dataset.filter === filter.id));
+      }
+      applyPieceCollectionFilters();
+    });
+    wrap.append(button);
+  }
+}
+function buildPieceCollectionCard({ value, style, category, title, subtitle, extraSearch = '' }) {
+  const card = document.createElement('button');
+  card.type = 'button';
+  card.className = 'piece-collection-card';
+  card.dataset.collectionId = value;
+  card.dataset.category = category;
+  card.dataset.search = pieceCollectionSearchText(style, `${title} ${subtitle} ${extraSearch}`);
+  const samples = document.createElement('span');
+  samples.className = 'piece-collection-samples';
+  const theme = value === 'auto' ? findVisualStyle(boardThemeSelect?.value) : pieceCollectionPreviewTheme(style);
+  samples.style.background = `linear-gradient(135deg, ${theme.light}, ${theme.dark})`;
+  for (const url of pieceCollectionSampleUrls(style)) {
+    const image = document.createElement('img');
+    image.src = url;
+    image.alt = '';
+    image.loading = 'lazy';
+    image.decoding = 'async';
+    image.draggable = false;
+    samples.append(image);
+  }
+  const copy = document.createElement('span');
+  copy.className = 'piece-collection-card-copy';
+  const strong = document.createElement('strong');
+  strong.textContent = title;
+  const meta = document.createElement('span');
+  meta.className = 'piece-collection-card-meta';
+  meta.textContent = subtitle;
+  copy.append(strong, meta);
+  card.append(samples, copy);
+  card.addEventListener('click', () => {
+    if (pieceSetSelect.value === value) {
+      updateFeaturedPreview(value);
+      return;
+    }
+    pieceSetSelect.value = value;
+    pieceSetSelect.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  card.addEventListener('mouseenter', () => updateFeaturedPreview(value, value === 'auto' ? null : style));
+  card.addEventListener('focus', () => updateFeaturedPreview(value, value === 'auto' ? null : style));
+  card.addEventListener('mouseleave', () => {
+    if (document.querySelector('#piece-collections-dialog')?.open) updateFeaturedPreview();
+  });
+  card.addEventListener('blur', () => {
+    if (document.querySelector('#piece-collections-dialog')?.open) updateFeaturedPreview();
+  });
+  return card;
+}
+function renderPieceCollectionCards() {
+  const grid = document.querySelector('#piece-collection-grid');
+  if (!grid) return;
+  grid.replaceChildren();
+  const original = pieceStyleCatalog.original || { id: 'supplied', name: 'Original Openboard Pieces', assetBase: './pieces', kind: 'complete', pieces: pieceStyleCatalog.pieces || [], preview: './piece-styles/previews/supplied.png', description: 'Original Openboard artwork for all 48 piece types.' };
+  const autoStyle = pieceAutoCollection();
+  const boardName = findVisualStyle(boardThemeSelect?.value).name;
+  grid.append(
+    buildPieceCollectionCard({
+      value: 'auto',
+      style: autoStyle || original,
+      category: 'auto',
+      title: 'Auto · Match board theme',
+      subtitle: `Now: ${autoStyle?.name || original.name} for ${boardName}`,
+      extraSearch: 'auto automatic match board theme',
+    }),
+    buildPieceCollectionCard({
+      value: 'supplied',
+      style: original,
+      category: 'original',
+      title: original.name || 'Original Openboard Pieces',
+      subtitle: 'Default collection · 48 piece types',
+      extraSearch: 'supplied default original',
+    }),
+    ...pieceStyleCollections.map((style) => buildPieceCollectionCard({
+      value: style.id,
+      style,
+      category: style.category,
+      title: style.name,
+      subtitle: `${pieceCollectionCategoryName(style)}${style.kind === 'partial' ? ' · 12 pieces + fallback' : ''}`,
+    })),
+  );
+  applyPieceCollectionFilters();
+  updatePieceCollectionCardStates();
+}
+function updatePieceCollectionSummary() {
+  const note = document.querySelector('#piece-collections-summary');
+  if (!note) return;
+  const selected = pieceSetSelect?.value || 'supplied';
+  const style = selectedPieceCollection();
+  if (!style) {
+    note.textContent = 'Browse and preview piece collections ↗';
+    return;
+  }
+  if (selected === 'auto') {
+    note.textContent = `Auto match: ${style.name} for ${findVisualStyle(boardThemeSelect.value).name} ↗`;
+  } else if (selected === 'supplied') {
+    note.textContent = 'Original Openboard Pieces · 48 piece types, White and Black ↗';
+  } else {
+    note.textContent = `${style.name} · ${style.kind === 'partial' ? '12 core pieces + original fallback' : `${style.pieces.length} piece types, White and Black`} ↗`;
+  }
+}
+function openPieceCollectionsDialog() {
+  const dialog = document.querySelector('#piece-collections-dialog');
+  if (!dialog) return;
+  renderPieceCollectionCards();
+  updatePieceCollectionSummary();
+  updateFeaturedPreview();
+  if (!dialog.open) {
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.setAttribute('open', '');
+  }
+}
+function populatePieceSetOptions() {
+  const categories = pieceStyleCatalog.categories || [];
+  for (const select of [pieceSetSelect, document.querySelector('#dock-piece-set')]) {
+    if (!select) continue;
+    const previous = select.value;
+    select.replaceChildren();
+    select.append(
+      new Option('Original Openboard Pieces', 'supplied'),
+      new Option('Auto · Match board theme', 'auto'),
+    );
+    for (const category of categories) {
+      const styles = pieceStyleCollections.filter((style) => style.category === category.id);
+      if (!styles.length) continue;
+      const group = document.createElement('optgroup');
+      group.label = category.name;
+      for (const style of styles) {
+        group.append(new Option(`${style.name}${style.kind === 'partial' ? ' · 12 pieces + fallback' : ''}`, style.id));
+      }
+      select.append(group);
+    }
+    select.value = [...select.options].some((option) => option.value === previous) ? previous : 'supplied';
+  }
+}
+function initPieceCollectionsUi() {
+  const dialog = document.querySelector('#piece-collections-dialog');
+  if (!dialog) return;
+  document.querySelector('#piece-collections-open')?.addEventListener('click', openPieceCollectionsDialog);
+  document.querySelector('#dock-piece-collections-open')?.addEventListener('click', openPieceCollectionsDialog);
+  document.querySelector('#piece-collections-close')?.addEventListener('click', () => dialog.close());
+  document.querySelector('#piece-collections-done')?.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('click', (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+  dialog.addEventListener('close', () => updateFeaturedPreview());
+  document.querySelector('#piece-collection-search')?.addEventListener('input', (event) => {
+    pieceCollectionFilters.query = event.target.value.trim().toLowerCase();
+    applyPieceCollectionFilters();
+  });
+  renderPieceCollectionCategoryButtons();
+}
 function populateBoardThemeOptions() {
   const categories = new Map();
   for (const style of visualStyles) {
@@ -9775,31 +10276,56 @@ function populateBoardThemeOptions() {
 }
 function applyBoardStyle(styleId) {
   const style = findVisualStyle(styleId);
+  const activeCollection = selectedPieceCollection();
+  const usesOwnArtwork = Boolean(activeCollection && activeCollection.id !== 'supplied');
   document.body.dataset.boardTheme = style.id;
   document.body.dataset.boardTexture = style.texture || 'none';
+  document.body.dataset.pieceSet = pieceSetSelect?.value || 'supplied';
+  document.body.dataset.pieceStyle = activeCollection?.id || 'supplied';
   document.body.style.setProperty('--light-square', style.light);
   document.body.style.setProperty('--dark-square', style.dark);
   document.body.style.setProperty('--board-frame', style.frame);
   const hue = Number(style.hue) || 0;
   const saturation = Math.max(0.35, Number(style.saturation) || 1);
   const sepia = Math.max(0.1, Math.min(0.9, 0.35 + saturation * 0.2));
-  document.body.style.setProperty('--piece-white-filter', `sepia(${sepia.toFixed(2)}) saturate(${saturation.toFixed(2)}) hue-rotate(${hue}deg)`);
-  document.body.style.setProperty('--piece-black-filter', `sepia(${(sepia * 0.8).toFixed(2)}) saturate(${saturation.toFixed(2)}) hue-rotate(${hue}deg) brightness(1.08)`);
+  document.body.style.setProperty('--piece-white-filter', usesOwnArtwork ? 'none' : `sepia(${sepia.toFixed(2)}) saturate(${saturation.toFixed(2)}) hue-rotate(${hue}deg)`);
+  document.body.style.setProperty('--piece-black-filter', usesOwnArtwork ? 'none' : `sepia(${(sepia * 0.8).toFixed(2)}) saturate(${saturation.toFixed(2)}) hue-rotate(${hue}deg) brightness(1.08)`);
 }
 populateBoardThemeOptions();
+populatePieceSetOptions();
+initPieceCollectionsUi();
+updatePieceCollectionSummary();
 boardThemeSelect.addEventListener('change', () => applyBoardStyle(boardThemeSelect.value));
 boardThemeSelect.addEventListener('change', () => {
   document.body.dataset.boardTheme = boardThemeSelect.value;
+  applyBoardStyle(boardThemeSelect.value);
   savePreferences();
+  if (pieceSetSelect.value === 'auto') {
+    renderBoard();
+    renderCapturedPieces();
+  }
+  updatePieceCollectionSummary();
+  const dialog = document.querySelector('#piece-collections-dialog');
+  if (dialog?.open) {
+    renderPieceCollectionCards();
+    updateFeaturedPreview();
+  }
 });
 interfaceThemeSelect.addEventListener('change', () => {
   document.body.dataset.interfaceTheme = interfaceThemeSelect.value;
   savePreferences();
 });
 pieceSetSelect.addEventListener('change', () => {
-  document.body.dataset.pieceSet = pieceSetSelect.value;
+  applyBoardStyle(boardThemeSelect.value);
   savePreferences();
   renderBoard();
+  renderCapturedPieces();
+  updatePieceCollectionSummary();
+  const dialog = document.querySelector('#piece-collections-dialog');
+  if (dialog?.open) {
+    updatePieceCollectionCardStates();
+    updateFeaturedPreview();
+  }
 });
 soundToggle.addEventListener('change', () => {
   if (!soundToggle.checked) stopActiveSound();
@@ -11236,8 +11762,14 @@ function loadPreferences() {
   if (['0', '60', '180', '300', '600'].includes(String(saved.clock))) timeControlSelect.value = String(saved.clock);
   const savedStyle = findVisualStyle(saved.theme);
   if (saved.theme && savedStyle.id === (legacyBoardThemes[saved.theme] || saved.theme)) boardThemeSelect.value = savedStyle.id;
+  populatePieceSetOptions();
+  const validPieceSets = new Set(['supplied', 'auto', ...pieceStyleCollections.map((style) => style.id)]);
+  const savedPieceSet = typeof saved.pieceSet === 'string' && validPieceSets.has(saved.pieceSet) ? saved.pieceSet : 'supplied';
+  pieceSetSelect.value = savedPieceSet;
+  const dockPieceSet = document.querySelector('#dock-piece-set');
+  if (dockPieceSet) dockPieceSet.value = savedPieceSet;
   applyBoardStyle(boardThemeSelect.value);
-  if (saved.pieceSet === 'supplied') pieceSetSelect.value = saved.pieceSet;
+  updatePieceCollectionSummary();
   if (['dark', 'light'].includes(saved.interfaceTheme)) interfaceThemeSelect.value = saved.interfaceTheme;
   if (typeof saved.selectedStartingFen === 'string' && saved.selectedStartingFen.length <= 512) {
     const errors = window.OpenboardPositionSetup.validateFen(Chess, saved.selectedStartingFen);

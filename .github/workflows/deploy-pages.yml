@@ -34,6 +34,7 @@ jobs:
           npm run test:custom-chess
           npm run test:large-board
           npm run test:game-insights
+          npm run test:piece-styles
           npm run test:online
       - name: Build site
         run: npm run build

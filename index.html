@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#17231f" />
     <meta name="description" content="A free, original chess game with a built-in local AI opponent." />
     <title>Openboard — Play Chess</title>
-    <link rel="stylesheet" href="./src/style.css?v=85" />
+    <link rel="stylesheet" href="./src/style.css?v=91" />
   </head>
   <body>
     <div id="app">
@@ -77,42 +77,46 @@
               <p class="eyebrow">PLAY THE COMPUTER</p>
               <h1>Choose your opponent.</h1>
             </div>
-            <select id="difficulty" aria-label="AI difficulty" hidden>
-              <option value="pip">Pip · Beginner</option>
-              <option value="juniper">Juniper · Beginner</option>
-              <option value="scout">Scout · Casual</option>
-              <option value="moss">Moss · Casual</option>
-              <option value="sage" selected>Sage · Intermediate</option>
-              <option value="ember">Ember · Intermediate</option>
-              <option value="rook">Rook · Advanced</option>
-              <option value="lyra">Lyra · Advanced</option>
-              <option value="vale">Vale · Expert</option>
-              <option value="atlas">Atlas · Expert</option>
-              <option value="nyx">Nyx · Master</option>
-              <option value="sol">Sol · Master</option>
-              <option value="quartz">Quartz · Elite</option>
-              <option value="max">MAX ENGINE · Unrestricted</option>
-            </select>
+            <label class="difficulty-control">
+                <span>Computer opponent · estimated Elo</span>
+              <select id="difficulty" aria-label="AI difficulty">
+                <option value="pip">Pip · Beginner · ≈250 Elo</option>
+                <option value="juniper">Juniper · Beginner · ≈400 Elo</option>
+                <option value="scout">Scout · Casual · ≈600 Elo</option>
+                <option value="moss">Moss · Casual · ≈800 Elo</option>
+                <option value="sage" selected>Sage · Intermediate · ≈1,000 Elo</option>
+                <option value="ember">Ember · Intermediate · ≈1,200 Elo</option>
+                <option value="rook">Rook · Advanced · ≈1,400 Elo</option>
+                <option value="lyra">Lyra · Advanced · ≈1,600 Elo</option>
+                <option value="vale">Vale · Expert · ≈1,800 Elo</option>
+                <option value="atlas">Atlas · Expert · ≈2,000 Elo</option>
+                <option value="nyx">Nyx · Master · ≈2,200 Elo</option>
+                <option value="sol">Sol · Master · ≈2,400 Elo</option>
+                <option value="quartz">Quartz · Elite · ≈2,600 Elo</option>
+                <option value="max">MAX ENGINE · Unrestricted · ≈3,200+ Elo</option>
+              </select>
+            </label>
           </div>
 
           <div class="match-settings" aria-label="Game settings">
             <label><span>Play as</span><select id="play-color" aria-label="Choose your color"><option value="w">White</option><option value="b">Black</option></select></label>
             <label><span>Clock</span><select id="time-control" aria-label="Choose a time control"><option value="0">No clock</option><option value="60">1 min</option><option value="180">3 min</option><option value="300" selected>5 min</option><option value="600">10 min</option></select></label>
             <label id="max-engine-time-setting" hidden><span>MAX search per move</span><select id="max-engine-time" aria-label="Maximum Stockfish search time per move"><option value="30000">30 seconds</option><option value="60000">1 minute</option><option value="120000">2 minutes</option><option value="300000">5 minutes</option></select></label>
-            <label><span>Board</span><select id="board-theme" aria-label="Choose a board style"><option value="meadow">Meadow</option><option value="glacier">Glacier</option><option value="walnut">Walnut</option></select></label>
-            <label><span>Pieces</span><select id="piece-set" aria-label="Choose a chess piece design"><option value="supplied" selected>Openboard pieces</option></select></label>
+            <label><span>Board</span><select id="board-theme" aria-label="Choose a board theme"><option value="classic">Meadow</option><option value="blue">Glacier</option><option value="walnut">Walnut</option><option value="imperial-gold">01 · Imperial Gold</option><option value="obsidian-citadel">02 · Obsidian Citadel</option><option value="royal-amethyst">03 · Royal Amethyst</option><option value="emerald-court">04 · Emerald Court</option><option value="sapphire-regent">05 · Sapphire Regent</option><option value="ruby-dynasty">06 · Ruby Dynasty</option><option value="frostfire">07 · Frostfire</option><option value="jade-pavilion">08 · Jade Pavilion</option><option value="rose-quartz">09 · Rose Quartz</option><option value="celestial">10 · Celestial</option><option value="cyber-neon">11 · Cyber Neon</option><option value="plasma-grid">12 · Plasma Grid</option><option value="synthwave">13 · Synthwave</option><option value="laser-chrome">14 · Laser Chrome</option><option value="holographic-prism">15 · Holographic Prism</option><option value="steampunk-brass">16 · Steampunk Brass</option><option value="clockwork-copper">17 · Clockwork Copper</option><option value="industrial-carbon">18 · Industrial Carbon</option><option value="titanium-forge">19 · Titanium Forge</option><option value="damascus-steel">20 · Damascus Steel</option><option value="walnut-classic">21 · Walnut Classic</option><option value="mahogany-carved">22 · Mahogany Carved</option><option value="bamboo-zen">23 · Bamboo Zen</option><option value="ancient-oak">24 · Ancient Oak</option><option value="marble-palace">25 · Marble Palace</option><option value="onyx-marble">26 · Onyx Marble</option><option value="granite-monument">27 · Granite Monument</option><option value="alabaster">28 · Alabaster</option><option value="terracotta">29 · Terracotta</option><option value="desert-sandstone">30 · Desert Sandstone</option><option value="oceanic-pearl">31 · Oceanic Pearl</option><option value="deep-sea">32 · Deep Sea</option><option value="coral-reef">33 · Coral Reef</option><option value="arctic-glass">34 · Arctic Glass</option><option value="volcanic-obsidian">35 · Volcanic Obsidian</option><option value="dragon-ember">36 · Dragon Ember</option><option value="phoenix-flame">37 · Phoenix Flame</option><option value="gothic-cathedral">38 · Gothic Cathedral</option><option value="haunted-ivory">39 · Haunted Ivory</option><option value="blood-moon">40 · Blood Moon</option><option value="forest-spirit">41 · Forest Spirit</option><option value="mossy-ruins">42 · Mossy Ruins</option><option value="sakura-blossom">43 · Sakura Blossom</option><option value="watercolor-garden">44 · Watercolor Garden</option><option value="pastel-dream">45 · Pastel Dream</option><option value="candy-pop">46 · Candy Pop</option><option value="toy-blocks">47 · Toy Blocks</option><option value="pixel-arcade">48 · Pixel Arcade</option><option value="blueprint">49 · Blueprint</option><option value="monochrome-ink">50 · Monochrome Ink</option></select></label>
+            <label><span>Pieces</span><select id="piece-set" aria-label="Choose a chess piece design"><option value="supplied" selected>Original Openboard Pieces</option><option value="auto">Auto · Match board theme</option></select></label>
             <label><span>Interface</span><select id="interface-theme" aria-label="Choose interface theme"><option value="dark">Night</option><option value="light">Day</option></select></label>
           </div>
-          <button class="browse-bots-button" id="browse-bots" type="button"><span>Browse all opponents</span><span>Pick your opponent · beginner to mythic, plus 9 cat personalities ↗</span></button>
+          <button class="browse-bots-button" id="browse-bots" type="button"><span>Browse all opponents</span><span>Includes 8 original cat personalities ↗</span></button>
           <button class="browse-bots-button" id="online-open" type="button"><span>Play online</span><span>Create a lobby or join a public game ↗</span></button>
           <button class="browse-bots-button" id="piece-studio-open" type="button"><span>Custom Piece Studio</span><span>Design, save, and test movement patterns ↗</span></button>
+          <button class="browse-bots-button" id="piece-collections-open" type="button"><span>Piece collections</span><span id="piece-collections-summary">Original Openboard Pieces · 48 piece types, White and Black ↗</span></button>
           <button class="browse-bots-button custom-rules-button" id="position-editor-open" type="button"><span>Customize Board</span><span>Build and save a starting position ↗</span></button>
           <button class="browse-bots-button custom-rules-button" id="game-mode-open" type="button"><span>Chess type / Game mode</span><span id="game-mode-summary">Custom Chess · choose a mode ↗</span></button>
           <button class="browse-bots-button custom-rules-button" id="custom-rules-open" type="button"><span>Custom rules</span><span id="custom-rules-summary">Standard chess · draws allowed ↗</span></button>
 
           <div class="player-row opponent-row">
             <div class="avatar computer-avatar" aria-hidden="true">✦</div>
-            <div class="player-details"><strong id="opponent-name">Sage</strong><span id="opponent-description">A measured player who develops carefully and prefers sound trades.</span><span id="opponent-strength">Positional style</span><span class="captured-pieces" id="opponent-captured-pieces" aria-label="Pieces captured by your opponent" hidden></span></div>
+            <div class="player-details"><strong id="opponent-name">Sage</strong><span id="opponent-description">A measured player who develops carefully and prefers sound trades.</span><span id="opponent-strength">≈1,000 estimated Openboard Elo</span><span class="captured-pieces" id="opponent-captured-pieces" aria-label="Pieces captured by your opponent" hidden></span></div>
             <div class="player-tag" id="opponent-color-tag">BLACK</div>
             <time class="clock" id="opponent-clock" hidden>05:00</time>
           </div>
@@ -178,7 +182,7 @@
           </div>
 
           <div class="opponent-card" id="opponent-card">
-            <div class="opponent-card-top"><span class="bot-avatar" id="bot-avatar">S</span><span class="bot-difficulty" id="bot-difficulty">INTERMEDIATE</span></div>
+            <div class="opponent-card-top"><span class="bot-avatar" id="bot-avatar" aria-label="Opponent portrait">S</span><span class="bot-difficulty" id="bot-difficulty">INTERMEDIATE</span></div>
             <h3 id="bot-profile-name">Sage</h3>
             <p id="bot-profile-description">A measured player who develops carefully and prefers sound trades.</p>
             <p class="bot-profile-personality" id="bot-profile-personality" hidden></p>
@@ -192,6 +196,21 @@
               <img id="cat-bot-reaction-image" src="./assets/cat-opponents/cat-reaction-loop.gif" alt="" loading="lazy" />
               <p id="cat-bot-dialogue-text"></p>
             </div>
+            <section class="cat-chat-panel" id="cat-chat-panel" aria-label="Chat with your cat opponent" hidden>
+              <div class="cat-chat-heading"><strong id="cat-chat-title">Chat with your opponent</strong><span>LOCAL CHARACTER CHAT</span></div>
+              <div class="cat-chat-log" id="cat-chat-log" role="log" aria-live="polite" aria-relevant="additions"></div>
+              <div class="cat-chat-prompts" aria-label="Quick messages">
+                <button type="button" data-cat-chat-prompt="Nice move!">Nice move</button>
+                <button type="button" data-cat-chat-prompt="Do you think I can win?">Can I win?</button>
+                <button type="button" data-cat-chat-prompt="Would you like a rematch?">Rematch?</button>
+              </div>
+              <form class="cat-chat-form" id="cat-chat-form">
+                <label class="sr-only" for="cat-chat-input">Message your cat opponent</label>
+                <input id="cat-chat-input" name="message" type="text" maxlength="160" autocomplete="off" placeholder="Say something to your opponent…" />
+                <button type="submit" class="secondary-button">Send</button>
+              </form>
+              <small class="cat-chat-note">Character dialogue is local and scripted; it does not affect legal moves.</small>
+            </section>
             <div class="bot-rating"><span>PLAY STYLE</span><strong id="bot-profile-rating">Positional style</strong></div>
           </div>
 
@@ -379,10 +398,11 @@
         </section>
 
         <section class="social-panel-view social-settings-view" data-social-view="settings" hidden>
-          <label><span>Board style</span><select id="dock-board-theme"><option value="meadow">Meadow</option><option value="glacier">Glacier</option><option value="walnut">Walnut</option></select></label>
-          <label><span>Piece design</span><select id="dock-piece-set"><option value="supplied" selected>Openboard pieces</option></select></label>
+          <label><span>Board colors</span><select id="dock-board-theme"><option value="classic">Meadow</option><option value="blue">Glacier</option><option value="walnut">Walnut</option><option value="imperial-gold">01 · Imperial Gold</option><option value="obsidian-citadel">02 · Obsidian Citadel</option><option value="royal-amethyst">03 · Royal Amethyst</option><option value="emerald-court">04 · Emerald Court</option><option value="sapphire-regent">05 · Sapphire Regent</option><option value="ruby-dynasty">06 · Ruby Dynasty</option><option value="frostfire">07 · Frostfire</option><option value="jade-pavilion">08 · Jade Pavilion</option><option value="rose-quartz">09 · Rose Quartz</option><option value="celestial">10 · Celestial</option><option value="cyber-neon">11 · Cyber Neon</option><option value="plasma-grid">12 · Plasma Grid</option><option value="synthwave">13 · Synthwave</option><option value="laser-chrome">14 · Laser Chrome</option><option value="holographic-prism">15 · Holographic Prism</option><option value="steampunk-brass">16 · Steampunk Brass</option><option value="clockwork-copper">17 · Clockwork Copper</option><option value="industrial-carbon">18 · Industrial Carbon</option><option value="titanium-forge">19 · Titanium Forge</option><option value="damascus-steel">20 · Damascus Steel</option><option value="walnut-classic">21 · Walnut Classic</option><option value="mahogany-carved">22 · Mahogany Carved</option><option value="bamboo-zen">23 · Bamboo Zen</option><option value="ancient-oak">24 · Ancient Oak</option><option value="marble-palace">25 · Marble Palace</option><option value="onyx-marble">26 · Onyx Marble</option><option value="granite-monument">27 · Granite Monument</option><option value="alabaster">28 · Alabaster</option><option value="terracotta">29 · Terracotta</option><option value="desert-sandstone">30 · Desert Sandstone</option><option value="oceanic-pearl">31 · Oceanic Pearl</option><option value="deep-sea">32 · Deep Sea</option><option value="coral-reef">33 · Coral Reef</option><option value="arctic-glass">34 · Arctic Glass</option><option value="volcanic-obsidian">35 · Volcanic Obsidian</option><option value="dragon-ember">36 · Dragon Ember</option><option value="phoenix-flame">37 · Phoenix Flame</option><option value="gothic-cathedral">38 · Gothic Cathedral</option><option value="haunted-ivory">39 · Haunted Ivory</option><option value="blood-moon">40 · Blood Moon</option><option value="forest-spirit">41 · Forest Spirit</option><option value="mossy-ruins">42 · Mossy Ruins</option><option value="sakura-blossom">43 · Sakura Blossom</option><option value="watercolor-garden">44 · Watercolor Garden</option><option value="pastel-dream">45 · Pastel Dream</option><option value="candy-pop">46 · Candy Pop</option><option value="toy-blocks">47 · Toy Blocks</option><option value="pixel-arcade">48 · Pixel Arcade</option><option value="blueprint">49 · Blueprint</option><option value="monochrome-ink">50 · Monochrome Ink</option></select></label>
+          <label><span>Piece design</span><select id="dock-piece-set"><option value="supplied" selected>Original Openboard Pieces</option><option value="auto">Auto · Match board theme</option></select></label>
           <label><span>Interface theme</span><select id="dock-interface-theme"><option value="dark">Night</option><option value="light">Day</option></select></label>
           <label><span>Profile country and flag</span><select id="dock-country-select"><option value="">Choose a country or region</option></select></label>
+          <button class="secondary-button" id="dock-piece-collections-open" type="button">Browse piece collections</button>
           <button class="secondary-button" id="dock-country-save" type="button">Save country</button>
           <p class="social-panel-status" id="dock-country-status" role="status"></p>
           <label class="social-sound-toggle"><input type="checkbox" id="dock-sound-toggle" /> <span>Move sounds</span></label>
@@ -612,7 +632,7 @@
         </div>
         <label class="practice-toggle"><input id="practice-auto-coach" type="checkbox" checked /><span>Explain moves automatically</span></label>
         <label class="practice-toggle"><input id="practice-hints-enabled" type="checkbox" checked /><span>Hints enabled</span></label>
-        <p class="practice-setup-note">Start with Pip for a gentle game, or pick one of nine original cat personalities with its own strength and playing style. Practice does not affect your rating.</p>
+        <p class="practice-setup-note">Start with Pip for a gentle game, or choose one of eight original cat personalities with its own strength and playing style. Practice does not affect your rating.</p>
         <button class="primary-button" id="practice-start" type="button">Start guided game</button>
       </div>
     </dialog>
@@ -1010,7 +1030,7 @@
         <button class="directory-close" id="close-display-settings" type="button" aria-label="Close display settings">×</button>
       </div>
       <div class="sound-settings-controls">
-        <label class="rule-toggle"><input type="checkbox" id="show-opponent-card" checked /><span><strong>Opponent card</strong><small>Hides the bot name, difficulty, and play style card.</small></span></label>
+        <label class="rule-toggle"><input type="checkbox" id="show-opponent-card" checked /><span><strong>Opponent card</strong><small>Hides the bot name, difficulty, and estimated Elo card.</small></span></label>
         <label class="rule-toggle"><input type="checkbox" id="show-move-list" checked /><span><strong>Move list</strong><small>Hides the move history beside the board.</small></span></label>
         <label class="rule-toggle"><input type="checkbox" id="show-opening-insights" checked /><span><strong>Opening &amp; move notes</strong><small>Hides the opening name and quick move feedback card.</small></span></label>
         <label class="rule-toggle"><input type="checkbox" id="show-panel-footer" checked /><span><strong>Info footer</strong><small>Hides the privacy note, engine note, and sound controls.</small></span></label>
@@ -1061,6 +1081,32 @@
         <button class="primary-button" id="announcement-popup-dismiss" type="button">Got it</button>
       </div>
     </dialog>
+    <dialog id="piece-collections-dialog" class="piece-collections-dialog" aria-labelledby="piece-collections-title">
+      <div class="piece-collections-header">
+        <div><p class="eyebrow">PIECE LIBRARY</p><h2 id="piece-collections-title">Piece collections</h2></div>
+        <button class="directory-close" id="piece-collections-close" type="button" aria-label="Close piece collections">×</button>
+      </div>
+      <section class="piece-collections-featured" aria-label="Collection preview">
+        <img id="piece-collection-preview-image" src="./piece-styles/previews/supplied.png" alt="" />
+        <div class="piece-collections-featured-copy">
+          <p class="eyebrow" id="piece-collection-preview-category">DEFAULT COLLECTION</p>
+          <h3 id="piece-collection-preview-name">Original Openboard Pieces</h3>
+          <p id="piece-collection-preview-desc">Original Openboard chess artwork for every piece type.</p>
+          <p class="piece-collection-note" id="piece-collection-preview-meta"></p>
+        </div>
+      </section>
+      <div class="piece-collection-controls">
+        <label class="sr-only" for="piece-collection-search">Search piece collections</label>
+        <input id="piece-collection-search" type="search" placeholder="Search by name, style, or board match" autocomplete="off" />
+        <div class="piece-collection-categories" id="piece-collection-categories" role="group" aria-label="Filter collections by category"></div>
+      </div>
+      <p class="piece-collection-count" id="piece-collection-count" role="status">Showing 0 collections</p>
+      <div class="piece-collection-grid" id="piece-collection-grid"></div>
+      <p class="piece-collection-empty" id="piece-collection-empty" hidden>No collections match this search.</p>
+      <div class="piece-collections-actions">
+        <button class="primary-button" id="piece-collections-done" type="button">Done</button>
+      </div>
+    </dialog>
     <script defer src="./src/sound-manifest.js?v=2"></script>
     <script defer src="./src/piece-theme.js"></script>
     <script defer src="./src/game-insights.js?v=10"></script>
@@ -1074,7 +1120,8 @@
     <script defer src="./src/position-setup.js?v=1"></script>
     <script defer src="./src/premove-moves.js?v=3"></script>
     <script defer src="./src/visual-themes.js?v=1"></script>
-    <script defer src="./src/announcements.js?v=47"></script>
-    <script defer src="./src/main.js?v=159"></script>
+    <script defer src="./src/piece-styles.js?v=1"></script>
+    <script defer src="./src/announcements.js?v=48"></script>
+    <script defer src="./src/main.js?v=160"></script>
   </body>
 </html>
