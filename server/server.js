@@ -1471,6 +1471,38 @@ function sendSocialResponse(response, statusCode, body) {
   }).end(JSON.stringify(body));
 }
 
+function normalizeChallengeMetadata(value) {
+  const source = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  const chessType = typeof source.chessType === 'string' && /^[a-z0-9-]{1,60}$/.test(source.chessType)
+    ? source.chessType : 'normal-chess';
+  const modeId = typeof source.modeId === 'string' && /^[a-z0-9-]{0,60}$/.test(source.modeId)
+    ? source.modeId : '';
+  const boardSize = [8, 10, 12, 14, 16, 18].includes(Number(source.boardSize)) ? Number(source.boardSize) : 8;
+  const pieceCount = Number.isFinite(Number(source.pieceCount))
+    ? Math.max(0, Math.min(400, Math.round(Number(source.pieceCount)))) : 32;
+  const colorPreference = ['w', 'b', 'random'].includes(source.colorPreference) ? source.colorPreference : 'random';
+  const timeControl = Number.isFinite(Number(source.timeControl))
+    ? Math.max(0, Math.min(3600, Math.round(Number(source.timeControl)))) : 300;
+  const variant = normalizeOnlineVariant(source.variant) || null;
+  if (source.variant != null && source.variant !== '' && variant === null) return null;
+  const cleanConfig = {};
+  if (source.config && typeof source.config === 'object' && !Array.isArray(source.config)) {
+    for (const key of ['initialFen', 'variantLabel', 'modeName', 'chessTypeLabel']) {
+      if (typeof source.config[key] === 'string') cleanConfig[key] = source.config[key].slice(0, 4000);
+    }
+  }
+  return {
+    chessType,
+    modeId,
+    boardSize,
+    pieceCount,
+    colorPreference,
+    timeControl,
+    variant: variant || { boardSize: 8 },
+    config: cleanConfig,
+  };
+}
+
 function makeAuthorizationHeader(accessToken) {
   const scheme = 'Bearer';
   return `${scheme} ${accessToken}`;
@@ -1663,7 +1695,12 @@ function leaveRoom(player, reason = 'disconnect') {
       spectator.socket.close(1000, 'Game ended.');
     }
     room.spectators.clear();
-    rooms.delete(room.code);
+    const keepForResume = !room.gameEnded && room.chess.history().length > 0;
+    if (keepForResume) {
+      room.expiresAt = Date.now() + roomLifetimeMs;
+    } else {
+      rooms.delete(room.code);
+    }
   }
 }
 
@@ -1898,13 +1935,13 @@ async function handleMessage(socket, player, rawMessage) {
       send(socket, { type: 'error', message: 'That lobby password is incorrect.' });
       return;
     }
-    if (![room.players.w, room.players.b].some(
+    const reconnectColor = ['w', 'b'].find((color) => room.players[color].accountId === player.identity.id);
+    if (!reconnectColor && ![room.players.w, room.players.b].some(
       (slot) => slot.socket?.readyState === WebSocket.OPEN,
     )) {
       send(socket, { type: 'error', message: 'That lobby is empty and can no longer be rejoined.' });
       return;
     }
-    const reconnectColor = ['w', 'b'].find((color) => room.players[color].accountId === player.identity.id);
     if (reconnectColor && room.players[reconnectColor].socket?.readyState === WebSocket.OPEN) {
       send(socket, { type: 'error', message: `You are already connected to room ${room.code}.` });
       return;
@@ -2527,8 +2564,10 @@ const server = http.createServer(async (request, response) => {
         const challengeType = body?.challengeType;
         const roomCode = typeof body?.roomCode === 'string' ? body.roomCode.trim().toUpperCase() : null;
         const scheduledAt = typeof body?.scheduledAt === 'string' ? new Date(body.scheduledAt) : null;
+        const metadata = normalizeChallengeMetadata(body?.metadata);
         if (!/^[A-Za-z0-9_]{3,20}$/.test(username)
           || !['now', 'scheduled'].includes(challengeType)
+          || !metadata
           || (challengeType === 'now'
             && (!roomCode || !/^[A-Z0-9]{6}$/.test(roomCode) || body?.scheduledAt != null))
           || (challengeType === 'scheduled'
@@ -2543,6 +2582,48 @@ const server = http.createServer(async (request, response) => {
           p_challenge_type: challengeType,
           p_room_code: roomCode,
           p_scheduled_at: scheduledAt?.toISOString() || null,
+          p_metadata: metadata,
+        });
+        sendSocialResponse(response, 200, result);
+        return;
+      } else if (request.method === 'POST' && requestUrl.pathname === '/social/challenges/cancel') {
+        const body = await readJsonBody(request);
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body?.challengeId || '')) {
+          sendSocialResponse(response, 400, { message: 'Choose a valid pending challenge to cancel.' });
+          return;
+        }
+        result = await callSocialRpc('openboard_cancel_game_challenge', {
+          p_user_id: identity.id,
+          p_challenge_id: body.challengeId,
+        });
+      } else if (request.method === 'GET' && requestUrl.pathname === '/social/notifications') {
+        result = await callSocialRpc('openboard_list_notifications', { p_user_id: identity.id });
+      } else if (request.method === 'POST' && requestUrl.pathname === '/social/notifications/read') {
+        const body = await readJsonBody(request);
+        const ids = Array.isArray(body?.notificationIds)
+          ? body.notificationIds.filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))
+          : null;
+        result = await callSocialRpc('openboard_mark_notifications_read', {
+          p_user_id: identity.id,
+          p_notification_ids: body?.all === true ? null : ids,
+          p_all: body?.all === true,
+        });
+      } else if (request.method === 'GET' && requestUrl.pathname === '/social/games') {
+        result = await callSocialRpc('openboard_load_online_games', { p_user_id: identity.id });
+      } else if (request.method === 'POST' && requestUrl.pathname === '/social/games') {
+        const body = await readJsonBody(request);
+        const game = body?.game;
+        if (!game || typeof game !== 'object' || typeof game.id !== 'string'
+          || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(game.id)
+          || typeof game.whiteId !== 'string'
+          || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(game.whiteId)
+          || (game.blackId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(game.blackId))) {
+          sendSocialResponse(response, 400, { message: 'The saved game record is invalid.' });
+          return;
+        }
+        result = await callSocialRpc('openboard_save_online_game', {
+          p_user_id: identity.id,
+          p_game: game,
         });
         sendSocialResponse(response, 200, result);
         return;

@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#17231f" />
     <meta name="description" content="A free, original chess game with a built-in local AI opponent." />
     <title>Openboard — Play Chess</title>
-    <link rel="stylesheet" href="./src/style.css?v=92" />
+    <link rel="stylesheet" href="./src/style.css?v=94" />
   </head>
   <body>
     <div id="app">
@@ -19,7 +19,23 @@
           <span class="brand-mark" aria-hidden="true">♞</span>
           <span>openboard</span>
         </a>
-        <span class="topbar-note">Chess, on your terms.</span>
+        <div class="topbar-right">
+          <span class="topbar-note">Chess, on your terms.</span>
+          <button class="notification-bell" id="notification-bell" type="button" aria-label="Open notifications" aria-expanded="false" aria-controls="notification-dropdown">
+            <span aria-hidden="true">🔔</span><span class="notification-bell-badge" id="notification-bell-badge" hidden></span>
+          </button>
+        </div>
+        <section class="notification-dropdown" id="notification-dropdown" aria-label="Notifications" hidden>
+          <header class="notification-dropdown-header">
+            <strong>Notifications</strong>
+            <div>
+              <button class="secondary-button" id="notification-mark-all" type="button">Mark all read</button>
+              <button class="notification-dropdown-close" id="notification-dropdown-close" type="button" aria-label="Close notifications">×</button>
+            </div>
+          </header>
+          <ul class="notification-list" id="notification-list"></ul>
+          <button class="secondary-button notification-view-all" id="notification-view-all" type="button">Open My Games</button>
+        </section>
       </header>
       <div class="sidebar-backdrop" id="sidebar-backdrop" hidden></div>
       <aside class="site-sidebar" id="site-sidebar" aria-label="Main navigation" aria-hidden="true" inert>
@@ -34,6 +50,7 @@
         </button>
         <nav class="sidebar-primary" aria-label="Explore">
           <button class="sidebar-section" type="button" data-menu-section="play" aria-expanded="false"><span>♟</span>Play</button>
+          <button class="sidebar-section sidebar-my-games" id="sidebar-my-games" type="button" data-my-games-open><span>⚔</span>My Games<span class="sidebar-menu-badge" id="my-games-badge" hidden>0</span></button>
           <button class="sidebar-section" type="button" data-menu-section="puzzles" aria-expanded="false"><span>🧩</span>Puzzles</button>
           <button class="sidebar-section" type="button" data-menu-section="learn" aria-expanded="false"><span>📘</span>Learn</button>
           <button class="sidebar-section" type="button" data-menu-section="train" aria-expanded="false"><span>♜</span>Train</button>
@@ -343,7 +360,39 @@
         </article>
       </main>
 
+      <main class="my-games-page" id="my-games-page" hidden>
+        <div class="my-games-shell">
+          <header class="my-games-header">
+            <div><p class="eyebrow">ONLINE PLAY</p><h1>My Games</h1></div>
+            <div class="my-games-header-actions">
+              <button class="primary-button" id="my-games-new-challenge" type="button">New challenge</button>
+              <button class="secondary-button" id="my-games-back" type="button">← Back to board</button>
+            </div>
+          </header>
+          <div class="my-games-tabs" role="tablist" aria-label="My games sections">
+            <button class="my-games-tab active" type="button" role="tab" data-my-games-tab="active" aria-selected="true">Active <span class="my-games-count" id="my-games-count-active">0</span></button>
+            <button class="my-games-tab" type="button" role="tab" data-my-games-tab="received" aria-selected="false">Received <span class="my-games-count" id="my-games-count-received">0</span></button>
+            <button class="my-games-tab" type="button" role="tab" data-my-games-tab="sent" aria-selected="false">Sent <span class="my-games-count" id="my-games-count-sent">0</span></button>
+            <button class="my-games-tab" type="button" role="tab" data-my-games-tab="history" aria-selected="false">History <span class="my-games-count" id="my-games-count-history">0</span></button>
+          </div>
+          <p class="studio-status" id="my-games-status" role="status" aria-live="polite"></p>
+          <div class="my-games-list" id="my-games-list"></div>
+        </div>
+      </main>
+
       <footer class="site-footer"><span>OPENBOARD</span><span>Free chess for everyone.</span></footer>
+      <div class="toast-stack" id="toast-stack" aria-live="polite" aria-atomic="false"></div>
+      <aside class="challenge-popup" id="challenge-popup" hidden aria-label="New challenge">
+        <p class="eyebrow">NEW CHALLENGE RECEIVED</p>
+        <strong id="challenge-popup-sender">A player challenged you.</strong>
+        <span id="challenge-popup-detail"></span>
+        <div class="challenge-popup-actions">
+          <button class="primary-button" id="challenge-popup-accept" type="button">Accept</button>
+          <button class="secondary-button" id="challenge-popup-deny" type="button">Deny</button>
+          <button class="secondary-button" id="challenge-popup-view" type="button">View Challenge</button>
+          <button class="challenge-popup-close" id="challenge-popup-close" type="button" aria-label="Dismiss challenge popup">×</button>
+        </div>
+      </aside>
 
       <aside class="social-panel" id="social-panel" aria-label="Social tools" hidden>
         <header class="social-panel-header">
@@ -913,6 +962,12 @@
         <button class="browse-bots-button custom-rules-button" id="online-custom-rules-open" type="button"><span>Custom rules</span><span id="online-custom-rules-summary">Standard chess · draws allowed ↗</span></button>
         <button class="browse-bots-button custom-rules-button" id="online-position-editor-open" type="button"><span>Customize Board</span><span id="online-position-summary">Standard starting position ↗</span></button>
         <small class="online-variant-note">Normal Chess (8×8) and Chess Wars Conquest (18×18) work in public and private online rooms. Choose the chess type above before creating a lobby.</small>
+        <section class="online-challenge-box" aria-label="Send a head-to-head challenge">
+          <strong>Challenge a player</strong>
+          <p class="online-challenge-summary" id="online-challenge-summary"></p>
+          <label class="studio-field"><span>Opponent username</span><input id="online-challenge-username" maxlength="20" autocomplete="off" placeholder="Player username" /></label>
+          <button class="primary-button" id="online-challenge-send" type="button">Create room &amp; send challenge</button>
+        </section>
       </section>
       <div class="online-tabs" role="tablist" aria-label="Online game options">
         <button class="online-tab active" id="online-friends-tab" type="button" role="tab" aria-selected="true" aria-controls="online-friends-panel">Friend invite</button>
@@ -1121,8 +1176,8 @@
     <script defer src="./src/position-setup.js?v=2"></script>
     <script defer src="./src/premove-moves.js?v=3"></script>
     <script defer src="./src/visual-themes.js?v=1"></script>
-    <script defer src="./src/piece-styles.js?v=1"></script>
+    <script defer src="./src/piece-styles.js?v=2"></script>
     <script defer src="./src/announcements.js?v=51"></script>
-    <script defer src="./src/main.js?v=163"></script>
+    <script defer src="./src/main.js?v=165"></script>
   </body>
 </html>

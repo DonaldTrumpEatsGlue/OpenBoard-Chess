@@ -97,6 +97,23 @@
     { id: 'enchanted-carving', name: 'Enchanted Carving', description: 'Detailed carved fantasy art for the 12 core pieces. Other piece types use the original artwork.', matchThemes: ['walnut', 'forest-moss'], kind: 'partial', source: 'illustrated-subset' },
   ];
 
+  // Twelve material and palette skins derived from the original Openboard artwork.
+  // Each pack has all 48 pieces in White and Black under pieces/themes/<id>.
+  const materialCollections = [
+    { id: 'aurora-borealis', name: 'Aurora Borealis', description: 'Cool sea-glass teal, aurora mint, and deep blue-green outlines.' },
+    { id: 'garnet-velvet', name: 'Garnet Velvet', description: 'Garnet, muted wine, rose, and warm ivory highlights.' },
+    { id: 'cobalt-enamel', name: 'Cobalt Enamel', description: 'Deep cobalt blue, porcelain, and clear steel-blue linework.' },
+    { id: 'verdigris-bronze', name: 'Verdigris Bronze', description: 'Aged bronze with restrained oxidized teal accents.' },
+    { id: 'moonstone-silver', name: 'Moonstone Silver', description: 'Pearl silver, cool lavender shadows, and graphite outlines.' },
+    { id: 'amber-resin', name: 'Amber Resin', description: 'Honey amber, warm cream, and dark resin outlines.' },
+    { id: 'crimson-lacquer', name: 'Crimson Lacquer', description: 'Deep lacquer red, muted scarlet, and pale warm highlights.' },
+    { id: 'lichen-stone', name: 'Lichen Stone', description: 'Muted stone, moss green, and natural mineral highlights.' },
+    { id: 'opal-mist', name: 'Opal Mist', description: 'Soft opal lilac, pale rose, and misty blue undertones.' },
+    { id: 'frosted-slate', name: 'Frosted Slate', description: 'Glacier blue, slate, and icy silver highlights.' },
+    { id: 'rosewood-porcelain', name: 'Rosewood Porcelain', description: 'Rosewood brown, warm porcelain, and muted blush accents.' },
+    { id: 'solar-brass', name: 'Solar Brass', description: 'Brushed brass, pale gold, and dark bronze detailing.' },
+  ];
+
   // The user's 50 themed packs live in pieces/themes and keep their existing ids.
   const themedPacks = [
     { id: 'imperial-gold', name: 'Imperial Gold' },
@@ -153,6 +170,15 @@
 
   const collections = [
     ...newCollections.map((style) => ({ ...style, kind: 'complete', source: 'new-vector' })),
+    ...materialCollections.map((style) => ({
+      ...style,
+      category: 'materials',
+      description: `${style.description} Derived from the original Openboard artwork.`,
+      matchThemes: [],
+      kind: 'complete',
+      source: 'material-skin',
+      assetBase: `./pieces/themes/${style.id}`,
+    })),
     ...themedPacks.map((style) => ({
       ...style,
       category: 'themed',

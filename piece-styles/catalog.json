@@ -22255,15 +22255,2512 @@
           "b": "piece-styles/enchanted-carving/Black/black-paladin.png"
         }
       }
+    },
+    {
+      "id": "aurora-borealis",
+      "name": "Aurora Borealis",
+      "category": "materials",
+      "description": "Cool sea-glass teal, aurora mint, and deep blue-green outlines. Derived from the original Openboard artwork.",
+      "kind": "complete",
+      "source": "material-skin",
+      "pieces_count": 48,
+      "pairs_count": 48,
+      "png_count": 96,
+      "complete": true,
+      "preview": "./piece-styles/previews/aurora-borealis.png",
+      "matching_board_themes": [],
+      "assets": {
+        "king": {
+          "w": "pieces/themes/aurora-borealis/White/white-king.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-king.png"
+        },
+        "queen": {
+          "w": "pieces/themes/aurora-borealis/White/white-queen.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-queen.png"
+        },
+        "rook": {
+          "w": "pieces/themes/aurora-borealis/White/white-rook.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-rook.png"
+        },
+        "bishop": {
+          "w": "pieces/themes/aurora-borealis/White/white-bishop.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-bishop.png"
+        },
+        "knight": {
+          "w": "pieces/themes/aurora-borealis/White/white-knight.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-knight.png"
+        },
+        "pawn": {
+          "w": "pieces/themes/aurora-borealis/White/white-pawn.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-pawn.png"
+        },
+        "archbishop": {
+          "w": "pieces/themes/aurora-borealis/White/white-archbishop.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-archbishop.png"
+        },
+        "chancellor": {
+          "w": "pieces/themes/aurora-borealis/White/white-chancellor.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-chancellor.png"
+        },
+        "paladin": {
+          "w": "pieces/themes/aurora-borealis/White/white-paladin.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-paladin.png"
+        },
+        "star": {
+          "w": "pieces/themes/aurora-borealis/White/white-star.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-star.png"
+        },
+        "dragon": {
+          "w": "pieces/themes/aurora-borealis/White/white-dragon.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-dragon.png"
+        },
+        "pegasus": {
+          "w": "pieces/themes/aurora-borealis/White/white-pegasus.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-pegasus.png"
+        },
+        "camel": {
+          "w": "pieces/themes/aurora-borealis/White/white-camel.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-camel.png"
+        },
+        "elephant": {
+          "w": "pieces/themes/aurora-borealis/White/white-elephant.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-elephant.png"
+        },
+        "unicorn": {
+          "w": "pieces/themes/aurora-borealis/White/white-unicorn.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-unicorn.png"
+        },
+        "griffin": {
+          "w": "pieces/themes/aurora-borealis/White/white-griffin.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-griffin.png"
+        },
+        "lion": {
+          "w": "pieces/themes/aurora-borealis/White/white-lion.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-lion.png"
+        },
+        "hound": {
+          "w": "pieces/themes/aurora-borealis/White/white-hound.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-hound.png"
+        },
+        "ram": {
+          "w": "pieces/themes/aurora-borealis/White/white-ram.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-ram.png"
+        },
+        "centaur": {
+          "w": "pieces/themes/aurora-borealis/White/white-centaur.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-centaur.png"
+        },
+        "catapult": {
+          "w": "pieces/themes/aurora-borealis/White/white-catapult.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-catapult.png"
+        },
+        "cannon": {
+          "w": "pieces/themes/aurora-borealis/White/white-cannon.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-cannon.png"
+        },
+        "automaton": {
+          "w": "pieces/themes/aurora-borealis/White/white-automaton.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-automaton.png"
+        },
+        "clocktower": {
+          "w": "pieces/themes/aurora-borealis/White/white-clocktower.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-clocktower.png"
+        },
+        "bastion": {
+          "w": "pieces/themes/aurora-borealis/White/white-bastion.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-bastion.png"
+        },
+        "ship": {
+          "w": "pieces/themes/aurora-borealis/White/white-ship.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-ship.png"
+        },
+        "anvil": {
+          "w": "pieces/themes/aurora-borealis/White/white-anvil.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-anvil.png"
+        },
+        "chariot": {
+          "w": "pieces/themes/aurora-borealis/White/white-chariot.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-chariot.png"
+        },
+        "clocktower_alt": {
+          "w": "pieces/themes/aurora-borealis/White/white-clocktower_alt.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-clocktower_alt.png"
+        },
+        "ballista": {
+          "w": "pieces/themes/aurora-borealis/White/white-ballista.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-ballista.png"
+        },
+        "spearpawn": {
+          "w": "pieces/themes/aurora-borealis/White/white-spearpawn.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-spearpawn.png"
+        },
+        "witch": {
+          "w": "pieces/themes/aurora-borealis/White/white-witch.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-witch.png"
+        },
+        "halberdier": {
+          "w": "pieces/themes/aurora-borealis/White/white-halberdier.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-halberdier.png"
+        },
+        "astral_globe": {
+          "w": "pieces/themes/aurora-borealis/White/white-astral_globe.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-astral_globe.png"
+        },
+        "archer": {
+          "w": "pieces/themes/aurora-borealis/White/white-archer.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-archer.png"
+        },
+        "jester": {
+          "w": "pieces/themes/aurora-borealis/White/white-jester.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-jester.png"
+        },
+        "noble": {
+          "w": "pieces/themes/aurora-borealis/White/white-noble.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-noble.png"
+        },
+        "angel": {
+          "w": "pieces/themes/aurora-borealis/White/white-angel.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-angel.png"
+        },
+        "phoenix": {
+          "w": "pieces/themes/aurora-borealis/White/white-phoenix.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-phoenix.png"
+        },
+        "serpent": {
+          "w": "pieces/themes/aurora-borealis/White/white-serpent.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-serpent.png"
+        },
+        "grim_reaper": {
+          "w": "pieces/themes/aurora-borealis/White/white-grim_reaper.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-grim_reaper.png"
+        },
+        "monk": {
+          "w": "pieces/themes/aurora-borealis/White/white-monk.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-monk.png"
+        },
+        "viking": {
+          "w": "pieces/themes/aurora-borealis/White/white-viking.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-viking.png"
+        },
+        "sea_serpent": {
+          "w": "pieces/themes/aurora-borealis/White/white-sea_serpent.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-sea_serpent.png"
+        },
+        "valkyrie": {
+          "w": "pieces/themes/aurora-borealis/White/white-valkyrie.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-valkyrie.png"
+        },
+        "samurai": {
+          "w": "pieces/themes/aurora-borealis/White/white-samurai.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-samurai.png"
+        },
+        "gargoyle": {
+          "w": "pieces/themes/aurora-borealis/White/white-gargoyle.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-gargoyle.png"
+        },
+        "templar": {
+          "w": "pieces/themes/aurora-borealis/White/white-templar.png",
+          "b": "pieces/themes/aurora-borealis/Black/black-templar.png"
+        }
+      }
+    },
+    {
+      "id": "garnet-velvet",
+      "name": "Garnet Velvet",
+      "category": "materials",
+      "description": "Garnet, muted wine, rose, and warm ivory highlights. Derived from the original Openboard artwork.",
+      "kind": "complete",
+      "source": "material-skin",
+      "pieces_count": 48,
+      "pairs_count": 48,
+      "png_count": 96,
+      "complete": true,
+      "preview": "./piece-styles/previews/garnet-velvet.png",
+      "matching_board_themes": [],
+      "assets": {
+        "king": {
+          "w": "pieces/themes/garnet-velvet/White/white-king.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-king.png"
+        },
+        "queen": {
+          "w": "pieces/themes/garnet-velvet/White/white-queen.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-queen.png"
+        },
+        "rook": {
+          "w": "pieces/themes/garnet-velvet/White/white-rook.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-rook.png"
+        },
+        "bishop": {
+          "w": "pieces/themes/garnet-velvet/White/white-bishop.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-bishop.png"
+        },
+        "knight": {
+          "w": "pieces/themes/garnet-velvet/White/white-knight.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-knight.png"
+        },
+        "pawn": {
+          "w": "pieces/themes/garnet-velvet/White/white-pawn.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-pawn.png"
+        },
+        "archbishop": {
+          "w": "pieces/themes/garnet-velvet/White/white-archbishop.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-archbishop.png"
+        },
+        "chancellor": {
+          "w": "pieces/themes/garnet-velvet/White/white-chancellor.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-chancellor.png"
+        },
+        "paladin": {
+          "w": "pieces/themes/garnet-velvet/White/white-paladin.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-paladin.png"
+        },
+        "star": {
+          "w": "pieces/themes/garnet-velvet/White/white-star.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-star.png"
+        },
+        "dragon": {
+          "w": "pieces/themes/garnet-velvet/White/white-dragon.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-dragon.png"
+        },
+        "pegasus": {
+          "w": "pieces/themes/garnet-velvet/White/white-pegasus.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-pegasus.png"
+        },
+        "camel": {
+          "w": "pieces/themes/garnet-velvet/White/white-camel.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-camel.png"
+        },
+        "elephant": {
+          "w": "pieces/themes/garnet-velvet/White/white-elephant.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-elephant.png"
+        },
+        "unicorn": {
+          "w": "pieces/themes/garnet-velvet/White/white-unicorn.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-unicorn.png"
+        },
+        "griffin": {
+          "w": "pieces/themes/garnet-velvet/White/white-griffin.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-griffin.png"
+        },
+        "lion": {
+          "w": "pieces/themes/garnet-velvet/White/white-lion.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-lion.png"
+        },
+        "hound": {
+          "w": "pieces/themes/garnet-velvet/White/white-hound.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-hound.png"
+        },
+        "ram": {
+          "w": "pieces/themes/garnet-velvet/White/white-ram.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-ram.png"
+        },
+        "centaur": {
+          "w": "pieces/themes/garnet-velvet/White/white-centaur.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-centaur.png"
+        },
+        "catapult": {
+          "w": "pieces/themes/garnet-velvet/White/white-catapult.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-catapult.png"
+        },
+        "cannon": {
+          "w": "pieces/themes/garnet-velvet/White/white-cannon.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-cannon.png"
+        },
+        "automaton": {
+          "w": "pieces/themes/garnet-velvet/White/white-automaton.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-automaton.png"
+        },
+        "clocktower": {
+          "w": "pieces/themes/garnet-velvet/White/white-clocktower.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-clocktower.png"
+        },
+        "bastion": {
+          "w": "pieces/themes/garnet-velvet/White/white-bastion.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-bastion.png"
+        },
+        "ship": {
+          "w": "pieces/themes/garnet-velvet/White/white-ship.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-ship.png"
+        },
+        "anvil": {
+          "w": "pieces/themes/garnet-velvet/White/white-anvil.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-anvil.png"
+        },
+        "chariot": {
+          "w": "pieces/themes/garnet-velvet/White/white-chariot.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-chariot.png"
+        },
+        "clocktower_alt": {
+          "w": "pieces/themes/garnet-velvet/White/white-clocktower_alt.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-clocktower_alt.png"
+        },
+        "ballista": {
+          "w": "pieces/themes/garnet-velvet/White/white-ballista.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-ballista.png"
+        },
+        "spearpawn": {
+          "w": "pieces/themes/garnet-velvet/White/white-spearpawn.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-spearpawn.png"
+        },
+        "witch": {
+          "w": "pieces/themes/garnet-velvet/White/white-witch.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-witch.png"
+        },
+        "halberdier": {
+          "w": "pieces/themes/garnet-velvet/White/white-halberdier.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-halberdier.png"
+        },
+        "astral_globe": {
+          "w": "pieces/themes/garnet-velvet/White/white-astral_globe.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-astral_globe.png"
+        },
+        "archer": {
+          "w": "pieces/themes/garnet-velvet/White/white-archer.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-archer.png"
+        },
+        "jester": {
+          "w": "pieces/themes/garnet-velvet/White/white-jester.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-jester.png"
+        },
+        "noble": {
+          "w": "pieces/themes/garnet-velvet/White/white-noble.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-noble.png"
+        },
+        "angel": {
+          "w": "pieces/themes/garnet-velvet/White/white-angel.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-angel.png"
+        },
+        "phoenix": {
+          "w": "pieces/themes/garnet-velvet/White/white-phoenix.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-phoenix.png"
+        },
+        "serpent": {
+          "w": "pieces/themes/garnet-velvet/White/white-serpent.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-serpent.png"
+        },
+        "grim_reaper": {
+          "w": "pieces/themes/garnet-velvet/White/white-grim_reaper.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-grim_reaper.png"
+        },
+        "monk": {
+          "w": "pieces/themes/garnet-velvet/White/white-monk.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-monk.png"
+        },
+        "viking": {
+          "w": "pieces/themes/garnet-velvet/White/white-viking.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-viking.png"
+        },
+        "sea_serpent": {
+          "w": "pieces/themes/garnet-velvet/White/white-sea_serpent.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-sea_serpent.png"
+        },
+        "valkyrie": {
+          "w": "pieces/themes/garnet-velvet/White/white-valkyrie.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-valkyrie.png"
+        },
+        "samurai": {
+          "w": "pieces/themes/garnet-velvet/White/white-samurai.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-samurai.png"
+        },
+        "gargoyle": {
+          "w": "pieces/themes/garnet-velvet/White/white-gargoyle.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-gargoyle.png"
+        },
+        "templar": {
+          "w": "pieces/themes/garnet-velvet/White/white-templar.png",
+          "b": "pieces/themes/garnet-velvet/Black/black-templar.png"
+        }
+      }
+    },
+    {
+      "id": "cobalt-enamel",
+      "name": "Cobalt Enamel",
+      "category": "materials",
+      "description": "Deep cobalt blue, porcelain, and clear steel-blue linework. Derived from the original Openboard artwork.",
+      "kind": "complete",
+      "source": "material-skin",
+      "pieces_count": 48,
+      "pairs_count": 48,
+      "png_count": 96,
+      "complete": true,
+      "preview": "./piece-styles/previews/cobalt-enamel.png",
+      "matching_board_themes": [],
+      "assets": {
+        "king": {
+          "w": "pieces/themes/cobalt-enamel/White/white-king.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-king.png"
+        },
+        "queen": {
+          "w": "pieces/themes/cobalt-enamel/White/white-queen.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-queen.png"
+        },
+        "rook": {
+          "w": "pieces/themes/cobalt-enamel/White/white-rook.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-rook.png"
+        },
+        "bishop": {
+          "w": "pieces/themes/cobalt-enamel/White/white-bishop.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-bishop.png"
+        },
+        "knight": {
+          "w": "pieces/themes/cobalt-enamel/White/white-knight.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-knight.png"
+        },
+        "pawn": {
+          "w": "pieces/themes/cobalt-enamel/White/white-pawn.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-pawn.png"
+        },
+        "archbishop": {
+          "w": "pieces/themes/cobalt-enamel/White/white-archbishop.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-archbishop.png"
+        },
+        "chancellor": {
+          "w": "pieces/themes/cobalt-enamel/White/white-chancellor.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-chancellor.png"
+        },
+        "paladin": {
+          "w": "pieces/themes/cobalt-enamel/White/white-paladin.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-paladin.png"
+        },
+        "star": {
+          "w": "pieces/themes/cobalt-enamel/White/white-star.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-star.png"
+        },
+        "dragon": {
+          "w": "pieces/themes/cobalt-enamel/White/white-dragon.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-dragon.png"
+        },
+        "pegasus": {
+          "w": "pieces/themes/cobalt-enamel/White/white-pegasus.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-pegasus.png"
+        },
+        "camel": {
+          "w": "pieces/themes/cobalt-enamel/White/white-camel.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-camel.png"
+        },
+        "elephant": {
+          "w": "pieces/themes/cobalt-enamel/White/white-elephant.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-elephant.png"
+        },
+        "unicorn": {
+          "w": "pieces/themes/cobalt-enamel/White/white-unicorn.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-unicorn.png"
+        },
+        "griffin": {
+          "w": "pieces/themes/cobalt-enamel/White/white-griffin.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-griffin.png"
+        },
+        "lion": {
+          "w": "pieces/themes/cobalt-enamel/White/white-lion.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-lion.png"
+        },
+        "hound": {
+          "w": "pieces/themes/cobalt-enamel/White/white-hound.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-hound.png"
+        },
+        "ram": {
+          "w": "pieces/themes/cobalt-enamel/White/white-ram.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-ram.png"
+        },
+        "centaur": {
+          "w": "pieces/themes/cobalt-enamel/White/white-centaur.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-centaur.png"
+        },
+        "catapult": {
+          "w": "pieces/themes/cobalt-enamel/White/white-catapult.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-catapult.png"
+        },
+        "cannon": {
+          "w": "pieces/themes/cobalt-enamel/White/white-cannon.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-cannon.png"
+        },
+        "automaton": {
+          "w": "pieces/themes/cobalt-enamel/White/white-automaton.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-automaton.png"
+        },
+        "clocktower": {
+          "w": "pieces/themes/cobalt-enamel/White/white-clocktower.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-clocktower.png"
+        },
+        "bastion": {
+          "w": "pieces/themes/cobalt-enamel/White/white-bastion.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-bastion.png"
+        },
+        "ship": {
+          "w": "pieces/themes/cobalt-enamel/White/white-ship.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-ship.png"
+        },
+        "anvil": {
+          "w": "pieces/themes/cobalt-enamel/White/white-anvil.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-anvil.png"
+        },
+        "chariot": {
+          "w": "pieces/themes/cobalt-enamel/White/white-chariot.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-chariot.png"
+        },
+        "clocktower_alt": {
+          "w": "pieces/themes/cobalt-enamel/White/white-clocktower_alt.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-clocktower_alt.png"
+        },
+        "ballista": {
+          "w": "pieces/themes/cobalt-enamel/White/white-ballista.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-ballista.png"
+        },
+        "spearpawn": {
+          "w": "pieces/themes/cobalt-enamel/White/white-spearpawn.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-spearpawn.png"
+        },
+        "witch": {
+          "w": "pieces/themes/cobalt-enamel/White/white-witch.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-witch.png"
+        },
+        "halberdier": {
+          "w": "pieces/themes/cobalt-enamel/White/white-halberdier.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-halberdier.png"
+        },
+        "astral_globe": {
+          "w": "pieces/themes/cobalt-enamel/White/white-astral_globe.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-astral_globe.png"
+        },
+        "archer": {
+          "w": "pieces/themes/cobalt-enamel/White/white-archer.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-archer.png"
+        },
+        "jester": {
+          "w": "pieces/themes/cobalt-enamel/White/white-jester.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-jester.png"
+        },
+        "noble": {
+          "w": "pieces/themes/cobalt-enamel/White/white-noble.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-noble.png"
+        },
+        "angel": {
+          "w": "pieces/themes/cobalt-enamel/White/white-angel.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-angel.png"
+        },
+        "phoenix": {
+          "w": "pieces/themes/cobalt-enamel/White/white-phoenix.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-phoenix.png"
+        },
+        "serpent": {
+          "w": "pieces/themes/cobalt-enamel/White/white-serpent.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-serpent.png"
+        },
+        "grim_reaper": {
+          "w": "pieces/themes/cobalt-enamel/White/white-grim_reaper.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-grim_reaper.png"
+        },
+        "monk": {
+          "w": "pieces/themes/cobalt-enamel/White/white-monk.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-monk.png"
+        },
+        "viking": {
+          "w": "pieces/themes/cobalt-enamel/White/white-viking.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-viking.png"
+        },
+        "sea_serpent": {
+          "w": "pieces/themes/cobalt-enamel/White/white-sea_serpent.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-sea_serpent.png"
+        },
+        "valkyrie": {
+          "w": "pieces/themes/cobalt-enamel/White/white-valkyrie.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-valkyrie.png"
+        },
+        "samurai": {
+          "w": "pieces/themes/cobalt-enamel/White/white-samurai.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-samurai.png"
+        },
+        "gargoyle": {
+          "w": "pieces/themes/cobalt-enamel/White/white-gargoyle.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-gargoyle.png"
+        },
+        "templar": {
+          "w": "pieces/themes/cobalt-enamel/White/white-templar.png",
+          "b": "pieces/themes/cobalt-enamel/Black/black-templar.png"
+        }
+      }
+    },
+    {
+      "id": "verdigris-bronze",
+      "name": "Verdigris Bronze",
+      "category": "materials",
+      "description": "Aged bronze with restrained oxidized teal accents. Derived from the original Openboard artwork.",
+      "kind": "complete",
+      "source": "material-skin",
+      "pieces_count": 48,
+      "pairs_count": 48,
+      "png_count": 96,
+      "complete": true,
+      "preview": "./piece-styles/previews/verdigris-bronze.png",
+      "matching_board_themes": [],
+      "assets": {
+        "king": {
+          "w": "pieces/themes/verdigris-bronze/White/white-king.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-king.png"
+        },
+        "queen": {
+          "w": "pieces/themes/verdigris-bronze/White/white-queen.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-queen.png"
+        },
+        "rook": {
+          "w": "pieces/themes/verdigris-bronze/White/white-rook.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-rook.png"
+        },
+        "bishop": {
+          "w": "pieces/themes/verdigris-bronze/White/white-bishop.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-bishop.png"
+        },
+        "knight": {
+          "w": "pieces/themes/verdigris-bronze/White/white-knight.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-knight.png"
+        },
+        "pawn": {
+          "w": "pieces/themes/verdigris-bronze/White/white-pawn.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-pawn.png"
+        },
+        "archbishop": {
+          "w": "pieces/themes/verdigris-bronze/White/white-archbishop.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-archbishop.png"
+        },
+        "chancellor": {
+          "w": "pieces/themes/verdigris-bronze/White/white-chancellor.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-chancellor.png"
+        },
+        "paladin": {
+          "w": "pieces/themes/verdigris-bronze/White/white-paladin.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-paladin.png"
+        },
+        "star": {
+          "w": "pieces/themes/verdigris-bronze/White/white-star.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-star.png"
+        },
+        "dragon": {
+          "w": "pieces/themes/verdigris-bronze/White/white-dragon.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-dragon.png"
+        },
+        "pegasus": {
+          "w": "pieces/themes/verdigris-bronze/White/white-pegasus.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-pegasus.png"
+        },
+        "camel": {
+          "w": "pieces/themes/verdigris-bronze/White/white-camel.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-camel.png"
+        },
+        "elephant": {
+          "w": "pieces/themes/verdigris-bronze/White/white-elephant.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-elephant.png"
+        },
+        "unicorn": {
+          "w": "pieces/themes/verdigris-bronze/White/white-unicorn.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-unicorn.png"
+        },
+        "griffin": {
+          "w": "pieces/themes/verdigris-bronze/White/white-griffin.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-griffin.png"
+        },
+        "lion": {
+          "w": "pieces/themes/verdigris-bronze/White/white-lion.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-lion.png"
+        },
+        "hound": {
+          "w": "pieces/themes/verdigris-bronze/White/white-hound.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-hound.png"
+        },
+        "ram": {
+          "w": "pieces/themes/verdigris-bronze/White/white-ram.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-ram.png"
+        },
+        "centaur": {
+          "w": "pieces/themes/verdigris-bronze/White/white-centaur.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-centaur.png"
+        },
+        "catapult": {
+          "w": "pieces/themes/verdigris-bronze/White/white-catapult.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-catapult.png"
+        },
+        "cannon": {
+          "w": "pieces/themes/verdigris-bronze/White/white-cannon.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-cannon.png"
+        },
+        "automaton": {
+          "w": "pieces/themes/verdigris-bronze/White/white-automaton.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-automaton.png"
+        },
+        "clocktower": {
+          "w": "pieces/themes/verdigris-bronze/White/white-clocktower.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-clocktower.png"
+        },
+        "bastion": {
+          "w": "pieces/themes/verdigris-bronze/White/white-bastion.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-bastion.png"
+        },
+        "ship": {
+          "w": "pieces/themes/verdigris-bronze/White/white-ship.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-ship.png"
+        },
+        "anvil": {
+          "w": "pieces/themes/verdigris-bronze/White/white-anvil.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-anvil.png"
+        },
+        "chariot": {
+          "w": "pieces/themes/verdigris-bronze/White/white-chariot.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-chariot.png"
+        },
+        "clocktower_alt": {
+          "w": "pieces/themes/verdigris-bronze/White/white-clocktower_alt.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-clocktower_alt.png"
+        },
+        "ballista": {
+          "w": "pieces/themes/verdigris-bronze/White/white-ballista.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-ballista.png"
+        },
+        "spearpawn": {
+          "w": "pieces/themes/verdigris-bronze/White/white-spearpawn.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-spearpawn.png"
+        },
+        "witch": {
+          "w": "pieces/themes/verdigris-bronze/White/white-witch.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-witch.png"
+        },
+        "halberdier": {
+          "w": "pieces/themes/verdigris-bronze/White/white-halberdier.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-halberdier.png"
+        },
+        "astral_globe": {
+          "w": "pieces/themes/verdigris-bronze/White/white-astral_globe.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-astral_globe.png"
+        },
+        "archer": {
+          "w": "pieces/themes/verdigris-bronze/White/white-archer.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-archer.png"
+        },
+        "jester": {
+          "w": "pieces/themes/verdigris-bronze/White/white-jester.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-jester.png"
+        },
+        "noble": {
+          "w": "pieces/themes/verdigris-bronze/White/white-noble.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-noble.png"
+        },
+        "angel": {
+          "w": "pieces/themes/verdigris-bronze/White/white-angel.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-angel.png"
+        },
+        "phoenix": {
+          "w": "pieces/themes/verdigris-bronze/White/white-phoenix.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-phoenix.png"
+        },
+        "serpent": {
+          "w": "pieces/themes/verdigris-bronze/White/white-serpent.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-serpent.png"
+        },
+        "grim_reaper": {
+          "w": "pieces/themes/verdigris-bronze/White/white-grim_reaper.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-grim_reaper.png"
+        },
+        "monk": {
+          "w": "pieces/themes/verdigris-bronze/White/white-monk.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-monk.png"
+        },
+        "viking": {
+          "w": "pieces/themes/verdigris-bronze/White/white-viking.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-viking.png"
+        },
+        "sea_serpent": {
+          "w": "pieces/themes/verdigris-bronze/White/white-sea_serpent.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-sea_serpent.png"
+        },
+        "valkyrie": {
+          "w": "pieces/themes/verdigris-bronze/White/white-valkyrie.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-valkyrie.png"
+        },
+        "samurai": {
+          "w": "pieces/themes/verdigris-bronze/White/white-samurai.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-samurai.png"
+        },
+        "gargoyle": {
+          "w": "pieces/themes/verdigris-bronze/White/white-gargoyle.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-gargoyle.png"
+        },
+        "templar": {
+          "w": "pieces/themes/verdigris-bronze/White/white-templar.png",
+          "b": "pieces/themes/verdigris-bronze/Black/black-templar.png"
+        }
+      }
+    },
+    {
+      "id": "moonstone-silver",
+      "name": "Moonstone Silver",
+      "category": "materials",
+      "description": "Pearl silver, cool lavender shadows, and graphite outlines. Derived from the original Openboard artwork.",
+      "kind": "complete",
+      "source": "material-skin",
+      "pieces_count": 48,
+      "pairs_count": 48,
+      "png_count": 96,
+      "complete": true,
+      "preview": "./piece-styles/previews/moonstone-silver.png",
+      "matching_board_themes": [],
+      "assets": {
+        "king": {
+          "w": "pieces/themes/moonstone-silver/White/white-king.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-king.png"
+        },
+        "queen": {
+          "w": "pieces/themes/moonstone-silver/White/white-queen.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-queen.png"
+        },
+        "rook": {
+          "w": "pieces/themes/moonstone-silver/White/white-rook.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-rook.png"
+        },
+        "bishop": {
+          "w": "pieces/themes/moonstone-silver/White/white-bishop.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-bishop.png"
+        },
+        "knight": {
+          "w": "pieces/themes/moonstone-silver/White/white-knight.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-knight.png"
+        },
+        "pawn": {
+          "w": "pieces/themes/moonstone-silver/White/white-pawn.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-pawn.png"
+        },
+        "archbishop": {
+          "w": "pieces/themes/moonstone-silver/White/white-archbishop.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-archbishop.png"
+        },
+        "chancellor": {
+          "w": "pieces/themes/moonstone-silver/White/white-chancellor.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-chancellor.png"
+        },
+        "paladin": {
+          "w": "pieces/themes/moonstone-silver/White/white-paladin.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-paladin.png"
+        },
+        "star": {
+          "w": "pieces/themes/moonstone-silver/White/white-star.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-star.png"
+        },
+        "dragon": {
+          "w": "pieces/themes/moonstone-silver/White/white-dragon.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-dragon.png"
+        },
+        "pegasus": {
+          "w": "pieces/themes/moonstone-silver/White/white-pegasus.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-pegasus.png"
+        },
+        "camel": {
+          "w": "pieces/themes/moonstone-silver/White/white-camel.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-camel.png"
+        },
+        "elephant": {
+          "w": "pieces/themes/moonstone-silver/White/white-elephant.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-elephant.png"
+        },
+        "unicorn": {
+          "w": "pieces/themes/moonstone-silver/White/white-unicorn.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-unicorn.png"
+        },
+        "griffin": {
+          "w": "pieces/themes/moonstone-silver/White/white-griffin.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-griffin.png"
+        },
+        "lion": {
+          "w": "pieces/themes/moonstone-silver/White/white-lion.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-lion.png"
+        },
+        "hound": {
+          "w": "pieces/themes/moonstone-silver/White/white-hound.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-hound.png"
+        },
+        "ram": {
+          "w": "pieces/themes/moonstone-silver/White/white-ram.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-ram.png"
+        },
+        "centaur": {
+          "w": "pieces/themes/moonstone-silver/White/white-centaur.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-centaur.png"
+        },
+        "catapult": {
+          "w": "pieces/themes/moonstone-silver/White/white-catapult.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-catapult.png"
+        },
+        "cannon": {
+          "w": "pieces/themes/moonstone-silver/White/white-cannon.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-cannon.png"
+        },
+        "automaton": {
+          "w": "pieces/themes/moonstone-silver/White/white-automaton.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-automaton.png"
+        },
+        "clocktower": {
+          "w": "pieces/themes/moonstone-silver/White/white-clocktower.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-clocktower.png"
+        },
+        "bastion": {
+          "w": "pieces/themes/moonstone-silver/White/white-bastion.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-bastion.png"
+        },
+        "ship": {
+          "w": "pieces/themes/moonstone-silver/White/white-ship.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-ship.png"
+        },
+        "anvil": {
+          "w": "pieces/themes/moonstone-silver/White/white-anvil.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-anvil.png"
+        },
+        "chariot": {
+          "w": "pieces/themes/moonstone-silver/White/white-chariot.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-chariot.png"
+        },
+        "clocktower_alt": {
+          "w": "pieces/themes/moonstone-silver/White/white-clocktower_alt.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-clocktower_alt.png"
+        },
+        "ballista": {
+          "w": "pieces/themes/moonstone-silver/White/white-ballista.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-ballista.png"
+        },
+        "spearpawn": {
+          "w": "pieces/themes/moonstone-silver/White/white-spearpawn.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-spearpawn.png"
+        },
+        "witch": {
+          "w": "pieces/themes/moonstone-silver/White/white-witch.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-witch.png"
+        },
+        "halberdier": {
+          "w": "pieces/themes/moonstone-silver/White/white-halberdier.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-halberdier.png"
+        },
+        "astral_globe": {
+          "w": "pieces/themes/moonstone-silver/White/white-astral_globe.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-astral_globe.png"
+        },
+        "archer": {
+          "w": "pieces/themes/moonstone-silver/White/white-archer.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-archer.png"
+        },
+        "jester": {
+          "w": "pieces/themes/moonstone-silver/White/white-jester.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-jester.png"
+        },
+        "noble": {
+          "w": "pieces/themes/moonstone-silver/White/white-noble.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-noble.png"
+        },
+        "angel": {
+          "w": "pieces/themes/moonstone-silver/White/white-angel.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-angel.png"
+        },
+        "phoenix": {
+          "w": "pieces/themes/moonstone-silver/White/white-phoenix.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-phoenix.png"
+        },
+        "serpent": {
+          "w": "pieces/themes/moonstone-silver/White/white-serpent.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-serpent.png"
+        },
+        "grim_reaper": {
+          "w": "pieces/themes/moonstone-silver/White/white-grim_reaper.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-grim_reaper.png"
+        },
+        "monk": {
+          "w": "pieces/themes/moonstone-silver/White/white-monk.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-monk.png"
+        },
+        "viking": {
+          "w": "pieces/themes/moonstone-silver/White/white-viking.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-viking.png"
+        },
+        "sea_serpent": {
+          "w": "pieces/themes/moonstone-silver/White/white-sea_serpent.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-sea_serpent.png"
+        },
+        "valkyrie": {
+          "w": "pieces/themes/moonstone-silver/White/white-valkyrie.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-valkyrie.png"
+        },
+        "samurai": {
+          "w": "pieces/themes/moonstone-silver/White/white-samurai.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-samurai.png"
+        },
+        "gargoyle": {
+          "w": "pieces/themes/moonstone-silver/White/white-gargoyle.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-gargoyle.png"
+        },
+        "templar": {
+          "w": "pieces/themes/moonstone-silver/White/white-templar.png",
+          "b": "pieces/themes/moonstone-silver/Black/black-templar.png"
+        }
+      }
+    },
+    {
+      "id": "amber-resin",
+      "name": "Amber Resin",
+      "category": "materials",
+      "description": "Honey amber, warm cream, and dark resin outlines. Derived from the original Openboard artwork.",
+      "kind": "complete",
+      "source": "material-skin",
+      "pieces_count": 48,
+      "pairs_count": 48,
+      "png_count": 96,
+      "complete": true,
+      "preview": "./piece-styles/previews/amber-resin.png",
+      "matching_board_themes": [],
+      "assets": {
+        "king": {
+          "w": "pieces/themes/amber-resin/White/white-king.png",
+          "b": "pieces/themes/amber-resin/Black/black-king.png"
+        },
+        "queen": {
+          "w": "pieces/themes/amber-resin/White/white-queen.png",
+          "b": "pieces/themes/amber-resin/Black/black-queen.png"
+        },
+        "rook": {
+          "w": "pieces/themes/amber-resin/White/white-rook.png",
+          "b": "pieces/themes/amber-resin/Black/black-rook.png"
+        },
+        "bishop": {
+          "w": "pieces/themes/amber-resin/White/white-bishop.png",
+          "b": "pieces/themes/amber-resin/Black/black-bishop.png"
+        },
+        "knight": {
+          "w": "pieces/themes/amber-resin/White/white-knight.png",
+          "b": "pieces/themes/amber-resin/Black/black-knight.png"
+        },
+        "pawn": {
+          "w": "pieces/themes/amber-resin/White/white-pawn.png",
+          "b": "pieces/themes/amber-resin/Black/black-pawn.png"
+        },
+        "archbishop": {
+          "w": "pieces/themes/amber-resin/White/white-archbishop.png",
+          "b": "pieces/themes/amber-resin/Black/black-archbishop.png"
+        },
+        "chancellor": {
+          "w": "pieces/themes/amber-resin/White/white-chancellor.png",
+          "b": "pieces/themes/amber-resin/Black/black-chancellor.png"
+        },
+        "paladin": {
+          "w": "pieces/themes/amber-resin/White/white-paladin.png",
+          "b": "pieces/themes/amber-resin/Black/black-paladin.png"
+        },
+        "star": {
+          "w": "pieces/themes/amber-resin/White/white-star.png",
+          "b": "pieces/themes/amber-resin/Black/black-star.png"
+        },
+        "dragon": {
+          "w": "pieces/themes/amber-resin/White/white-dragon.png",
+          "b": "pieces/themes/amber-resin/Black/black-dragon.png"
+        },
+        "pegasus": {
+          "w": "pieces/themes/amber-resin/White/white-pegasus.png",
+          "b": "pieces/themes/amber-resin/Black/black-pegasus.png"
+        },
+        "camel": {
+          "w": "pieces/themes/amber-resin/White/white-camel.png",
+          "b": "pieces/themes/amber-resin/Black/black-camel.png"
+        },
+        "elephant": {
+          "w": "pieces/themes/amber-resin/White/white-elephant.png",
+          "b": "pieces/themes/amber-resin/Black/black-elephant.png"
+        },
+        "unicorn": {
+          "w": "pieces/themes/amber-resin/White/white-unicorn.png",
+          "b": "pieces/themes/amber-resin/Black/black-unicorn.png"
+        },
+        "griffin": {
+          "w": "pieces/themes/amber-resin/White/white-griffin.png",
+          "b": "pieces/themes/amber-resin/Black/black-griffin.png"
+        },
+        "lion": {
+          "w": "pieces/themes/amber-resin/White/white-lion.png",
+          "b": "pieces/themes/amber-resin/Black/black-lion.png"
+        },
+        "hound": {
+          "w": "pieces/themes/amber-resin/White/white-hound.png",
+          "b": "pieces/themes/amber-resin/Black/black-hound.png"
+        },
+        "ram": {
+          "w": "pieces/themes/amber-resin/White/white-ram.png",
+          "b": "pieces/themes/amber-resin/Black/black-ram.png"
+        },
+        "centaur": {
+          "w": "pieces/themes/amber-resin/White/white-centaur.png",
+          "b": "pieces/themes/amber-resin/Black/black-centaur.png"
+        },
+        "catapult": {
+          "w": "pieces/themes/amber-resin/White/white-catapult.png",
+          "b": "pieces/themes/amber-resin/Black/black-catapult.png"
+        },
+        "cannon": {
+          "w": "pieces/themes/amber-resin/White/white-cannon.png",
+          "b": "pieces/themes/amber-resin/Black/black-cannon.png"
+        },
+        "automaton": {
+          "w": "pieces/themes/amber-resin/White/white-automaton.png",
+          "b": "pieces/themes/amber-resin/Black/black-automaton.png"
+        },
+        "clocktower": {
+          "w": "pieces/themes/amber-resin/White/white-clocktower.png",
+          "b": "pieces/themes/amber-resin/Black/black-clocktower.png"
+        },
+        "bastion": {
+          "w": "pieces/themes/amber-resin/White/white-bastion.png",
+          "b": "pieces/themes/amber-resin/Black/black-bastion.png"
+        },
+        "ship": {
+          "w": "pieces/themes/amber-resin/White/white-ship.png",
+          "b": "pieces/themes/amber-resin/Black/black-ship.png"
+        },
+        "anvil": {
+          "w": "pieces/themes/amber-resin/White/white-anvil.png",
+          "b": "pieces/themes/amber-resin/Black/black-anvil.png"
+        },
+        "chariot": {
+          "w": "pieces/themes/amber-resin/White/white-chariot.png",
+          "b": "pieces/themes/amber-resin/Black/black-chariot.png"
+        },
+        "clocktower_alt": {
+          "w": "pieces/themes/amber-resin/White/white-clocktower_alt.png",
+          "b": "pieces/themes/amber-resin/Black/black-clocktower_alt.png"
+        },
+        "ballista": {
+          "w": "pieces/themes/amber-resin/White/white-ballista.png",
+          "b": "pieces/themes/amber-resin/Black/black-ballista.png"
+        },
+        "spearpawn": {
+          "w": "pieces/themes/amber-resin/White/white-spearpawn.png",
+          "b": "pieces/themes/amber-resin/Black/black-spearpawn.png"
+        },
+        "witch": {
+          "w": "pieces/themes/amber-resin/White/white-witch.png",
+          "b": "pieces/themes/amber-resin/Black/black-witch.png"
+        },
+        "halberdier": {
+          "w": "pieces/themes/amber-resin/White/white-halberdier.png",
+          "b": "pieces/themes/amber-resin/Black/black-halberdier.png"
+        },
+        "astral_globe": {
+          "w": "pieces/themes/amber-resin/White/white-astral_globe.png",
+          "b": "pieces/themes/amber-resin/Black/black-astral_globe.png"
+        },
+        "archer": {
+          "w": "pieces/themes/amber-resin/White/white-archer.png",
+          "b": "pieces/themes/amber-resin/Black/black-archer.png"
+        },
+        "jester": {
+          "w": "pieces/themes/amber-resin/White/white-jester.png",
+          "b": "pieces/themes/amber-resin/Black/black-jester.png"
+        },
+        "noble": {
+          "w": "pieces/themes/amber-resin/White/white-noble.png",
+          "b": "pieces/themes/amber-resin/Black/black-noble.png"
+        },
+        "angel": {
+          "w": "pieces/themes/amber-resin/White/white-angel.png",
+          "b": "pieces/themes/amber-resin/Black/black-angel.png"
+        },
+        "phoenix": {
+          "w": "pieces/themes/amber-resin/White/white-phoenix.png",
+          "b": "pieces/themes/amber-resin/Black/black-phoenix.png"
+        },
+        "serpent": {
+          "w": "pieces/themes/amber-resin/White/white-serpent.png",
+          "b": "pieces/themes/amber-resin/Black/black-serpent.png"
+        },
+        "grim_reaper": {
+          "w": "pieces/themes/amber-resin/White/white-grim_reaper.png",
+          "b": "pieces/themes/amber-resin/Black/black-grim_reaper.png"
+        },
+        "monk": {
+          "w": "pieces/themes/amber-resin/White/white-monk.png",
+          "b": "pieces/themes/amber-resin/Black/black-monk.png"
+        },
+        "viking": {
+          "w": "pieces/themes/amber-resin/White/white-viking.png",
+          "b": "pieces/themes/amber-resin/Black/black-viking.png"
+        },
+        "sea_serpent": {
+          "w": "pieces/themes/amber-resin/White/white-sea_serpent.png",
+          "b": "pieces/themes/amber-resin/Black/black-sea_serpent.png"
+        },
+        "valkyrie": {
+          "w": "pieces/themes/amber-resin/White/white-valkyrie.png",
+          "b": "pieces/themes/amber-resin/Black/black-valkyrie.png"
+        },
+        "samurai": {
+          "w": "pieces/themes/amber-resin/White/white-samurai.png",
+          "b": "pieces/themes/amber-resin/Black/black-samurai.png"
+        },
+        "gargoyle": {
+          "w": "pieces/themes/amber-resin/White/white-gargoyle.png",
+          "b": "pieces/themes/amber-resin/Black/black-gargoyle.png"
+        },
+        "templar": {
+          "w": "pieces/themes/amber-resin/White/white-templar.png",
+          "b": "pieces/themes/amber-resin/Black/black-templar.png"
+        }
+      }
+    },
+    {
+      "id": "crimson-lacquer",
+      "name": "Crimson Lacquer",
+      "category": "materials",
+      "description": "Deep lacquer red, muted scarlet, and pale warm highlights. Derived from the original Openboard artwork.",
+      "kind": "complete",
+      "source": "material-skin",
+      "pieces_count": 48,
+      "pairs_count": 48,
+      "png_count": 96,
+      "complete": true,
+      "preview": "./piece-styles/previews/crimson-lacquer.png",
+      "matching_board_themes": [],
+      "assets": {
+        "king": {
+          "w": "pieces/themes/crimson-lacquer/White/white-king.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-king.png"
+        },
+        "queen": {
+          "w": "pieces/themes/crimson-lacquer/White/white-queen.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-queen.png"
+        },
+        "rook": {
+          "w": "pieces/themes/crimson-lacquer/White/white-rook.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-rook.png"
+        },
+        "bishop": {
+          "w": "pieces/themes/crimson-lacquer/White/white-bishop.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-bishop.png"
+        },
+        "knight": {
+          "w": "pieces/themes/crimson-lacquer/White/white-knight.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-knight.png"
+        },
+        "pawn": {
+          "w": "pieces/themes/crimson-lacquer/White/white-pawn.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-pawn.png"
+        },
+        "archbishop": {
+          "w": "pieces/themes/crimson-lacquer/White/white-archbishop.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-archbishop.png"
+        },
+        "chancellor": {
+          "w": "pieces/themes/crimson-lacquer/White/white-chancellor.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-chancellor.png"
+        },
+        "paladin": {
+          "w": "pieces/themes/crimson-lacquer/White/white-paladin.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-paladin.png"
+        },
+        "star": {
+          "w": "pieces/themes/crimson-lacquer/White/white-star.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-star.png"
+        },
+        "dragon": {
+          "w": "pieces/themes/crimson-lacquer/White/white-dragon.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-dragon.png"
+        },
+        "pegasus": {
+          "w": "pieces/themes/crimson-lacquer/White/white-pegasus.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-pegasus.png"
+        },
+        "camel": {
+          "w": "pieces/themes/crimson-lacquer/White/white-camel.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-camel.png"
+        },
+        "elephant": {
+          "w": "pieces/themes/crimson-lacquer/White/white-elephant.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-elephant.png"
+        },
+        "unicorn": {
+          "w": "pieces/themes/crimson-lacquer/White/white-unicorn.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-unicorn.png"
+        },
+        "griffin": {
+          "w": "pieces/themes/crimson-lacquer/White/white-griffin.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-griffin.png"
+        },
+        "lion": {
+          "w": "pieces/themes/crimson-lacquer/White/white-lion.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-lion.png"
+        },
+        "hound": {
+          "w": "pieces/themes/crimson-lacquer/White/white-hound.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-hound.png"
+        },
+        "ram": {
+          "w": "pieces/themes/crimson-lacquer/White/white-ram.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-ram.png"
+        },
+        "centaur": {
+          "w": "pieces/themes/crimson-lacquer/White/white-centaur.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-centaur.png"
+        },
+        "catapult": {
+          "w": "pieces/themes/crimson-lacquer/White/white-catapult.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-catapult.png"
+        },
+        "cannon": {
+          "w": "pieces/themes/crimson-lacquer/White/white-cannon.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-cannon.png"
+        },
+        "automaton": {
+          "w": "pieces/themes/crimson-lacquer/White/white-automaton.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-automaton.png"
+        },
+        "clocktower": {
+          "w": "pieces/themes/crimson-lacquer/White/white-clocktower.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-clocktower.png"
+        },
+        "bastion": {
+          "w": "pieces/themes/crimson-lacquer/White/white-bastion.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-bastion.png"
+        },
+        "ship": {
+          "w": "pieces/themes/crimson-lacquer/White/white-ship.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-ship.png"
+        },
+        "anvil": {
+          "w": "pieces/themes/crimson-lacquer/White/white-anvil.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-anvil.png"
+        },
+        "chariot": {
+          "w": "pieces/themes/crimson-lacquer/White/white-chariot.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-chariot.png"
+        },
+        "clocktower_alt": {
+          "w": "pieces/themes/crimson-lacquer/White/white-clocktower_alt.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-clocktower_alt.png"
+        },
+        "ballista": {
+          "w": "pieces/themes/crimson-lacquer/White/white-ballista.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-ballista.png"
+        },
+        "spearpawn": {
+          "w": "pieces/themes/crimson-lacquer/White/white-spearpawn.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-spearpawn.png"
+        },
+        "witch": {
+          "w": "pieces/themes/crimson-lacquer/White/white-witch.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-witch.png"
+        },
+        "halberdier": {
+          "w": "pieces/themes/crimson-lacquer/White/white-halberdier.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-halberdier.png"
+        },
+        "astral_globe": {
+          "w": "pieces/themes/crimson-lacquer/White/white-astral_globe.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-astral_globe.png"
+        },
+        "archer": {
+          "w": "pieces/themes/crimson-lacquer/White/white-archer.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-archer.png"
+        },
+        "jester": {
+          "w": "pieces/themes/crimson-lacquer/White/white-jester.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-jester.png"
+        },
+        "noble": {
+          "w": "pieces/themes/crimson-lacquer/White/white-noble.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-noble.png"
+        },
+        "angel": {
+          "w": "pieces/themes/crimson-lacquer/White/white-angel.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-angel.png"
+        },
+        "phoenix": {
+          "w": "pieces/themes/crimson-lacquer/White/white-phoenix.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-phoenix.png"
+        },
+        "serpent": {
+          "w": "pieces/themes/crimson-lacquer/White/white-serpent.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-serpent.png"
+        },
+        "grim_reaper": {
+          "w": "pieces/themes/crimson-lacquer/White/white-grim_reaper.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-grim_reaper.png"
+        },
+        "monk": {
+          "w": "pieces/themes/crimson-lacquer/White/white-monk.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-monk.png"
+        },
+        "viking": {
+          "w": "pieces/themes/crimson-lacquer/White/white-viking.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-viking.png"
+        },
+        "sea_serpent": {
+          "w": "pieces/themes/crimson-lacquer/White/white-sea_serpent.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-sea_serpent.png"
+        },
+        "valkyrie": {
+          "w": "pieces/themes/crimson-lacquer/White/white-valkyrie.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-valkyrie.png"
+        },
+        "samurai": {
+          "w": "pieces/themes/crimson-lacquer/White/white-samurai.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-samurai.png"
+        },
+        "gargoyle": {
+          "w": "pieces/themes/crimson-lacquer/White/white-gargoyle.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-gargoyle.png"
+        },
+        "templar": {
+          "w": "pieces/themes/crimson-lacquer/White/white-templar.png",
+          "b": "pieces/themes/crimson-lacquer/Black/black-templar.png"
+        }
+      }
+    },
+    {
+      "id": "lichen-stone",
+      "name": "Lichen Stone",
+      "category": "materials",
+      "description": "Muted stone, moss green, and natural mineral highlights. Derived from the original Openboard artwork.",
+      "kind": "complete",
+      "source": "material-skin",
+      "pieces_count": 48,
+      "pairs_count": 48,
+      "png_count": 96,
+      "complete": true,
+      "preview": "./piece-styles/previews/lichen-stone.png",
+      "matching_board_themes": [],
+      "assets": {
+        "king": {
+          "w": "pieces/themes/lichen-stone/White/white-king.png",
+          "b": "pieces/themes/lichen-stone/Black/black-king.png"
+        },
+        "queen": {
+          "w": "pieces/themes/lichen-stone/White/white-queen.png",
+          "b": "pieces/themes/lichen-stone/Black/black-queen.png"
+        },
+        "rook": {
+          "w": "pieces/themes/lichen-stone/White/white-rook.png",
+          "b": "pieces/themes/lichen-stone/Black/black-rook.png"
+        },
+        "bishop": {
+          "w": "pieces/themes/lichen-stone/White/white-bishop.png",
+          "b": "pieces/themes/lichen-stone/Black/black-bishop.png"
+        },
+        "knight": {
+          "w": "pieces/themes/lichen-stone/White/white-knight.png",
+          "b": "pieces/themes/lichen-stone/Black/black-knight.png"
+        },
+        "pawn": {
+          "w": "pieces/themes/lichen-stone/White/white-pawn.png",
+          "b": "pieces/themes/lichen-stone/Black/black-pawn.png"
+        },
+        "archbishop": {
+          "w": "pieces/themes/lichen-stone/White/white-archbishop.png",
+          "b": "pieces/themes/lichen-stone/Black/black-archbishop.png"
+        },
+        "chancellor": {
+          "w": "pieces/themes/lichen-stone/White/white-chancellor.png",
+          "b": "pieces/themes/lichen-stone/Black/black-chancellor.png"
+        },
+        "paladin": {
+          "w": "pieces/themes/lichen-stone/White/white-paladin.png",
+          "b": "pieces/themes/lichen-stone/Black/black-paladin.png"
+        },
+        "star": {
+          "w": "pieces/themes/lichen-stone/White/white-star.png",
+          "b": "pieces/themes/lichen-stone/Black/black-star.png"
+        },
+        "dragon": {
+          "w": "pieces/themes/lichen-stone/White/white-dragon.png",
+          "b": "pieces/themes/lichen-stone/Black/black-dragon.png"
+        },
+        "pegasus": {
+          "w": "pieces/themes/lichen-stone/White/white-pegasus.png",
+          "b": "pieces/themes/lichen-stone/Black/black-pegasus.png"
+        },
+        "camel": {
+          "w": "pieces/themes/lichen-stone/White/white-camel.png",
+          "b": "pieces/themes/lichen-stone/Black/black-camel.png"
+        },
+        "elephant": {
+          "w": "pieces/themes/lichen-stone/White/white-elephant.png",
+          "b": "pieces/themes/lichen-stone/Black/black-elephant.png"
+        },
+        "unicorn": {
+          "w": "pieces/themes/lichen-stone/White/white-unicorn.png",
+          "b": "pieces/themes/lichen-stone/Black/black-unicorn.png"
+        },
+        "griffin": {
+          "w": "pieces/themes/lichen-stone/White/white-griffin.png",
+          "b": "pieces/themes/lichen-stone/Black/black-griffin.png"
+        },
+        "lion": {
+          "w": "pieces/themes/lichen-stone/White/white-lion.png",
+          "b": "pieces/themes/lichen-stone/Black/black-lion.png"
+        },
+        "hound": {
+          "w": "pieces/themes/lichen-stone/White/white-hound.png",
+          "b": "pieces/themes/lichen-stone/Black/black-hound.png"
+        },
+        "ram": {
+          "w": "pieces/themes/lichen-stone/White/white-ram.png",
+          "b": "pieces/themes/lichen-stone/Black/black-ram.png"
+        },
+        "centaur": {
+          "w": "pieces/themes/lichen-stone/White/white-centaur.png",
+          "b": "pieces/themes/lichen-stone/Black/black-centaur.png"
+        },
+        "catapult": {
+          "w": "pieces/themes/lichen-stone/White/white-catapult.png",
+          "b": "pieces/themes/lichen-stone/Black/black-catapult.png"
+        },
+        "cannon": {
+          "w": "pieces/themes/lichen-stone/White/white-cannon.png",
+          "b": "pieces/themes/lichen-stone/Black/black-cannon.png"
+        },
+        "automaton": {
+          "w": "pieces/themes/lichen-stone/White/white-automaton.png",
+          "b": "pieces/themes/lichen-stone/Black/black-automaton.png"
+        },
+        "clocktower": {
+          "w": "pieces/themes/lichen-stone/White/white-clocktower.png",
+          "b": "pieces/themes/lichen-stone/Black/black-clocktower.png"
+        },
+        "bastion": {
+          "w": "pieces/themes/lichen-stone/White/white-bastion.png",
+          "b": "pieces/themes/lichen-stone/Black/black-bastion.png"
+        },
+        "ship": {
+          "w": "pieces/themes/lichen-stone/White/white-ship.png",
+          "b": "pieces/themes/lichen-stone/Black/black-ship.png"
+        },
+        "anvil": {
+          "w": "pieces/themes/lichen-stone/White/white-anvil.png",
+          "b": "pieces/themes/lichen-stone/Black/black-anvil.png"
+        },
+        "chariot": {
+          "w": "pieces/themes/lichen-stone/White/white-chariot.png",
+          "b": "pieces/themes/lichen-stone/Black/black-chariot.png"
+        },
+        "clocktower_alt": {
+          "w": "pieces/themes/lichen-stone/White/white-clocktower_alt.png",
+          "b": "pieces/themes/lichen-stone/Black/black-clocktower_alt.png"
+        },
+        "ballista": {
+          "w": "pieces/themes/lichen-stone/White/white-ballista.png",
+          "b": "pieces/themes/lichen-stone/Black/black-ballista.png"
+        },
+        "spearpawn": {
+          "w": "pieces/themes/lichen-stone/White/white-spearpawn.png",
+          "b": "pieces/themes/lichen-stone/Black/black-spearpawn.png"
+        },
+        "witch": {
+          "w": "pieces/themes/lichen-stone/White/white-witch.png",
+          "b": "pieces/themes/lichen-stone/Black/black-witch.png"
+        },
+        "halberdier": {
+          "w": "pieces/themes/lichen-stone/White/white-halberdier.png",
+          "b": "pieces/themes/lichen-stone/Black/black-halberdier.png"
+        },
+        "astral_globe": {
+          "w": "pieces/themes/lichen-stone/White/white-astral_globe.png",
+          "b": "pieces/themes/lichen-stone/Black/black-astral_globe.png"
+        },
+        "archer": {
+          "w": "pieces/themes/lichen-stone/White/white-archer.png",
+          "b": "pieces/themes/lichen-stone/Black/black-archer.png"
+        },
+        "jester": {
+          "w": "pieces/themes/lichen-stone/White/white-jester.png",
+          "b": "pieces/themes/lichen-stone/Black/black-jester.png"
+        },
+        "noble": {
+          "w": "pieces/themes/lichen-stone/White/white-noble.png",
+          "b": "pieces/themes/lichen-stone/Black/black-noble.png"
+        },
+        "angel": {
+          "w": "pieces/themes/lichen-stone/White/white-angel.png",
+          "b": "pieces/themes/lichen-stone/Black/black-angel.png"
+        },
+        "phoenix": {
+          "w": "pieces/themes/lichen-stone/White/white-phoenix.png",
+          "b": "pieces/themes/lichen-stone/Black/black-phoenix.png"
+        },
+        "serpent": {
+          "w": "pieces/themes/lichen-stone/White/white-serpent.png",
+          "b": "pieces/themes/lichen-stone/Black/black-serpent.png"
+        },
+        "grim_reaper": {
+          "w": "pieces/themes/lichen-stone/White/white-grim_reaper.png",
+          "b": "pieces/themes/lichen-stone/Black/black-grim_reaper.png"
+        },
+        "monk": {
+          "w": "pieces/themes/lichen-stone/White/white-monk.png",
+          "b": "pieces/themes/lichen-stone/Black/black-monk.png"
+        },
+        "viking": {
+          "w": "pieces/themes/lichen-stone/White/white-viking.png",
+          "b": "pieces/themes/lichen-stone/Black/black-viking.png"
+        },
+        "sea_serpent": {
+          "w": "pieces/themes/lichen-stone/White/white-sea_serpent.png",
+          "b": "pieces/themes/lichen-stone/Black/black-sea_serpent.png"
+        },
+        "valkyrie": {
+          "w": "pieces/themes/lichen-stone/White/white-valkyrie.png",
+          "b": "pieces/themes/lichen-stone/Black/black-valkyrie.png"
+        },
+        "samurai": {
+          "w": "pieces/themes/lichen-stone/White/white-samurai.png",
+          "b": "pieces/themes/lichen-stone/Black/black-samurai.png"
+        },
+        "gargoyle": {
+          "w": "pieces/themes/lichen-stone/White/white-gargoyle.png",
+          "b": "pieces/themes/lichen-stone/Black/black-gargoyle.png"
+        },
+        "templar": {
+          "w": "pieces/themes/lichen-stone/White/white-templar.png",
+          "b": "pieces/themes/lichen-stone/Black/black-templar.png"
+        }
+      }
+    },
+    {
+      "id": "opal-mist",
+      "name": "Opal Mist",
+      "category": "materials",
+      "description": "Soft opal lilac, pale rose, and misty blue undertones. Derived from the original Openboard artwork.",
+      "kind": "complete",
+      "source": "material-skin",
+      "pieces_count": 48,
+      "pairs_count": 48,
+      "png_count": 96,
+      "complete": true,
+      "preview": "./piece-styles/previews/opal-mist.png",
+      "matching_board_themes": [],
+      "assets": {
+        "king": {
+          "w": "pieces/themes/opal-mist/White/white-king.png",
+          "b": "pieces/themes/opal-mist/Black/black-king.png"
+        },
+        "queen": {
+          "w": "pieces/themes/opal-mist/White/white-queen.png",
+          "b": "pieces/themes/opal-mist/Black/black-queen.png"
+        },
+        "rook": {
+          "w": "pieces/themes/opal-mist/White/white-rook.png",
+          "b": "pieces/themes/opal-mist/Black/black-rook.png"
+        },
+        "bishop": {
+          "w": "pieces/themes/opal-mist/White/white-bishop.png",
+          "b": "pieces/themes/opal-mist/Black/black-bishop.png"
+        },
+        "knight": {
+          "w": "pieces/themes/opal-mist/White/white-knight.png",
+          "b": "pieces/themes/opal-mist/Black/black-knight.png"
+        },
+        "pawn": {
+          "w": "pieces/themes/opal-mist/White/white-pawn.png",
+          "b": "pieces/themes/opal-mist/Black/black-pawn.png"
+        },
+        "archbishop": {
+          "w": "pieces/themes/opal-mist/White/white-archbishop.png",
+          "b": "pieces/themes/opal-mist/Black/black-archbishop.png"
+        },
+        "chancellor": {
+          "w": "pieces/themes/opal-mist/White/white-chancellor.png",
+          "b": "pieces/themes/opal-mist/Black/black-chancellor.png"
+        },
+        "paladin": {
+          "w": "pieces/themes/opal-mist/White/white-paladin.png",
+          "b": "pieces/themes/opal-mist/Black/black-paladin.png"
+        },
+        "star": {
+          "w": "pieces/themes/opal-mist/White/white-star.png",
+          "b": "pieces/themes/opal-mist/Black/black-star.png"
+        },
+        "dragon": {
+          "w": "pieces/themes/opal-mist/White/white-dragon.png",
+          "b": "pieces/themes/opal-mist/Black/black-dragon.png"
+        },
+        "pegasus": {
+          "w": "pieces/themes/opal-mist/White/white-pegasus.png",
+          "b": "pieces/themes/opal-mist/Black/black-pegasus.png"
+        },
+        "camel": {
+          "w": "pieces/themes/opal-mist/White/white-camel.png",
+          "b": "pieces/themes/opal-mist/Black/black-camel.png"
+        },
+        "elephant": {
+          "w": "pieces/themes/opal-mist/White/white-elephant.png",
+          "b": "pieces/themes/opal-mist/Black/black-elephant.png"
+        },
+        "unicorn": {
+          "w": "pieces/themes/opal-mist/White/white-unicorn.png",
+          "b": "pieces/themes/opal-mist/Black/black-unicorn.png"
+        },
+        "griffin": {
+          "w": "pieces/themes/opal-mist/White/white-griffin.png",
+          "b": "pieces/themes/opal-mist/Black/black-griffin.png"
+        },
+        "lion": {
+          "w": "pieces/themes/opal-mist/White/white-lion.png",
+          "b": "pieces/themes/opal-mist/Black/black-lion.png"
+        },
+        "hound": {
+          "w": "pieces/themes/opal-mist/White/white-hound.png",
+          "b": "pieces/themes/opal-mist/Black/black-hound.png"
+        },
+        "ram": {
+          "w": "pieces/themes/opal-mist/White/white-ram.png",
+          "b": "pieces/themes/opal-mist/Black/black-ram.png"
+        },
+        "centaur": {
+          "w": "pieces/themes/opal-mist/White/white-centaur.png",
+          "b": "pieces/themes/opal-mist/Black/black-centaur.png"
+        },
+        "catapult": {
+          "w": "pieces/themes/opal-mist/White/white-catapult.png",
+          "b": "pieces/themes/opal-mist/Black/black-catapult.png"
+        },
+        "cannon": {
+          "w": "pieces/themes/opal-mist/White/white-cannon.png",
+          "b": "pieces/themes/opal-mist/Black/black-cannon.png"
+        },
+        "automaton": {
+          "w": "pieces/themes/opal-mist/White/white-automaton.png",
+          "b": "pieces/themes/opal-mist/Black/black-automaton.png"
+        },
+        "clocktower": {
+          "w": "pieces/themes/opal-mist/White/white-clocktower.png",
+          "b": "pieces/themes/opal-mist/Black/black-clocktower.png"
+        },
+        "bastion": {
+          "w": "pieces/themes/opal-mist/White/white-bastion.png",
+          "b": "pieces/themes/opal-mist/Black/black-bastion.png"
+        },
+        "ship": {
+          "w": "pieces/themes/opal-mist/White/white-ship.png",
+          "b": "pieces/themes/opal-mist/Black/black-ship.png"
+        },
+        "anvil": {
+          "w": "pieces/themes/opal-mist/White/white-anvil.png",
+          "b": "pieces/themes/opal-mist/Black/black-anvil.png"
+        },
+        "chariot": {
+          "w": "pieces/themes/opal-mist/White/white-chariot.png",
+          "b": "pieces/themes/opal-mist/Black/black-chariot.png"
+        },
+        "clocktower_alt": {
+          "w": "pieces/themes/opal-mist/White/white-clocktower_alt.png",
+          "b": "pieces/themes/opal-mist/Black/black-clocktower_alt.png"
+        },
+        "ballista": {
+          "w": "pieces/themes/opal-mist/White/white-ballista.png",
+          "b": "pieces/themes/opal-mist/Black/black-ballista.png"
+        },
+        "spearpawn": {
+          "w": "pieces/themes/opal-mist/White/white-spearpawn.png",
+          "b": "pieces/themes/opal-mist/Black/black-spearpawn.png"
+        },
+        "witch": {
+          "w": "pieces/themes/opal-mist/White/white-witch.png",
+          "b": "pieces/themes/opal-mist/Black/black-witch.png"
+        },
+        "halberdier": {
+          "w": "pieces/themes/opal-mist/White/white-halberdier.png",
+          "b": "pieces/themes/opal-mist/Black/black-halberdier.png"
+        },
+        "astral_globe": {
+          "w": "pieces/themes/opal-mist/White/white-astral_globe.png",
+          "b": "pieces/themes/opal-mist/Black/black-astral_globe.png"
+        },
+        "archer": {
+          "w": "pieces/themes/opal-mist/White/white-archer.png",
+          "b": "pieces/themes/opal-mist/Black/black-archer.png"
+        },
+        "jester": {
+          "w": "pieces/themes/opal-mist/White/white-jester.png",
+          "b": "pieces/themes/opal-mist/Black/black-jester.png"
+        },
+        "noble": {
+          "w": "pieces/themes/opal-mist/White/white-noble.png",
+          "b": "pieces/themes/opal-mist/Black/black-noble.png"
+        },
+        "angel": {
+          "w": "pieces/themes/opal-mist/White/white-angel.png",
+          "b": "pieces/themes/opal-mist/Black/black-angel.png"
+        },
+        "phoenix": {
+          "w": "pieces/themes/opal-mist/White/white-phoenix.png",
+          "b": "pieces/themes/opal-mist/Black/black-phoenix.png"
+        },
+        "serpent": {
+          "w": "pieces/themes/opal-mist/White/white-serpent.png",
+          "b": "pieces/themes/opal-mist/Black/black-serpent.png"
+        },
+        "grim_reaper": {
+          "w": "pieces/themes/opal-mist/White/white-grim_reaper.png",
+          "b": "pieces/themes/opal-mist/Black/black-grim_reaper.png"
+        },
+        "monk": {
+          "w": "pieces/themes/opal-mist/White/white-monk.png",
+          "b": "pieces/themes/opal-mist/Black/black-monk.png"
+        },
+        "viking": {
+          "w": "pieces/themes/opal-mist/White/white-viking.png",
+          "b": "pieces/themes/opal-mist/Black/black-viking.png"
+        },
+        "sea_serpent": {
+          "w": "pieces/themes/opal-mist/White/white-sea_serpent.png",
+          "b": "pieces/themes/opal-mist/Black/black-sea_serpent.png"
+        },
+        "valkyrie": {
+          "w": "pieces/themes/opal-mist/White/white-valkyrie.png",
+          "b": "pieces/themes/opal-mist/Black/black-valkyrie.png"
+        },
+        "samurai": {
+          "w": "pieces/themes/opal-mist/White/white-samurai.png",
+          "b": "pieces/themes/opal-mist/Black/black-samurai.png"
+        },
+        "gargoyle": {
+          "w": "pieces/themes/opal-mist/White/white-gargoyle.png",
+          "b": "pieces/themes/opal-mist/Black/black-gargoyle.png"
+        },
+        "templar": {
+          "w": "pieces/themes/opal-mist/White/white-templar.png",
+          "b": "pieces/themes/opal-mist/Black/black-templar.png"
+        }
+      }
+    },
+    {
+      "id": "frosted-slate",
+      "name": "Frosted Slate",
+      "category": "materials",
+      "description": "Glacier blue, slate, and icy silver highlights. Derived from the original Openboard artwork.",
+      "kind": "complete",
+      "source": "material-skin",
+      "pieces_count": 48,
+      "pairs_count": 48,
+      "png_count": 96,
+      "complete": true,
+      "preview": "./piece-styles/previews/frosted-slate.png",
+      "matching_board_themes": [],
+      "assets": {
+        "king": {
+          "w": "pieces/themes/frosted-slate/White/white-king.png",
+          "b": "pieces/themes/frosted-slate/Black/black-king.png"
+        },
+        "queen": {
+          "w": "pieces/themes/frosted-slate/White/white-queen.png",
+          "b": "pieces/themes/frosted-slate/Black/black-queen.png"
+        },
+        "rook": {
+          "w": "pieces/themes/frosted-slate/White/white-rook.png",
+          "b": "pieces/themes/frosted-slate/Black/black-rook.png"
+        },
+        "bishop": {
+          "w": "pieces/themes/frosted-slate/White/white-bishop.png",
+          "b": "pieces/themes/frosted-slate/Black/black-bishop.png"
+        },
+        "knight": {
+          "w": "pieces/themes/frosted-slate/White/white-knight.png",
+          "b": "pieces/themes/frosted-slate/Black/black-knight.png"
+        },
+        "pawn": {
+          "w": "pieces/themes/frosted-slate/White/white-pawn.png",
+          "b": "pieces/themes/frosted-slate/Black/black-pawn.png"
+        },
+        "archbishop": {
+          "w": "pieces/themes/frosted-slate/White/white-archbishop.png",
+          "b": "pieces/themes/frosted-slate/Black/black-archbishop.png"
+        },
+        "chancellor": {
+          "w": "pieces/themes/frosted-slate/White/white-chancellor.png",
+          "b": "pieces/themes/frosted-slate/Black/black-chancellor.png"
+        },
+        "paladin": {
+          "w": "pieces/themes/frosted-slate/White/white-paladin.png",
+          "b": "pieces/themes/frosted-slate/Black/black-paladin.png"
+        },
+        "star": {
+          "w": "pieces/themes/frosted-slate/White/white-star.png",
+          "b": "pieces/themes/frosted-slate/Black/black-star.png"
+        },
+        "dragon": {
+          "w": "pieces/themes/frosted-slate/White/white-dragon.png",
+          "b": "pieces/themes/frosted-slate/Black/black-dragon.png"
+        },
+        "pegasus": {
+          "w": "pieces/themes/frosted-slate/White/white-pegasus.png",
+          "b": "pieces/themes/frosted-slate/Black/black-pegasus.png"
+        },
+        "camel": {
+          "w": "pieces/themes/frosted-slate/White/white-camel.png",
+          "b": "pieces/themes/frosted-slate/Black/black-camel.png"
+        },
+        "elephant": {
+          "w": "pieces/themes/frosted-slate/White/white-elephant.png",
+          "b": "pieces/themes/frosted-slate/Black/black-elephant.png"
+        },
+        "unicorn": {
+          "w": "pieces/themes/frosted-slate/White/white-unicorn.png",
+          "b": "pieces/themes/frosted-slate/Black/black-unicorn.png"
+        },
+        "griffin": {
+          "w": "pieces/themes/frosted-slate/White/white-griffin.png",
+          "b": "pieces/themes/frosted-slate/Black/black-griffin.png"
+        },
+        "lion": {
+          "w": "pieces/themes/frosted-slate/White/white-lion.png",
+          "b": "pieces/themes/frosted-slate/Black/black-lion.png"
+        },
+        "hound": {
+          "w": "pieces/themes/frosted-slate/White/white-hound.png",
+          "b": "pieces/themes/frosted-slate/Black/black-hound.png"
+        },
+        "ram": {
+          "w": "pieces/themes/frosted-slate/White/white-ram.png",
+          "b": "pieces/themes/frosted-slate/Black/black-ram.png"
+        },
+        "centaur": {
+          "w": "pieces/themes/frosted-slate/White/white-centaur.png",
+          "b": "pieces/themes/frosted-slate/Black/black-centaur.png"
+        },
+        "catapult": {
+          "w": "pieces/themes/frosted-slate/White/white-catapult.png",
+          "b": "pieces/themes/frosted-slate/Black/black-catapult.png"
+        },
+        "cannon": {
+          "w": "pieces/themes/frosted-slate/White/white-cannon.png",
+          "b": "pieces/themes/frosted-slate/Black/black-cannon.png"
+        },
+        "automaton": {
+          "w": "pieces/themes/frosted-slate/White/white-automaton.png",
+          "b": "pieces/themes/frosted-slate/Black/black-automaton.png"
+        },
+        "clocktower": {
+          "w": "pieces/themes/frosted-slate/White/white-clocktower.png",
+          "b": "pieces/themes/frosted-slate/Black/black-clocktower.png"
+        },
+        "bastion": {
+          "w": "pieces/themes/frosted-slate/White/white-bastion.png",
+          "b": "pieces/themes/frosted-slate/Black/black-bastion.png"
+        },
+        "ship": {
+          "w": "pieces/themes/frosted-slate/White/white-ship.png",
+          "b": "pieces/themes/frosted-slate/Black/black-ship.png"
+        },
+        "anvil": {
+          "w": "pieces/themes/frosted-slate/White/white-anvil.png",
+          "b": "pieces/themes/frosted-slate/Black/black-anvil.png"
+        },
+        "chariot": {
+          "w": "pieces/themes/frosted-slate/White/white-chariot.png",
+          "b": "pieces/themes/frosted-slate/Black/black-chariot.png"
+        },
+        "clocktower_alt": {
+          "w": "pieces/themes/frosted-slate/White/white-clocktower_alt.png",
+          "b": "pieces/themes/frosted-slate/Black/black-clocktower_alt.png"
+        },
+        "ballista": {
+          "w": "pieces/themes/frosted-slate/White/white-ballista.png",
+          "b": "pieces/themes/frosted-slate/Black/black-ballista.png"
+        },
+        "spearpawn": {
+          "w": "pieces/themes/frosted-slate/White/white-spearpawn.png",
+          "b": "pieces/themes/frosted-slate/Black/black-spearpawn.png"
+        },
+        "witch": {
+          "w": "pieces/themes/frosted-slate/White/white-witch.png",
+          "b": "pieces/themes/frosted-slate/Black/black-witch.png"
+        },
+        "halberdier": {
+          "w": "pieces/themes/frosted-slate/White/white-halberdier.png",
+          "b": "pieces/themes/frosted-slate/Black/black-halberdier.png"
+        },
+        "astral_globe": {
+          "w": "pieces/themes/frosted-slate/White/white-astral_globe.png",
+          "b": "pieces/themes/frosted-slate/Black/black-astral_globe.png"
+        },
+        "archer": {
+          "w": "pieces/themes/frosted-slate/White/white-archer.png",
+          "b": "pieces/themes/frosted-slate/Black/black-archer.png"
+        },
+        "jester": {
+          "w": "pieces/themes/frosted-slate/White/white-jester.png",
+          "b": "pieces/themes/frosted-slate/Black/black-jester.png"
+        },
+        "noble": {
+          "w": "pieces/themes/frosted-slate/White/white-noble.png",
+          "b": "pieces/themes/frosted-slate/Black/black-noble.png"
+        },
+        "angel": {
+          "w": "pieces/themes/frosted-slate/White/white-angel.png",
+          "b": "pieces/themes/frosted-slate/Black/black-angel.png"
+        },
+        "phoenix": {
+          "w": "pieces/themes/frosted-slate/White/white-phoenix.png",
+          "b": "pieces/themes/frosted-slate/Black/black-phoenix.png"
+        },
+        "serpent": {
+          "w": "pieces/themes/frosted-slate/White/white-serpent.png",
+          "b": "pieces/themes/frosted-slate/Black/black-serpent.png"
+        },
+        "grim_reaper": {
+          "w": "pieces/themes/frosted-slate/White/white-grim_reaper.png",
+          "b": "pieces/themes/frosted-slate/Black/black-grim_reaper.png"
+        },
+        "monk": {
+          "w": "pieces/themes/frosted-slate/White/white-monk.png",
+          "b": "pieces/themes/frosted-slate/Black/black-monk.png"
+        },
+        "viking": {
+          "w": "pieces/themes/frosted-slate/White/white-viking.png",
+          "b": "pieces/themes/frosted-slate/Black/black-viking.png"
+        },
+        "sea_serpent": {
+          "w": "pieces/themes/frosted-slate/White/white-sea_serpent.png",
+          "b": "pieces/themes/frosted-slate/Black/black-sea_serpent.png"
+        },
+        "valkyrie": {
+          "w": "pieces/themes/frosted-slate/White/white-valkyrie.png",
+          "b": "pieces/themes/frosted-slate/Black/black-valkyrie.png"
+        },
+        "samurai": {
+          "w": "pieces/themes/frosted-slate/White/white-samurai.png",
+          "b": "pieces/themes/frosted-slate/Black/black-samurai.png"
+        },
+        "gargoyle": {
+          "w": "pieces/themes/frosted-slate/White/white-gargoyle.png",
+          "b": "pieces/themes/frosted-slate/Black/black-gargoyle.png"
+        },
+        "templar": {
+          "w": "pieces/themes/frosted-slate/White/white-templar.png",
+          "b": "pieces/themes/frosted-slate/Black/black-templar.png"
+        }
+      }
+    },
+    {
+      "id": "rosewood-porcelain",
+      "name": "Rosewood Porcelain",
+      "category": "materials",
+      "description": "Rosewood brown, warm porcelain, and muted blush accents. Derived from the original Openboard artwork.",
+      "kind": "complete",
+      "source": "material-skin",
+      "pieces_count": 48,
+      "pairs_count": 48,
+      "png_count": 96,
+      "complete": true,
+      "preview": "./piece-styles/previews/rosewood-porcelain.png",
+      "matching_board_themes": [],
+      "assets": {
+        "king": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-king.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-king.png"
+        },
+        "queen": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-queen.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-queen.png"
+        },
+        "rook": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-rook.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-rook.png"
+        },
+        "bishop": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-bishop.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-bishop.png"
+        },
+        "knight": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-knight.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-knight.png"
+        },
+        "pawn": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-pawn.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-pawn.png"
+        },
+        "archbishop": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-archbishop.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-archbishop.png"
+        },
+        "chancellor": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-chancellor.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-chancellor.png"
+        },
+        "paladin": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-paladin.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-paladin.png"
+        },
+        "star": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-star.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-star.png"
+        },
+        "dragon": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-dragon.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-dragon.png"
+        },
+        "pegasus": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-pegasus.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-pegasus.png"
+        },
+        "camel": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-camel.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-camel.png"
+        },
+        "elephant": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-elephant.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-elephant.png"
+        },
+        "unicorn": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-unicorn.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-unicorn.png"
+        },
+        "griffin": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-griffin.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-griffin.png"
+        },
+        "lion": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-lion.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-lion.png"
+        },
+        "hound": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-hound.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-hound.png"
+        },
+        "ram": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-ram.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-ram.png"
+        },
+        "centaur": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-centaur.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-centaur.png"
+        },
+        "catapult": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-catapult.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-catapult.png"
+        },
+        "cannon": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-cannon.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-cannon.png"
+        },
+        "automaton": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-automaton.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-automaton.png"
+        },
+        "clocktower": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-clocktower.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-clocktower.png"
+        },
+        "bastion": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-bastion.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-bastion.png"
+        },
+        "ship": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-ship.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-ship.png"
+        },
+        "anvil": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-anvil.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-anvil.png"
+        },
+        "chariot": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-chariot.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-chariot.png"
+        },
+        "clocktower_alt": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-clocktower_alt.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-clocktower_alt.png"
+        },
+        "ballista": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-ballista.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-ballista.png"
+        },
+        "spearpawn": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-spearpawn.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-spearpawn.png"
+        },
+        "witch": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-witch.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-witch.png"
+        },
+        "halberdier": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-halberdier.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-halberdier.png"
+        },
+        "astral_globe": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-astral_globe.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-astral_globe.png"
+        },
+        "archer": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-archer.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-archer.png"
+        },
+        "jester": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-jester.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-jester.png"
+        },
+        "noble": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-noble.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-noble.png"
+        },
+        "angel": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-angel.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-angel.png"
+        },
+        "phoenix": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-phoenix.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-phoenix.png"
+        },
+        "serpent": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-serpent.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-serpent.png"
+        },
+        "grim_reaper": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-grim_reaper.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-grim_reaper.png"
+        },
+        "monk": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-monk.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-monk.png"
+        },
+        "viking": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-viking.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-viking.png"
+        },
+        "sea_serpent": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-sea_serpent.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-sea_serpent.png"
+        },
+        "valkyrie": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-valkyrie.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-valkyrie.png"
+        },
+        "samurai": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-samurai.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-samurai.png"
+        },
+        "gargoyle": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-gargoyle.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-gargoyle.png"
+        },
+        "templar": {
+          "w": "pieces/themes/rosewood-porcelain/White/white-templar.png",
+          "b": "pieces/themes/rosewood-porcelain/Black/black-templar.png"
+        }
+      }
+    },
+    {
+      "id": "solar-brass",
+      "name": "Solar Brass",
+      "category": "materials",
+      "description": "Brushed brass, pale gold, and dark bronze detailing. Derived from the original Openboard artwork.",
+      "kind": "complete",
+      "source": "material-skin",
+      "pieces_count": 48,
+      "pairs_count": 48,
+      "png_count": 96,
+      "complete": true,
+      "preview": "./piece-styles/previews/solar-brass.png",
+      "matching_board_themes": [],
+      "assets": {
+        "king": {
+          "w": "pieces/themes/solar-brass/White/white-king.png",
+          "b": "pieces/themes/solar-brass/Black/black-king.png"
+        },
+        "queen": {
+          "w": "pieces/themes/solar-brass/White/white-queen.png",
+          "b": "pieces/themes/solar-brass/Black/black-queen.png"
+        },
+        "rook": {
+          "w": "pieces/themes/solar-brass/White/white-rook.png",
+          "b": "pieces/themes/solar-brass/Black/black-rook.png"
+        },
+        "bishop": {
+          "w": "pieces/themes/solar-brass/White/white-bishop.png",
+          "b": "pieces/themes/solar-brass/Black/black-bishop.png"
+        },
+        "knight": {
+          "w": "pieces/themes/solar-brass/White/white-knight.png",
+          "b": "pieces/themes/solar-brass/Black/black-knight.png"
+        },
+        "pawn": {
+          "w": "pieces/themes/solar-brass/White/white-pawn.png",
+          "b": "pieces/themes/solar-brass/Black/black-pawn.png"
+        },
+        "archbishop": {
+          "w": "pieces/themes/solar-brass/White/white-archbishop.png",
+          "b": "pieces/themes/solar-brass/Black/black-archbishop.png"
+        },
+        "chancellor": {
+          "w": "pieces/themes/solar-brass/White/white-chancellor.png",
+          "b": "pieces/themes/solar-brass/Black/black-chancellor.png"
+        },
+        "paladin": {
+          "w": "pieces/themes/solar-brass/White/white-paladin.png",
+          "b": "pieces/themes/solar-brass/Black/black-paladin.png"
+        },
+        "star": {
+          "w": "pieces/themes/solar-brass/White/white-star.png",
+          "b": "pieces/themes/solar-brass/Black/black-star.png"
+        },
+        "dragon": {
+          "w": "pieces/themes/solar-brass/White/white-dragon.png",
+          "b": "pieces/themes/solar-brass/Black/black-dragon.png"
+        },
+        "pegasus": {
+          "w": "pieces/themes/solar-brass/White/white-pegasus.png",
+          "b": "pieces/themes/solar-brass/Black/black-pegasus.png"
+        },
+        "camel": {
+          "w": "pieces/themes/solar-brass/White/white-camel.png",
+          "b": "pieces/themes/solar-brass/Black/black-camel.png"
+        },
+        "elephant": {
+          "w": "pieces/themes/solar-brass/White/white-elephant.png",
+          "b": "pieces/themes/solar-brass/Black/black-elephant.png"
+        },
+        "unicorn": {
+          "w": "pieces/themes/solar-brass/White/white-unicorn.png",
+          "b": "pieces/themes/solar-brass/Black/black-unicorn.png"
+        },
+        "griffin": {
+          "w": "pieces/themes/solar-brass/White/white-griffin.png",
+          "b": "pieces/themes/solar-brass/Black/black-griffin.png"
+        },
+        "lion": {
+          "w": "pieces/themes/solar-brass/White/white-lion.png",
+          "b": "pieces/themes/solar-brass/Black/black-lion.png"
+        },
+        "hound": {
+          "w": "pieces/themes/solar-brass/White/white-hound.png",
+          "b": "pieces/themes/solar-brass/Black/black-hound.png"
+        },
+        "ram": {
+          "w": "pieces/themes/solar-brass/White/white-ram.png",
+          "b": "pieces/themes/solar-brass/Black/black-ram.png"
+        },
+        "centaur": {
+          "w": "pieces/themes/solar-brass/White/white-centaur.png",
+          "b": "pieces/themes/solar-brass/Black/black-centaur.png"
+        },
+        "catapult": {
+          "w": "pieces/themes/solar-brass/White/white-catapult.png",
+          "b": "pieces/themes/solar-brass/Black/black-catapult.png"
+        },
+        "cannon": {
+          "w": "pieces/themes/solar-brass/White/white-cannon.png",
+          "b": "pieces/themes/solar-brass/Black/black-cannon.png"
+        },
+        "automaton": {
+          "w": "pieces/themes/solar-brass/White/white-automaton.png",
+          "b": "pieces/themes/solar-brass/Black/black-automaton.png"
+        },
+        "clocktower": {
+          "w": "pieces/themes/solar-brass/White/white-clocktower.png",
+          "b": "pieces/themes/solar-brass/Black/black-clocktower.png"
+        },
+        "bastion": {
+          "w": "pieces/themes/solar-brass/White/white-bastion.png",
+          "b": "pieces/themes/solar-brass/Black/black-bastion.png"
+        },
+        "ship": {
+          "w": "pieces/themes/solar-brass/White/white-ship.png",
+          "b": "pieces/themes/solar-brass/Black/black-ship.png"
+        },
+        "anvil": {
+          "w": "pieces/themes/solar-brass/White/white-anvil.png",
+          "b": "pieces/themes/solar-brass/Black/black-anvil.png"
+        },
+        "chariot": {
+          "w": "pieces/themes/solar-brass/White/white-chariot.png",
+          "b": "pieces/themes/solar-brass/Black/black-chariot.png"
+        },
+        "clocktower_alt": {
+          "w": "pieces/themes/solar-brass/White/white-clocktower_alt.png",
+          "b": "pieces/themes/solar-brass/Black/black-clocktower_alt.png"
+        },
+        "ballista": {
+          "w": "pieces/themes/solar-brass/White/white-ballista.png",
+          "b": "pieces/themes/solar-brass/Black/black-ballista.png"
+        },
+        "spearpawn": {
+          "w": "pieces/themes/solar-brass/White/white-spearpawn.png",
+          "b": "pieces/themes/solar-brass/Black/black-spearpawn.png"
+        },
+        "witch": {
+          "w": "pieces/themes/solar-brass/White/white-witch.png",
+          "b": "pieces/themes/solar-brass/Black/black-witch.png"
+        },
+        "halberdier": {
+          "w": "pieces/themes/solar-brass/White/white-halberdier.png",
+          "b": "pieces/themes/solar-brass/Black/black-halberdier.png"
+        },
+        "astral_globe": {
+          "w": "pieces/themes/solar-brass/White/white-astral_globe.png",
+          "b": "pieces/themes/solar-brass/Black/black-astral_globe.png"
+        },
+        "archer": {
+          "w": "pieces/themes/solar-brass/White/white-archer.png",
+          "b": "pieces/themes/solar-brass/Black/black-archer.png"
+        },
+        "jester": {
+          "w": "pieces/themes/solar-brass/White/white-jester.png",
+          "b": "pieces/themes/solar-brass/Black/black-jester.png"
+        },
+        "noble": {
+          "w": "pieces/themes/solar-brass/White/white-noble.png",
+          "b": "pieces/themes/solar-brass/Black/black-noble.png"
+        },
+        "angel": {
+          "w": "pieces/themes/solar-brass/White/white-angel.png",
+          "b": "pieces/themes/solar-brass/Black/black-angel.png"
+        },
+        "phoenix": {
+          "w": "pieces/themes/solar-brass/White/white-phoenix.png",
+          "b": "pieces/themes/solar-brass/Black/black-phoenix.png"
+        },
+        "serpent": {
+          "w": "pieces/themes/solar-brass/White/white-serpent.png",
+          "b": "pieces/themes/solar-brass/Black/black-serpent.png"
+        },
+        "grim_reaper": {
+          "w": "pieces/themes/solar-brass/White/white-grim_reaper.png",
+          "b": "pieces/themes/solar-brass/Black/black-grim_reaper.png"
+        },
+        "monk": {
+          "w": "pieces/themes/solar-brass/White/white-monk.png",
+          "b": "pieces/themes/solar-brass/Black/black-monk.png"
+        },
+        "viking": {
+          "w": "pieces/themes/solar-brass/White/white-viking.png",
+          "b": "pieces/themes/solar-brass/Black/black-viking.png"
+        },
+        "sea_serpent": {
+          "w": "pieces/themes/solar-brass/White/white-sea_serpent.png",
+          "b": "pieces/themes/solar-brass/Black/black-sea_serpent.png"
+        },
+        "valkyrie": {
+          "w": "pieces/themes/solar-brass/White/white-valkyrie.png",
+          "b": "pieces/themes/solar-brass/Black/black-valkyrie.png"
+        },
+        "samurai": {
+          "w": "pieces/themes/solar-brass/White/white-samurai.png",
+          "b": "pieces/themes/solar-brass/Black/black-samurai.png"
+        },
+        "gargoyle": {
+          "w": "pieces/themes/solar-brass/White/white-gargoyle.png",
+          "b": "pieces/themes/solar-brass/Black/black-gargoyle.png"
+        },
+        "templar": {
+          "w": "pieces/themes/solar-brass/White/white-templar.png",
+          "b": "pieces/themes/solar-brass/Black/black-templar.png"
+        }
+      }
     }
   ],
   "summary": {
-    "total_collections": 106,
-    "complete_collections": 105,
+    "total_collections": 118,
+    "complete_collections": 117,
     "new_complete_collections": 38,
     "partial_collections": 1,
     "new_piece_pngs": 3648,
     "total_piece_pngs": 10104,
-    "preview_posters": 106
+    "preview_posters": 118,
+    "material_skin_collections": 12
   }
 }
