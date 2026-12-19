@@ -10,7 +10,7 @@
     if (fields.length !== 6) throw new Error('FEN must contain six fields.');
     const ranks = fields[0].split('/');
     const size = ranks.length;
-    if (size < 8 || size > 20 || !['w', 'b'].includes(fields[1])
+    if (size < 6 || size > 20 || !['w', 'b'].includes(fields[1])
       || (fields[2] !== '-' && (!/^[KQkq]+$/.test(fields[2]) || new Set(fields[2]).size !== fields[2].length))
       || (fields[3] !== '-' && !/^[a-z]+[1-9]\d*$/.test(fields[3]))
       || !/^\d+$/.test(fields[4]) || !/^[1-9]\d*$/.test(fields[5])) {

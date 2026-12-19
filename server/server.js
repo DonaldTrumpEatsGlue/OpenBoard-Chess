@@ -405,7 +405,7 @@ function normalizeStartingPieceIds(value, initialFen, variant) {
 
 function publicRoomVariantLabel(variant, initialFen = standardStartingFen) {
   if (isChaosPresetVariant(variant)) {
-    return `Chaos Chess · 18×18${variant.noDraws ? ' · no draws' : ''}${variant.projectiles?.enabled ? ' · projectiles' : ''}`;
+    return `Chess Wars · 18×18${variant.noDraws ? ' · no draws' : ''}${variant.projectiles?.enabled ? ' · projectiles' : ''}`;
   }
   const pieceNames = [...new Set(variant.customPieces.map((piece) => piece.name.trim()).filter(Boolean))];
   const changedMovements = Object.entries(standardPieceMovements).filter(([piece, standardSides]) => (
@@ -1797,7 +1797,7 @@ async function handleMessage(socket, player, rawMessage) {
     }
     const variant = normalizeOnlineVariant(message.variant);
     if (!variant) {
-      send(socket, { type: 'error', message: 'Online custom rules must use an 8×8 board or the 18×18 Chaos Chess preset and valid piece movement settings.' });
+      send(socket, { type: 'error', message: 'Online custom rules must use an 8×8 board or the 18×18 Chess Wars Conquest preset and valid piece movement settings.' });
       return;
     }
     const initialFen = normalizeStartingFen(message.initialFen, variant.boardSize || 8);

@@ -876,7 +876,7 @@ const authSessionStorageKey = 'openboard-auth-session';
 const onlineRoomStorageKey = 'openboard-last-online-room';
 const offlineRatingStorageKey = 'openboard-offline-ratings';
 const offlineGameHistoryStoragePrefix = 'openboard-game-history-offline';
-const playableBoardSizes = [8, 10, 12, 14, 16, 18, 20];
+const playableBoardSizes = [6, 8, 10, 12, 14, 16, 18, 20];
 let authSession = null;
 let authUsername = '';
 let sidebarProfileRequestFor = '';
@@ -1065,7 +1065,7 @@ function applyOfflineRating(score, track = '') {
 function recordOfflineRating(score) {
   if (offlineRatingRecorded || onlineMode || onlineSpectating || analysisMode || puzzleMode || practiceGame) return;
   applyOfflineRating(score);
-  if (isChaosRules(customRules)) applyOfflineRating(score, 'chaos');
+  if (isChessWarsRules(customRules)) applyOfflineRating(score, 'chaos');
   offlineRatingRecorded = true;
   try {
     localStorage.setItem(offlineRatingStorageKey, JSON.stringify(offlineRatings));
@@ -1317,7 +1317,7 @@ function makeGameMove(move, prevalidated = false) {
     customPieceBySquare.delete(result.to);
   }
   if (customPromotionAllowed && (result.promotion || result.customPromotion)) {
-    // Chaos Chess lets a promoting piece become any non-pawn custom Chaos unit.
+    // Chess Wars lets a promoting piece become any non-pawn custom Chess Wars unit.
     game.remove(result.to);
     game.put({ type: customPromotionDefinition.replaces, color: result.color }, result.to);
     customMovementBySquare.delete(result.to);
@@ -1386,10 +1386,13 @@ function configureStartingPosition() {
   const presetArmy = presetArmyFor(customRules);
   const size = game.board().length;
   if (typeof game.setPawnStartRows === 'function') {
-    // Chaos Chess pawns start on rank 6 (White) and rank 13 (Black), not on
-    // the standard rank 2 and rank 7. They keep their first-move double step.
-    game.setPawnStartRows(presetArmy && size === chaosArmySize
-      ? { w: size - chaosArmyPawnRank, b: chaosArmyPawnRank - 1 }
+    // Chess Wars modes can set a custom pawn starting row (Conquest uses rank
+    // 6 for White and rank 13 for Black). Pawns keep their first-move double step.
+    const activeWarMode = chessWarsModeForRules(customRules) ?? chessWarsModeForChessType(currentChessType);
+    const pawnRows = presetArmy?.rules?.warPawnStartRows ?? customRules.warPawnStartRows
+      ?? (activeWarMode ? chessWarsArmySetup(activeWarMode.id).rules.warPawnStartRows : null);
+    game.setPawnStartRows(pawnRows && Number.isInteger(pawnRows.w) && Number.isInteger(pawnRows.b)
+      ? { w: pawnRows.w, b: pawnRows.b }
       : { w: size - 2, b: 1 });
   }
   for (let rank = 1; rank <= size; rank += 1) {
@@ -2322,7 +2325,7 @@ function presetVariantDefinition(piece, choice) {
 }
 
 function addPieceToVariant(piece, { directOnly = false } = {}) {
-  if (!piece || customRules.customPieces.length >= 10) return null;
+  if (!piece || customRules.customPieces.length >= customPieceDefinitionLimit(customRules)) return null;
   if (!studioMovementPatterns(piece)) return null;
   const preferred = ['p', 'n', 'b', 'r', 'q'].includes(piece.replaces) ? piece.replaces : null;
   const choice = directOnly
@@ -2349,7 +2352,7 @@ window.OpenboardPieceStudioBridge = {
       }
       const definition = addPieceToVariant(piece);
       if (!definition) {
-        showMessage('Custom piece limit', 'This variant already has the maximum of 10 custom replacements, or the piece rules are incomplete.');
+        showMessage('Custom piece limit', 'This variant already has the maximum allowed custom pieces, or the piece rules are incomplete.');
         return false;
       }
       populateCustomRulesForm();
@@ -2364,7 +2367,7 @@ window.OpenboardPieceStudioBridge = {
   addToBoard(piece) {
     try {
       if (!addPieceToVariant(piece, { directOnly: true })) {
-        showMessage('Custom piece limit', 'This variant already has the maximum of 10 custom pieces, or the piece rules are incomplete.');
+        showMessage('Custom piece limit', 'This variant already has the maximum allowed custom pieces, or the piece rules are incomplete.');
         return false;
       }
       openPositionEditor('game');
@@ -2411,7 +2414,9 @@ function readCustomPieceRows() {
 
 function readCustomRulesForm() {
   const customPieces = readCustomPieceRows();
-  const replacementKeys = customPieces.filter((piece) => !piece.directOnly).flatMap((piece) => piece.color === 'both'
+  const presetRoster = customPieces.length > 0
+    && customPieces.every((piece) => typeof piece.id === 'string' && piece.id.startsWith('chaos-'));
+  const replacementKeys = presetRoster ? [] : customPieces.filter((piece) => !piece.directOnly).flatMap((piece) => piece.color === 'both'
     ? [`${piece.replaces}:w`, `${piece.replaces}:b`]
     : [`${piece.replaces}:${piece.color}`]);
   if (new Set(replacementKeys).size !== replacementKeys.length) {
@@ -2509,6 +2514,7 @@ function renderBoard() {
     cols.reverse();
   }
   boardElement.style.setProperty('--board-size', size);
+  boardElement.dataset.size = String(size);
   clearProjectileAnimation();
   boardElement.replaceChildren();
   const gameOver = reviewing ? false : tutorialDemoGame ? displayGame.game_over() : isGameOver();
@@ -2832,14 +2838,53 @@ function promotionDefinitionAt(square) {
   return definition?.studio ?? definition ?? null;
 }
 
-function isChaosRules(rules = customRules) {
-  return Boolean(rules) && rules.boardSize === chaosArmySize
+function isChessWarsRules(rules = customRules) {
+  return Boolean(rules) && Number.isInteger(Number(rules.boardSize)) && Number(rules.boardSize) >= 6
     && Array.isArray(rules.customPieces) && rules.customPieces.length > 0
     && rules.customPieces.every((piece) => typeof piece?.id === 'string' && piece.id.startsWith('chaos-'));
 }
 
+function chessWarsModeForRules(rules = customRules) {
+  if (!rules || typeof rules !== 'object') return null;
+  if (typeof rules.warMode === 'string' && chessWarsModeById.has(rules.warMode)) {
+    const mode = chessWarsModeById.get(rules.warMode);
+    if (Number(rules.boardSize) === mode.boardSize) return mode;
+  }
+  const size = Number(rules.boardSize);
+  const bySize = chessWarsModeByBoardSize.get(size);
+  if (!bySize) return null;
+  if (isChessWarsRules(rules)) return bySize;
+  const activeMode = chessWarsModeById.get(normalizeChessTypeId(currentChessType));
+  return activeMode && activeMode.boardSize === size ? activeMode : null;
+}
+
+function chessWarsPieceCapForRules(rules = customRules) {
+  const mode = chessWarsModeForRules(rules);
+  return mode ? mode.piecesPerSide : null;
+}
+
+function fenSidesWithinPieceCap(fen, cap) {
+  if (!Number.isInteger(cap)) return true;
+  try {
+    const board = window.OpenboardPositionSetup.decodeFen(fen).board;
+    const counts = { w: 0, b: 0 };
+    for (const row of board) {
+      for (const piece of row) {
+        if (piece && counts[piece.color] !== undefined) counts[piece.color] += 1;
+      }
+    }
+    return counts.w <= cap && counts.b <= cap;
+  } catch (error) {
+    return false;
+  }
+}
+
+function customPieceDefinitionLimit(rules = customRules) {
+  return isChessWarsRules(rules) ? 64 : 10;
+}
+
 function chaosCustomPromotionEnabled() {
-  return isChaosRules(customRules);
+  return isChessWarsRules(customRules);
 }
 
 function chaosPromotionDefinitions(color) {
@@ -5015,7 +5060,7 @@ function requestBotMove(bot, token) {
   }
 }
 
-// Normal Chess and Chaos Chess use the same per-bot time and depth budget so
+// Normal Chess and Chess Wars use the same per-bot time and depth budget so
 // a bot thinks for the same amount of time in both game types.
 function botSearchBudget(bot) {
   const botElo = Number(bot?.elo) || 1200;
@@ -5066,10 +5111,10 @@ function applyFallbackMove(bot, token) {
   }
   const maxDepth = activeBoardSize >= 16 ? 1 : activeBoardSize >= 12 ? 2 : 3;
   const fallbackDepth = Math.max(1, Math.min(bot.depth, maxDepth));
-  if (activeBoardSize >= 8) {
+  if (activeBoardSize >= 6) {
     let worker;
     try {
-      worker = new Worker(new URL('./src/variant-engine-worker.js?v=4', document.baseURI));
+      worker = new Worker(new URL('./src/variant-engine-worker.js?v=5', document.baseURI));
       activeWorker = worker;
     } catch (error) {
       console.error('The local engine could not start:', error);
@@ -5206,7 +5251,7 @@ function applyFallbackMove(bot, token) {
         id: token,
         fen: game.fen(),
         boardSize: activeBoardSize,
-        pawnStartRows: activeBoardSize > 8 ? game.pawnStartRows : undefined,
+        pawnStartRows: activeBoardSize !== 8 ? game.pawnStartRows : undefined,
         customRules,
         customMovementBySquare: [...customMovementBySquare],
         customPieceBySquare: [...customPieceBySquare],
@@ -5232,7 +5277,7 @@ function applyFallbackMove(bot, token) {
   const historySnapshot = gameStateHistory.length;
   let move = null;
   try {
-    move = activeBoardSize > 8
+    move = activeBoardSize !== 8
       ? pickLargeBoardBotMove(bot)
       : findBestMove({ ...bot, depth: fallbackDepth });
   } catch (error) {
@@ -6656,7 +6701,7 @@ function selectOnlineTab(tab) {
 }
 
 function supportedOnlineBoardSize() {
-  return isChaosRules(customRules) && Number(customRules.boardSize) === chaosArmySize ? chaosArmySize : 8;
+  return isChessWarsRules(customRules) && Number(customRules.boardSize) === chaosArmySize ? chaosArmySize : 8;
 }
 
 function onlineLobbyStartingSetup() {
@@ -6670,8 +6715,8 @@ function onlineLobbyStartingSetup() {
   if (rowMatches(selectedStartingFen)) {
     return { fen: selectedStartingFen, pieceIds: pieceIds(selectedStartingPieceIds), custom: selectedStartingFen !== standardStartingFen };
   }
-  if (isChaosRules(customRules) && boardSize === chaosArmySize) {
-    const presetArmy = chaosArmySetup();
+  if (isChessWarsRules(customRules) && boardSize === chaosArmySize) {
+    const presetArmy = chessWarsArmySetup('war-conquest');
     return { fen: presetArmy.fen, pieceIds: presetArmy.pieceIds, custom: false, preset: true };
   }
   return { fen: standardStartingFen, pieceIds: {}, custom: false };
@@ -6683,7 +6728,7 @@ function updateOnlineStartingPositionSummary() {
   if (!element) return;
   element.textContent = setup.custom
     ? 'Custom starting position ready ↗'
-    : setup.preset ? 'Chaos Chess starting army ↗' : 'Standard starting position ↗';
+    : setup.preset ? 'Chess Wars starting army ↗' : 'Standard starting position ↗';
 }
 
 function openOnlineDialog(tab = 'friends') {
@@ -8673,7 +8718,7 @@ function handleOnlineMessage(socket, message) {
       publicRooms = [{
         code: onlineRoomCode,
         name: message.lobbyName,
-        variantLabel: message.variant?.boardSize === 18 ? 'Chaos Chess · 18×18' : 'Standard chess',
+        variantLabel: message.variant?.boardSize === 18 ? 'Chess Wars · 18×18' : 'Standard chess',
         host: onlinePlayerName,
         ...(onlinePlayerCountryCode ? { hostCountryCode: onlinePlayerCountryCode } : {}),
         locked: Boolean(message.locked),
@@ -9045,9 +9090,9 @@ async function connectToOnlineRoom(action, roomCode = null, roomPassword = '') {
     updateOnlineStatus(`You already have room ${onlineRoomCode} open. Disconnect from it before creating another lobby.`);
     return;
   }
-  const chaosLobby = isChaosRules(customRules) && customRules.boardSize === chaosArmySize;
-  if (isCreateAction && customRules.boardSize !== 8 && !chaosLobby) {
-    updateOnlineStatus('Online rooms support Normal Chess (8×8) and Chaos Chess (18×18). Choose one of those chess types before creating a lobby.');
+  const chessWarsLobby = isChessWarsRules(customRules) && customRules.boardSize === chaosArmySize;
+  if (isCreateAction && ((customRules.boardSize !== 8 && !chessWarsLobby) || (isChessWarsRules(customRules) && !chessWarsLobby))) {
+    updateOnlineStatus('Online rooms support Normal Chess (8×8) and Chess Wars Conquest (18×18). Choose one of those chess types before creating a lobby.');
     return;
   }
   if (action === 'browse' && onlineSocket?.readyState === WebSocket.OPEN) {
@@ -9364,8 +9409,14 @@ function startNewGame() {
   const sizeStartingFen = (fen) => (typeof fen === 'string' && fen.split(' ')[0]?.split('/').length === requestedSize
     ? fen
     : '');
-  const presetArmy = requestedSize === 8 ? null : presetArmyFor(customRules);
-  const customSizeFen = requestedSize === 8 ? '' : sizeStartingFen(selectedStartingFen);
+  const presetArmy = presetArmyFor(customRules);
+  const warMode = chessWarsModeForRules(customRules) ?? chessWarsModeForChessType(currentChessType);
+  const warPieceCap = chessWarsPieceCapForRules(customRules);
+  const startArmy = presetArmy ?? (warMode && Number(customRules.boardSize) === warMode.boardSize
+    ? chessWarsArmySetup(warMode.id)
+    : null);
+  const rawSelectedFen = sizeStartingFen(selectedStartingFen);
+  const customSizeFen = rawSelectedFen && fenSidesWithinPieceCap(rawSelectedFen, warPieceCap) ? rawSelectedFen : '';
   let configuredStartingFen;
   let configuredStartingPieceIds;
   if (onlineMode) {
@@ -9375,27 +9426,23 @@ function startNewGame() {
     } else if (sizeStartingFen(lobbyStartingFen)) {
       configuredStartingFen = lobbyStartingFen;
       configuredStartingPieceIds = structuredClone(lobbyStartingPieceIds ?? {});
-    } else if (sizeStartingFen(selectedStartingFen)) {
-      configuredStartingFen = selectedStartingFen;
+    } else if (customSizeFen) {
+      configuredStartingFen = customSizeFen;
       configuredStartingPieceIds = structuredClone(selectedStartingPieceIds ?? {});
-    } else if (presetArmy) {
-      configuredStartingFen = presetArmy.fen;
-      configuredStartingPieceIds = structuredClone(presetArmy.pieceIds);
+    } else if (startArmy) {
+      configuredStartingFen = startArmy.fen;
+      configuredStartingPieceIds = structuredClone(startArmy.pieceIds);
     } else {
       configuredStartingFen = standardStartingFen;
       configuredStartingPieceIds = {};
     }
   } else {
-    configuredStartingFen = requestedSize === 8
-      ? selectedStartingFen || standardStartingFen
-      : customSizeFen || presetArmy?.fen || standardStartingFen;
-    configuredStartingPieceIds = requestedSize === 8
-      ? selectedStartingPieceIds
-      : customSizeFen
-        ? structuredClone(selectedStartingPieceIds)
-        : presetArmy && configuredStartingFen === presetArmy.fen
-          ? structuredClone(presetArmy.pieceIds)
-          : configuredStartingFen !== standardStartingFen ? structuredClone(selectedStartingPieceIds) : {};
+    configuredStartingFen = customSizeFen || startArmy?.fen || standardStartingFen;
+    configuredStartingPieceIds = customSizeFen
+      ? structuredClone(selectedStartingPieceIds)
+      : startArmy && configuredStartingFen === startArmy.fen
+        ? structuredClone(startArmy.pieceIds)
+        : configuredStartingFen !== standardStartingFen ? structuredClone(selectedStartingPieceIds) : {};
   }
   if (requestedSize !== activeBoardSize) {
     game = requestedSize === 8 ? new Chess() : new window.OpenboardLargeChess(requestedSize);
@@ -11314,8 +11361,9 @@ function renderPositionEditor() {
   }
   const whiteCount = positionEditorBoard.flat().filter((piece) => piece?.color === 'w').length;
   const blackCount = positionEditorBoard.flat().filter((piece) => piece?.color === 'b').length;
+  const pieceCap = positionEditorPieceCap();
   document.querySelector('#position-editor-counts').textContent =
-    `White ${whiteCount} · Black ${blackCount} · Total ${whiteCount + blackCount} · ${positionEditorTurn === 'w' ? 'White' : 'Black'} to move`;
+    `White ${whiteCount} · Black ${blackCount} · Total ${whiteCount + blackCount}${pieceCap === null ? '' : ` · Limit ${pieceCap} per side`} · ${positionEditorTurn === 'w' ? 'White' : 'Black'} to move`;
   document.querySelector('#position-fen').value = window.OpenboardPositionSetup.createFen(
     positionEditorBoard, positionEditorTurn, positionEditorCastling,
     positionEditorEnPassant, positionEditorHalfmove, positionEditorFullmove,
@@ -11345,6 +11393,11 @@ function renderPositionEditor() {
   document.querySelector('#position-use-lobby').hidden = positionEditorContext === 'online';
 }
 
+function positionEditorPieceCap() {
+  const mode = chessWarsModeForRules(customRules);
+  return mode && positionEditorSize() === mode.boardSize ? mode.piecesPerSide : null;
+}
+
 function handlePositionEditorSquare(square) {
   const indices = positionEditorIndices(square);
   if (positionEditorTool === 'remove') {
@@ -11353,6 +11406,17 @@ function handlePositionEditorSquare(square) {
     delete positionEditorPieceIds[square];
     positionEditorSource = null;
   } else if (positionEditorTool) {
+    const pieceCap = positionEditorPieceCap();
+    const existingPiece = positionEditorBoard[indices.row]?.[indices.file];
+    if (pieceCap !== null && existingPiece?.color !== positionEditorTool.color) {
+      const toolCount = positionEditorBoard.flat().filter((piece) => piece?.color === positionEditorTool.color).length;
+      if (toolCount >= pieceCap) {
+        const mode = chessWarsModeForRules(customRules);
+        document.querySelector('#position-editor-status').textContent =
+          `${mode?.name ?? 'Chess Wars'} allows at most ${pieceCap} pieces per side. Remove a ${positionEditorTool.color === 'w' ? 'White' : 'Black'} piece before placing another.`;
+        return;
+      }
+    }
     savePositionEditorUndo();
     positionEditorBoard[indices.row][indices.file] = { ...positionEditorTool };
     if (positionEditorTool.customId) positionEditorPieceIds[square] = positionEditorTool.customId;
@@ -11497,9 +11561,9 @@ function renderPositionEditorPalette() {
           studio,
         };
         if (!definition) {
-          if (customRules.customPieces.length >= 10) {
+          if (customRules.customPieces.length >= customPieceDefinitionLimit(customRules)) {
             document.querySelector('#position-editor-status').textContent =
-              'This ruleset already has the maximum of 10 custom pieces. Remove one in Custom rules before adding another.';
+              'This ruleset already has the maximum allowed custom pieces. Remove one in Custom rules before adding another.';
             return;
           }
           definition = currentDefinition;
@@ -11578,7 +11642,7 @@ function normalizePositionVariant(value) {
     || !playableBoardSizes.includes(Number(value.boardSize))
     || typeof value.noDraws !== 'boolean' || !value.pieceMovements
     || typeof value.pieceMovements !== 'object' || !Array.isArray(value.customPieces)
-    || value.customPieces.length > 10) return null;
+    || value.customPieces.length > 64) return null;
   const pieceMovements = {};
   for (const type of Object.keys(defaultCustomRules.pieceMovements)) {
     const sides = value.pieceMovements[type];
@@ -11593,6 +11657,8 @@ function normalizePositionVariant(value) {
     }
   }
   const customPieces = [];
+  const presetRoster = value.customPieces.length > 0
+    && value.customPieces.every((piece) => typeof piece?.id === 'string' && piece.id.startsWith('chaos-'));
   const replacementKeys = new Set();
   const ids = new Set();
   for (const piece of value.customPieces) {
@@ -11603,7 +11669,7 @@ function normalizePositionVariant(value) {
       || !['both', 'w', 'b'].includes(piece.color)) return null;
     if (piece.directOnly !== undefined && typeof piece.directOnly !== 'boolean') return null;
     ids.add(piece.id);
-    if (!piece.directOnly) {
+    if (!piece.directOnly && !presetRoster) {
       for (const color of piece.color === 'both' ? ['w', 'b'] : [piece.color]) {
         const key = `${piece.replaces}:${color}`;
         if (replacementKeys.has(key)) return null;
@@ -11640,14 +11706,23 @@ function normalizePositionVariant(value) {
       });
     }
   }
+  const boardSize = playableBoardSizes.includes(Number(value.boardSize)) ? Number(value.boardSize) : 8;
+  const warMode = typeof value.warMode === 'string' && chessWarsModeById.has(value.warMode)
+    ? value.warMode
+    : presetRoster ? chessWarsModeByBoardSize.get(boardSize)?.id : undefined;
+  const warPawnStartRows = value.warPawnStartRows
+    && Number.isInteger(value.warPawnStartRows.w) && Number.isInteger(value.warPawnStartRows.b)
+    ? { w: value.warPawnStartRows.w, b: value.warPawnStartRows.b } : undefined;
   return {
-    boardSize: playableBoardSizes.includes(Number(value.boardSize)) ? Number(value.boardSize) : 8,
+    boardSize,
     noDraws: value.noDraws,
     ...(value.projectiles?.enabled === true ? {
       projectiles: { enabled: true },
     } : {}),
     pieceMovements,
     customPieces,
+    ...(warMode ? { warMode } : {}),
+    ...(warPawnStartRows ? { warPawnStartRows } : {}),
   };
 }
 
@@ -11667,8 +11742,8 @@ function openPositionEditor(context = 'game') {
     ? supportedOnlineBoardSize()
     : (playableBoardSizes.includes(Number(customRules.boardSize)) ? Number(customRules.boardSize) : 8);
   const onlinePresetArmy = context === 'online'
-    && positionEditorBoardSize === chaosArmySize && isChaosRules(customRules)
-    ? chaosArmySetup()
+    && positionEditorBoardSize === chaosArmySize && isChessWarsRules(customRules)
+    ? chessWarsArmySetup('war-conquest')
     : null;
   const presetArmy = context === 'online' ? onlinePresetArmy : presetArmyFor(customRules);
   const fenMatchesEditor = (fen) => typeof fen === 'string' && fen
@@ -11677,7 +11752,7 @@ function openPositionEditor(context = 'game') {
     ? [onlineMode ? activeInitialFen : '', lobbyStartingFen, selectedStartingFen].find(fenMatchesEditor) || ''
     : selectedStartingFen;
   const hasPreferredFen = Boolean(preferredFen) && fenMatchesEditor(preferredFen);
-  const presetFen = presetArmy && positionEditorBoardSize === chaosArmySize ? presetArmy : null;
+  const presetFen = presetArmy && presetArmy.rules.boardSize === positionEditorBoardSize ? presetArmy : null;
   const selectedFen = hasPreferredFen
     ? preferredFen
     : presetFen ? presetFen.fen : defaultPositionFen(positionEditorBoardSize);
@@ -11702,6 +11777,19 @@ function validatePositionEditor() {
     positionEditorLastValidation = window.OpenboardPositionSetup.validateFen(Chess, fen);
     if (!positionEditorLastValidation.length && !validPositionPieceIds(fen, positionEditorPieceIds)) {
       positionEditorLastValidation.push('A custom piece identity no longer matches its square, color, or active custom-piece rules.');
+    }
+    const pieceCap = positionEditorPieceCap();
+    if (pieceCap !== null) {
+      const counts = { w: 0, b: 0 };
+      positionEditorBoard.flat().forEach((piece) => {
+        if (piece && counts[piece.color] !== undefined) counts[piece.color] += 1;
+      });
+      const mode = chessWarsModeForRules(customRules);
+      for (const color of ['w', 'b']) {
+        if (counts[color] > pieceCap) {
+          positionEditorLastValidation.push(`${mode?.name ?? 'Chess Wars'} allows at most ${pieceCap} pieces per side; ${color === 'w' ? 'White' : 'Black'} has ${counts[color]}.`);
+        }
+      }
     }
     document.querySelector('#position-editor-status').textContent = positionEditorLastValidation.length
       ? positionEditorLastValidation.join(' ')
@@ -11825,7 +11913,13 @@ function loadPreferences() {
       const legacyPawnMovement = normalizeMovements(saved.customRules.pawnMovement, ['p']);
       pieceMovements.p = { w: legacyPawnMovement, b: [...legacyPawnMovement] };
     }
-    const isPresetArmy = Number(saved.customRules.chaosVersion) === chaosArmyVersion;
+    const isPresetArmy = Number(saved.customRules.chaosVersion) === chessWarsArmyVersion;
+    const savedWarMode = typeof saved.customRules.warMode === 'string' && chessWarsModeById.has(saved.customRules.warMode)
+      ? saved.customRules.warMode : undefined;
+    const savedWarPawnRows = saved.customRules.warPawnStartRows
+      && Number.isInteger(saved.customRules.warPawnStartRows.w)
+      && Number.isInteger(saved.customRules.warPawnStartRows.b)
+      ? { w: saved.customRules.warPawnStartRows.w, b: saved.customRules.warPawnStartRows.b } : undefined;
     const legacyPiece = saved.customRules.customPiece;
     const savedPieces = Array.isArray(saved.customRules.customPieces)
       ? saved.customRules.customPieces
@@ -11868,7 +11962,9 @@ function loadPreferences() {
       },
       pieceMovements,
       customPieces,
-      ...(isPresetArmy ? { chaosVersion: chaosArmyVersion } : {}),
+      ...(isPresetArmy ? { chaosVersion: chessWarsArmyVersion } : {}),
+      ...(savedWarMode ? { warMode: savedWarMode } : {}),
+      ...(savedWarPawnRows ? { warPawnStartRows: savedWarPawnRows } : {}),
     };
   }
   if (saved.selectedStartingPieceIds && typeof saved.selectedStartingPieceIds === 'object'
@@ -11889,14 +11985,22 @@ function loadPreferences() {
   } catch (error) {
     console.error('Could not load tutorial progress:', error);
   }
-  if (typeof saved.chessType === 'string'
-    && (builtInChessTypeIds.includes(saved.chessType)
-      || getSavedChessVariants().some((variant) => variant.id === saved.chessType))) {
-    currentChessType = saved.chessType;
+  if (typeof saved.chessType === 'string') {
+    const normalizedSavedType = normalizeChessTypeId(saved.chessType);
+    if (builtInChessTypeIds.includes(normalizedSavedType)
+      || getSavedChessVariants().some((variant) => variant.id === normalizedSavedType)) {
+      currentChessType = normalizedSavedType;
+    }
   }
-  // A saved Chaos roster from an older build cannot use the expanded army.
-  if (currentChessType === 'chaos-chess' && Number(saved.customRules?.chaosVersion) !== chaosArmyVersion) {
-    customRules = chaosChessRules();
+  // A saved Chess Wars roster or formation from an older build cannot use the changed army.
+  const activeWarMode = chessWarsModeById.get(normalizeChessTypeId(currentChessType));
+  if (activeWarMode && (!saved.customRules
+    || Number(saved.customRules.chaosVersion) !== chessWarsArmyVersion
+    || saved.customRules.warMode !== activeWarMode.id
+    || Number(saved.customRules.boardSize) !== activeWarMode.boardSize)) {
+    customRules = chessWarsRules(activeWarMode.id);
+    selectedStartingFen = '';
+    selectedStartingPieceIds = {};
   }
   // Normal Chess always uses its own 8×8 rules, not leftover custom board settings.
   if (currentChessType === 'normal-chess') {
@@ -11963,9 +12067,9 @@ document.querySelector('#position-clear').addEventListener('click', () => {
 document.querySelector('#position-reset').addEventListener('click', () => {
   savePositionEditorUndo();
   const presetArmy = positionEditorContext === 'online'
-    ? (positionEditorBoardSize === chaosArmySize && isChaosRules(customRules) ? chaosArmySetup() : null)
+    ? (positionEditorBoardSize === chaosArmySize && isChessWarsRules(customRules) ? chessWarsArmySetup('war-conquest') : null)
     : presetArmyFor(customRules);
-  if (presetArmy && positionEditorSize() === chaosArmySize) {
+  if (presetArmy && positionEditorSize() === presetArmy.rules.boardSize) {
     setPositionEditorFen(presetArmy.fen, presetArmy.pieceIds);
   } else {
     setPositionEditorFen(defaultPositionFen(positionEditorSize()));
@@ -12234,6 +12338,14 @@ document.querySelector('#apply-custom-rules').addEventListener('click', () => {
     return;
   }
   practiceGame = false;
+  const activeWarMode = chessWarsModeForChessType(currentChessType);
+  if (activeWarMode && updatedRules.boardSize === activeWarMode.boardSize
+    && updatedRules.customPieces.length > 0
+    && updatedRules.customPieces.every((piece) => typeof piece?.id === 'string' && piece.id.startsWith('chaos-'))) {
+    updatedRules.warMode = activeWarMode.id;
+    updatedRules.chaosVersion = chessWarsArmyVersion;
+    updatedRules.warPawnStartRows = { ...chessWarsArmySetup(activeWarMode.id).rules.warPawnStartRows };
+  }
   customRules = updatedRules;
   updateCustomRulesSummary();
   rememberChessTypeState();
@@ -12252,12 +12364,6 @@ document.querySelector('#apply-custom-rules').addEventListener('click', () => {
 
 const chessVariantStorageKey = 'openboard-chess-variants-v1';
 const chessVariantStateStorageKey = 'openboard-chess-variant-state-v1';
-const builtInChessTypeIds = ['normal-chess', 'chaos-chess', 'custom-chess'];
-const chessTypeNames = {
-  'normal-chess': 'Normal Chess',
-  'chaos-chess': 'Chaos Chess',
-  'custom-chess': 'Custom Chess',
-};
 const gameModeDialog = document.querySelector('#game-mode-dialog');
 document.querySelector('#game-mode-close').addEventListener('click', () => gameModeDialog.close());
 
@@ -12304,16 +12410,11 @@ function setChessTypeState(state) {
   }
 }
 
-  const chaosArmyVersion = 19;
+const chessWarsArmyVersion = 20;
 const chaosArmySize = 18;
-const chaosArmyStandardRank = ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'];
-const chaosArmyPawnRank = 6;
-// Rank 1 is the normal chess back rank, centered on the board. Ranks 2-5 hold
-// the Chaos presets grouped as court guards, siege engines and constructs,
-// creatures, then ranged, magical, and melee units. Rank 6 is a full wall of
-// normal pawns. Black mirrors the same layout from the top. Every Chaos custom
-// preset appears once per side, with open centre ranks between the pawn walls.
-const chaosArmyRanks = [
+// The full Chess Wars preset roster. It stays in every mode's rules so custom
+// rules, pawn promotion, saved variants, and online rooms keep working.
+const chessWarsPresetRanks = [
   ['samurai', 'valkyrie', 'templar', 'paladin', 'chancellor', 'archbishop', 'noble'],
   ['bastion', 'clocktower', 'clocktower_alt', 'chariot', 'automaton', 'ship',
     'ram', 'gargoyle', 'dragon', 'anvil', 'cannon', 'catapult'],
@@ -12322,10 +12423,99 @@ const chaosArmyRanks = [
   ['archer', 'witch', 'ballista', 'jester', 'halberdier', 'monk',
     'spearpawn', 'star', 'unicorn', 'viking', 'astral_globe'],
 ];
-let chaosArmyCache = null;
+const chessWarsModes = [
+  {
+    id: 'war-duel', key: 'duel', name: 'Duel', difficulty: 'Easy', pace: 'Ultra-Fast',
+    boardSize: 6, piecesPerSide: 4, castling: '-',
+    description: 'Fast 6×6 duel. Each side starts with a rook, queen, king, and knight — 4 pieces per side, 8 in total.',
+    rows: [{ rank: 1, slugs: ['r', 'q', 'k', 'n'] }],
+  },
+  {
+    id: 'war-blitz', key: 'blitz', name: 'Blitz', difficulty: 'Easy', pace: 'Fast',
+    boardSize: 8, piecesPerSide: 7, castling: '-',
+    description: 'Fast 8×8 skirmish. Each side starts with a rook, two knights, a bishop, queen, and king — 7 pieces per side, 14 in total.',
+    rows: [{ rank: 1, slugs: ['r', 'n', 'b', 'q', 'k', 'n', 'r'] }],
+  },
+  {
+    id: 'war-skirmish', key: 'skirmish', name: 'Skirmish', difficulty: 'Intermediate', pace: '',
+    boardSize: 10, piecesPerSide: 10, castling: 'KQkq',
+    description: 'Intermediate 10×10 battle. The standard back rank is joined by a Hound and an Archer — 10 pieces per side, 20 in total.',
+    rows: [
+      { rank: 1, slugs: ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'] },
+      { rank: 2, slugs: ['hound', 'archer'] },
+    ],
+  },
+  {
+    id: 'war-vanguard', key: 'vanguard', name: 'Vanguard', difficulty: 'Tactical', pace: '',
+    boardSize: 12, piecesPerSide: 13, castling: 'KQkq',
+    description: 'Tactical 12×12 battle. The standard back rank, three pawns, a Monk, and an Archer give 13 pieces per side, 26 in total.',
+    rows: [
+      { rank: 1, slugs: ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'] },
+      { rank: 2, slugs: ['p', 'p', 'p'] },
+      { rank: 3, slugs: ['monk', 'archer'] },
+    ],
+  },
+  {
+    id: 'war-battalion', key: 'battalion', name: 'Battalion', difficulty: 'Strategic', pace: '',
+    boardSize: 14, piecesPerSide: 17, castling: 'KQkq',
+    description: 'Strategic 14×14 battle. The standard back rank, seven pawns, a Viking, and a Ram give 17 pieces per side, 34 in total.',
+    rows: [
+      { rank: 1, slugs: ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'] },
+      { rank: 2, slugs: ['p', 'p', 'p', 'p', 'p', 'p', 'p'] },
+      { rank: 3, slugs: ['viking', 'ram'] },
+    ],
+  },
+  {
+    id: 'war-siege', key: 'siege', name: 'Siege', difficulty: 'Heavy', pace: '',
+    boardSize: 16, piecesPerSide: 20, castling: 'KQkq',
+    description: 'Heavy 16×16 battle. The standard back rank, nine pawns, and a Cannon, Catapult, and Monk give 20 pieces per side, 40 in total.',
+    rows: [
+      { rank: 1, slugs: ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'] },
+      { rank: 2, slugs: ['p', 'p', 'p', 'p', 'p', 'p', 'p', 'p', 'p'] },
+      { rank: 3, slugs: ['cannon', 'catapult', 'monk'] },
+    ],
+  },
+  {
+    id: 'war-conquest', key: 'conquest', name: 'Conquest', difficulty: 'Flagship', pace: 'Max',
+    boardSize: 18, piecesPerSide: 24, castling: 'KQkq',
+    description: 'Flagship 18×18 battle. The standard back rank, eight elite presets, and eight pawns give 24 pieces per side — 48 in total, the Chess Wars maximum.',
+    rows: [
+      { rank: 1, slugs: ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'] },
+      { rank: 2, slugs: ['paladin', 'valkyrie', 'templar', 'samurai', 'chancellor', 'archbishop', 'noble', 'monk'] },
+      { rank: 6, slugs: ['p', 'p', 'p', 'p', 'p', 'p', 'p', 'p'] },
+    ],
+  },
+];
+const chessWarsModeById = new Map(chessWarsModes.map((mode) => [mode.id, mode]));
+const chessWarsModeByBoardSize = new Map(chessWarsModes.map((mode) => [mode.boardSize, mode]));
+const chessWarsLegacyTypeAliases = { 'chaos-chess': 'war-conquest' };
+let selectedWarModeId = 'war-conquest';
 
-function chaosArmySetup() {
-  if (chaosArmyCache) return chaosArmyCache;
+function normalizeChessTypeId(id) {
+  return chessWarsLegacyTypeAliases[id] ?? id;
+}
+
+function chessWarsModeLabel(mode) {
+  return mode.pace ? `${mode.difficulty} / ${mode.pace}` : mode.difficulty;
+}
+
+function chessWarsModeOptionLabel(mode) {
+  return `${mode.name} (${chessWarsModeLabel(mode)}) — ${mode.boardSize}×${mode.boardSize} • ${mode.piecesPerSide * 2} Pieces`;
+}
+
+const builtInChessTypeIds = ['normal-chess', ...chessWarsModes.map((mode) => mode.id), 'custom-chess'];
+const chessTypeNames = {
+  'normal-chess': 'Normal Chess',
+  'custom-chess': 'Custom Chess',
+  ...Object.fromEntries(chessWarsModes.map((mode) => [mode.id, `Chess Wars: ${mode.name}`])),
+};
+const chessWarsArmyCache = new Map();
+
+function chessWarsArmySetup(modeId = 'war-conquest') {
+  const requestedMode = chessWarsModeById.get(normalizeChessTypeId(modeId))
+    ?? chessWarsModeByBoardSize.get(Number(modeId))
+    ?? chessWarsModes.at(-1);
+  if (chessWarsArmyCache.has(requestedMode.id)) return chessWarsArmyCache.get(requestedMode.id);
   const presets = getPresetPieces();
   const presetsBySlug = new Map(presets.map((piece) => [piece.slug, piece]));
   const definitions = [];
@@ -12337,44 +12527,52 @@ function chaosArmySetup() {
     const replaces = slug === 'king' ? 'k' : preset.replaces;
     const definition = presetVariantDefinition(preset, { replaces, color: 'both' });
     if (!definition) return null;
-    const chaosDefinition = { ...definition, id: `chaos-${slug}`, name: preset.name };
+    const chessWarsDefinition = { ...definition, id: `chaos-${slug}`, name: preset.name };
     if (slug === 'king') {
       // The royal king keeps native royal movement; only its name and art change.
-      delete chaosDefinition.studio;
-      chaosDefinition.movements = ['k'];
+      delete chessWarsDefinition.studio;
+      chessWarsDefinition.movements = ['k'];
     }
-    definitionsBySlug.set(slug, chaosDefinition);
-    definitions.push(chaosDefinition);
-    return chaosDefinition;
+    definitionsBySlug.set(slug, chessWarsDefinition);
+    definitions.push(chessWarsDefinition);
+    return chessWarsDefinition;
   };
-  const cells = Array.from({ length: chaosArmySize }, () => Array(chaosArmySize).fill(null));
-  const placeRow = (slugs, whiteRank) => {
-    const firstColumn = Math.floor((chaosArmySize - slugs.length) / 2);
-    slugs.forEach((slug, index) => {
-      const definition = definitionFor(slug);
-      if (!definition) return;
+  // Keep the full Chess Wars preset roster for pawn promotion, custom rules, and
+  // online compatibility even though each mode places only its own piece count.
+  chessWarsPresetRanks.flat().forEach((slug) => definitionFor(slug));
+  chessWarsModes.forEach((mode) => mode.rows.forEach((row) => row.slugs.forEach((slug) => {
+    if (!['p', 'n', 'b', 'r', 'q', 'k'].includes(slug)) definitionFor(slug);
+  })));
+  const size = requestedMode.boardSize;
+  const cells = Array.from({ length: size }, () => Array(size).fill(null));
+  for (const rowSpec of requestedMode.rows) {
+    const firstColumn = Math.floor((size - rowSpec.slugs.length) / 2);
+    rowSpec.slugs.forEach((slug, index) => {
       const column = firstColumn + index;
-      cells[chaosArmySize - whiteRank][column] = { type: definition.replaces, color: 'w', id: definition.id };
-      cells[whiteRank - 1][column] = { type: definition.replaces, color: 'b', id: definition.id };
+      if (column < 0 || column >= size) return;
+      let template;
+      if (['p', 'n', 'b', 'r', 'q', 'k'].includes(slug)) {
+        template = { type: slug };
+      } else {
+        const definition = definitionFor(slug);
+        if (!definition) return;
+        template = { type: definition.replaces, id: definition.id };
+      }
+      const whiteRow = size - rowSpec.rank;
+      const blackRow = rowSpec.rank - 1;
+      cells[whiteRow][column] = { ...template, color: 'w' };
+      cells[blackRow][column] = { ...template, color: 'b' };
     });
-  };
-  const placeStandardRank = (whiteRank) => {
-    const firstColumn = Math.floor((chaosArmySize - chaosArmyStandardRank.length) / 2);
-    chaosArmyStandardRank.forEach((type, index) => {
-      const column = firstColumn + index;
-      cells[chaosArmySize - whiteRank][column] = { type, color: 'w' };
-      cells[whiteRank - 1][column] = { type, color: 'b' };
-    });
-  };
-  const placePawnRank = (whiteRank) => {
-    for (let column = 0; column < chaosArmySize; column += 1) {
-      cells[chaosArmySize - whiteRank][column] = { type: 'p', color: 'w' };
-      cells[whiteRank - 1][column] = { type: 'p', color: 'b' };
-    }
-  };
-  placeStandardRank(1);
-  chaosArmyRanks.forEach((slugs, index) => placeRow(slugs, index + 2));
-  placePawnRank(chaosArmyPawnRank);
+  }
+  const whiteCount = cells.flat().filter((cell) => cell?.color === 'w').length;
+  const blackCount = cells.flat().filter((cell) => cell?.color === 'b').length;
+  if (whiteCount !== requestedMode.piecesPerSide || blackCount !== requestedMode.piecesPerSide) {
+    throw new Error(`${requestedMode.name} must start with ${requestedMode.piecesPerSide} pieces per side.`);
+  }
+  const pawnRow = requestedMode.rows.find((row) => row.slugs.includes('p'));
+  const warPawnStartRows = pawnRow
+    ? { w: size - pawnRow.rank, b: pawnRow.rank - 1 }
+    : { w: size - 2, b: 1 };
   const rankRows = cells.map((row) => {
     let encoded = '';
     let empty = 0;
@@ -12391,62 +12589,81 @@ function chaosArmySetup() {
   });
   const pieceIds = {};
   cells.forEach((row, rowIndex) => row.forEach((cell, column) => {
-    if (cell?.id) pieceIds[`${String.fromCharCode(97 + column)}${chaosArmySize - rowIndex}`] = cell.id;
+    if (cell?.id) pieceIds[`${String.fromCharCode(97 + column)}${size - rowIndex}`] = cell.id;
   }));
-  chaosArmyCache = {
-    fen: `${rankRows.join('/')} w KQkq - 0 1`,
+  const army = {
+    fen: `${rankRows.join('/')} w ${requestedMode.castling} - 0 1`,
     pieceIds,
+    mode: requestedMode,
     rules: {
-      boardSize: chaosArmySize,
+      boardSize: size,
       noDraws: false,
       projectiles: { enabled: true },
       pieceMovements: cloneRules(defaultCustomRules.pieceMovements),
       customPieces: definitions,
-      chaosVersion: chaosArmyVersion,
+      chaosVersion: chessWarsArmyVersion,
+      warMode: requestedMode.id,
+      warPawnStartRows,
     },
   };
-  return chaosArmyCache;
+  chessWarsArmyCache.set(requestedMode.id, army);
+  return army;
 }
 
-function chaosChessRules() {
-  return cloneRules(chaosArmySetup().rules);
+function chessWarsRules(modeId = 'war-conquest') {
+  return cloneRules(chessWarsArmySetup(modeId).rules);
 }
 
-// Recognises the built-in Chaos roster so its generated starting position is used
-// even after a reload, and rejects rosters saved before the army was expanded.
+function chessWarsModeForChessType(id) {
+  return chessWarsModeById.get(normalizeChessTypeId(id)) ?? null;
+}
+
+function chessWarsRulesAreStale(id) {
+  const mode = chessWarsModeForChessType(id);
+  if (!mode) return false;
+  const state = getChessTypeState();
+  const storedRules = state[mode.id]?.rules ?? (mode.id === 'war-conquest' ? state['chaos-chess']?.rules : null);
+  return Boolean(storedRules) && (Number(storedRules.chaosVersion) !== chessWarsArmyVersion
+    || storedRules.warMode !== mode.id
+    || Number(storedRules.boardSize) !== mode.boardSize);
+}
+
+// Recognises the built-in Chess Wars roster so its generated starting position is
+// used even after a reload, and rejects rosters saved before the army changed.
 function presetArmyFor(rules) {
-  if (!rules || typeof rules !== 'object' || rules.boardSize !== chaosArmySize
-    || !Array.isArray(rules.customPieces)) return null;
-  const army = chaosArmySetup();
+  if (!rules || typeof rules !== 'object' || !Array.isArray(rules.customPieces)) return null;
+  const size = Number(rules.boardSize);
+  const mode = rules.warMode && chessWarsModeById.get(rules.warMode)
+    ? chessWarsModeById.get(rules.warMode)
+    : chessWarsModeByBoardSize.get(size);
+  if (!mode || size !== mode.boardSize) return null;
+  const army = chessWarsArmySetup(mode.id);
   const armyIds = army.rules.customPieces.map((piece) => piece.id);
   if (rules.customPieces.length !== armyIds.length) return null;
   const ids = new Set(rules.customPieces.map((piece) => (piece && typeof piece.id === 'string' ? piece.id : '')));
   return armyIds.every((id) => ids.has(id)) ? army : null;
 }
 
-function chaosRulesAreStale(id) {
-  const storedRules = getChessTypeState()[id]?.rules;
-  return Boolean(storedRules) && Number(storedRules.chaosVersion) !== chaosArmyVersion;
-}
-
 function builtInChessType(id) {
-  if (id === 'normal-chess') {
+  const normalizedId = normalizeChessTypeId(id);
+  if (normalizedId === 'normal-chess') {
     return {
-      id, name: 'Normal Chess', builtIn: true,
+      id: normalizedId, name: 'Normal Chess', builtIn: true,
       description: 'Traditional 8×8 chess with the standard army, castling, promotion, and no abilities.',
       rules: cloneRules(defaultCustomRules), startingFen: '', startingPieceIds: {},
     };
   }
-  if (id === 'chaos-chess') {
+  const mode = chessWarsModeById.get(normalizedId);
+  if (mode) {
     return {
-      id, name: 'Chaos Chess', builtIn: true,
-      description: 'A ready-to-play 18×18 battle. Each side starts with a normal chess back rank and a full pawn wall, with four ranks of royal, mechanical, creature, melee, siege, and magical presets between them, and all nine projectile presets can fire.',
-      rules: chaosChessRules(), startingFen: '', startingPieceIds: {},
+      id: mode.id, name: `Chess Wars: ${mode.name}`, builtIn: true, warMode: mode.id,
+      description: `${mode.description} Difficulty / pace: ${chessWarsModeLabel(mode)} · ${mode.boardSize}×${mode.boardSize} board · ${mode.piecesPerSide * 2} total pieces (${mode.piecesPerSide} per side).`,
+      rules: chessWarsRules(mode.id), startingFen: '', startingPieceIds: {},
     };
   }
-  if (id === 'custom-chess') {
+  if (normalizedId === 'custom-chess') {
     return {
-      id, name: 'Custom Chess', builtIn: true,
+      id: normalizedId, name: 'Custom Chess', builtIn: true,
       description: 'Build any board, army, movement set, ability, and projectile configuration you like.',
       rules: cloneRules(defaultCustomRules), startingFen: '', startingPieceIds: {},
     };
@@ -12455,14 +12672,18 @@ function builtInChessType(id) {
 }
 
 function chessTypeById(id) {
-  return getSavedChessVariants().find((variant) => variant.id === id) ?? builtInChessType(id);
+  const normalizedId = normalizeChessTypeId(id);
+  return getSavedChessVariants().find((variant) => variant.id === normalizedId)
+    ?? builtInChessType(normalizedId);
 }
 
 function chessTypeStoredState(variant) {
-  if (variant.id === 'chaos-chess' && chaosRulesAreStale(variant.id)) return null;
-  const stored = getChessTypeState()[variant.id] ?? null;
+  const normalizedId = normalizeChessTypeId(variant.id);
+  if (chessWarsModeById.has(normalizedId) && chessWarsRulesAreStale(normalizedId)) return null;
+  const state = getChessTypeState();
+  const stored = state[normalizedId] ?? (normalizedId === 'war-conquest' ? state['chaos-chess'] : null) ?? null;
   // Normal Chess is always 8×8; ignore saved rules with a larger board.
-  if (variant.id === 'normal-chess' && Number(stored?.rules?.boardSize) !== 8) return null;
+  if (normalizedId === 'normal-chess' && Number(stored?.rules?.boardSize) !== 8) return null;
   return stored;
 }
 
@@ -12476,7 +12697,8 @@ function chessTypeRules(variant) {
 function chessTypeStartingFen(variant, rules) {
   const stored = chessTypeStoredState(variant);
   const fen = stored?.startingFen ?? variant.startingFen;
-  return typeof fen === 'string' && fen.split(' ')[0]?.split('/').length === rules.boardSize ? fen : '';
+  return typeof fen === 'string' && fen.split(' ')[0]?.split('/').length === rules.boardSize
+    && fenSidesWithinPieceCap(fen, chessWarsPieceCapForRules(rules)) ? fen : '';
 }
 
 function chessTypeStartingPieceIds(variant) {
@@ -12488,7 +12710,7 @@ function chessTypeStartingPieceIds(variant) {
 
 function rememberChessTypeState() {
   const state = getChessTypeState();
-  state[currentChessType] = {
+  state[normalizeChessTypeId(currentChessType)] = {
     rules: cloneRules(customRules),
     startingFen: selectedStartingFen,
     startingPieceIds: structuredClone(selectedStartingPieceIds),
@@ -12497,11 +12719,14 @@ function rememberChessTypeState() {
 }
 
 function activateChessType(id) {
-  const variant = chessTypeById(id);
+  const normalizedId = normalizeChessTypeId(id);
+  const variant = chessTypeById(normalizedId);
   if (!variant) return false;
   const rules = chessTypeRules(variant);
   if (!rules) return false;
-  currentChessType = id;
+  currentChessType = variant.id;
+  const warMode = chessWarsModeForChessType(currentChessType);
+  if (warMode) selectedWarModeId = warMode.id;
   customRules = rules;
   selectedStartingFen = chessTypeStartingFen(variant, rules);
   selectedStartingPieceIds = chessTypeStartingPieceIds(variant);
@@ -12519,20 +12744,25 @@ function activateChessType(id) {
 function describeChessType(variant) {
   const rules = chessTypeRules(variant);
   const fen = chessTypeStartingFen(variant, rules);
+  const warMode = chessWarsModeForChessType(variant.id) ?? chessWarsModeForRules(rules);
   const ranged = rules.customPieces.filter((piece) => Boolean(normalizeProjectileConfig(piece.studio?.projectile))).length;
   const infections = rules.customPieces.filter((piece) => piece.studio?.infection === true).length;
   return [
+    ...(warMode
+      ? [`Mode: ${warMode.name} — ${chessWarsModeLabel(warMode)}`, `Pieces: ${warMode.piecesPerSide * 2} total (${warMode.piecesPerSide} per side cap)`]
+      : []),
     `Board: ${rules.boardSize}×${rules.boardSize}`,
-    rules.customPieces.length
-      ? `Pieces: ${rules.customPieces.length} custom replacement${rules.customPieces.length === 1 ? '' : 's'} plus standard pieces`
-      : 'Pieces: standard chess army',
+    ...(!warMode && rules.customPieces.length
+      ? [`Pieces: ${rules.customPieces.length} custom replacement${rules.customPieces.length === 1 ? '' : 's'} plus standard pieces`]
+      : !warMode ? ['Pieces: standard chess army'] : []),
     ranged
       ? `Projectiles: enabled, ${ranged} ranged piece${ranged === 1 ? '' : 's'} with individual ranges`
       : `Projectiles: ${rules.projectiles?.enabled ? 'enabled, no ranged pieces configured' : 'disabled'}`,
     infections ? `Abilities: infection on ${infections} piece${infections === 1 ? '' : 's'}` : 'Abilities: none configured',
     fen ? 'Starting position: custom saved formation'
-      : rules.boardSize > 8 ? 'Starting position: generated symmetrical formation'
-        : 'Starting position: standard chess',
+      : warMode ? 'Starting position: Chess Wars preset formation'
+        : rules.boardSize > 8 ? 'Starting position: generated symmetrical formation'
+          : 'Starting position: standard chess',
   ];
 }
 
@@ -12540,20 +12770,63 @@ function selectedChessTypeId() {
   return document.querySelector('#game-mode-select')?.value || currentChessType;
 }
 
-function renderChessTypeDialog() {
+function chessTypeCategoryFor(id) {
+  const normalizedId = normalizeChessTypeId(id);
+  if (normalizedId === 'normal-chess') return 'normal';
+  if (normalizedId === 'custom-chess') return 'custom';
+  if (chessWarsModeById.has(normalizedId)) return 'chess-wars';
+  return 'saved';
+}
+
+function populateGameModeSelect(category, preferredId = null) {
   const select = document.querySelector('#game-mode-select');
   if (!select) return;
-  select.replaceChildren();
-  for (const id of builtInChessTypeIds) select.add(new Option(chessTypeNames[id], id));
   const saved = getSavedChessVariants();
-  if (saved.length) {
-    const group = document.createElement('optgroup');
-    group.label = 'Your variants';
-    for (const variant of saved) group.append(new Option(variant.name, variant.id));
-    select.append(group);
+  select.replaceChildren();
+  if (category === 'chess-wars') {
+    const preferredMode = chessWarsModeForChessType(preferredId)?.id
+      ?? chessWarsModeById.get(selectedWarModeId)?.id
+      ?? 'war-conquest';
+    for (const mode of chessWarsModes) select.add(new Option(chessWarsModeOptionLabel(mode), mode.id));
+    select.value = preferredMode;
+    selectedWarModeId = preferredMode;
+    return;
   }
-  if (![...select.options].some((option) => option.value === currentChessType)) currentChessType = 'custom-chess';
-  select.value = currentChessType;
+  if (category === 'normal') {
+    select.add(new Option('Normal Chess — 8×8 • 32 Pieces (Classic)', 'normal-chess'));
+    select.value = 'normal-chess';
+    return;
+  }
+  if (category === 'saved' && saved.length) {
+    for (const variant of saved) select.add(new Option(variant.name, variant.id));
+    const preferredSaved = saved.some((variant) => variant.id === preferredId) ? preferredId : saved[0].id;
+    select.value = preferredSaved;
+    return;
+  }
+  select.add(new Option('Custom Chess — custom board, rules & pieces', 'custom-chess'));
+  select.value = 'custom-chess';
+}
+
+function renderChessTypeDialog() {
+  const categorySelect = document.querySelector('#game-mode-category');
+  const select = document.querySelector('#game-mode-select');
+  if (!select || !categorySelect) return;
+  const saved = getSavedChessVariants();
+  let normalizedCurrent = normalizeChessTypeId(currentChessType);
+  if (!builtInChessTypeIds.includes(normalizedCurrent)
+    && !saved.some((variant) => variant.id === normalizedCurrent)) {
+    normalizedCurrent = 'custom-chess';
+  }
+  currentChessType = normalizedCurrent;
+  const activeCategory = chessTypeCategoryFor(currentChessType);
+  categorySelect.replaceChildren(
+    new Option('Normal Chess', 'normal'),
+    new Option('Chess Wars', 'chess-wars'),
+    new Option('Custom Chess', 'custom'),
+    ...(saved.length ? [new Option('Your variants', 'saved')] : []),
+  );
+  categorySelect.value = activeCategory;
+  populateGameModeSelect(activeCategory, currentChessType);
   document.querySelector('#game-mode-play').textContent = gameModeDialogContext === 'online'
     ? 'Use this chess type'
     : 'Play this chess type';
@@ -12589,11 +12862,12 @@ function renderChessTypeDetails() {
 
 function updateGameModeSummary() {
   const variant = chessTypeById(currentChessType);
-  const name = variant?.name ?? chessTypeNames[currentChessType] ?? 'Custom Chess';
-  const pieces = customRules.customPieces.length
-    ? `${customRules.customPieces.length} custom pieces`
-    : 'standard pieces';
-  const summary = `${name} · ${customRules.boardSize}×${customRules.boardSize} · ${pieces} ↗`;
+  const normalizedType = normalizeChessTypeId(currentChessType);
+  const name = variant?.name ?? chessTypeNames[normalizedType] ?? 'Custom Chess';
+  const warMode = chessWarsModeForChessType(normalizedType) ?? chessWarsModeForRules(customRules);
+  const summary = warMode
+    ? `${name} · ${customRules.boardSize}×${customRules.boardSize} • ${warMode.piecesPerSide * 2} Pieces (${warMode.piecesPerSide} per side max) ↗`
+    : `${name} · ${customRules.boardSize}×${customRules.boardSize} · ${customRules.customPieces.length ? `${customRules.customPieces.length} custom pieces` : 'standard pieces'} ↗`;
   for (const selector of ['#game-mode-summary', '#online-game-mode-summary']) {
     const element = document.querySelector(selector);
     if (element) element.textContent = summary;
@@ -12699,7 +12973,21 @@ document.querySelector('#online-game-mode-open').addEventListener('click', () =>
   gameModeDialog.showModal();
 });
 gameModeDialog.addEventListener('close', () => { gameModeDialogContext = 'game'; });
-document.querySelector('#game-mode-select').addEventListener('change', renderChessTypeDetails);
+document.querySelector('#game-mode-category').addEventListener('change', (event) => {
+  const category = event.target.value;
+  let preferredId = null;
+  if (category === 'normal') preferredId = 'normal-chess';
+  else if (category === 'custom') preferredId = 'custom-chess';
+  else if (category === 'chess-wars') preferredId = chessWarsModeById.has(selectedWarModeId) ? selectedWarModeId : 'war-conquest';
+  else if (category === 'saved') preferredId = getSavedChessVariants()[0]?.id ?? 'custom-chess';
+  populateGameModeSelect(category, preferredId);
+  renderChessTypeDetails();
+});
+document.querySelector('#game-mode-select').addEventListener('change', (event) => {
+  const normalizedId = normalizeChessTypeId(event.target.value);
+  if (chessWarsModeById.has(normalizedId)) selectedWarModeId = normalizedId;
+  renderChessTypeDetails();
+});
 document.querySelector('#game-mode-play').addEventListener('click', () => {
   const forOnlineLobby = gameModeDialogContext === 'online';
   if (!activateChessType(selectedChessTypeId())) return;
@@ -14616,7 +14904,7 @@ function requestMoveSuggestion() {
       id: `suggest-${requestId}-${Date.now()}`,
       fen: requestedFen,
       boardSize,
-      pawnStartRows: boardSize > 8 ? game.pawnStartRows : undefined,
+      pawnStartRows: boardSize !== 8 ? game.pawnStartRows : undefined,
       customRules,
       customMovementBySquare: [...customMovementBySquare],
       customPieceBySquare: [...customPieceBySquare],

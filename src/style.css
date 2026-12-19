@@ -221,6 +221,16 @@ body[data-piece-set]:not([data-piece-set="supplied"]) .piece-image.white-piece,
 body[data-piece-set]:not([data-piece-set="supplied"]) .piece-image.black-piece { filter: drop-shadow(0 1px 1px #0006); }
 .piece text { fill: currentColor; font-size: 88px; }
 .coordinate { position: absolute; z-index: 3; font-size: clamp(8px, 1.15vw, 11px); font-weight: 700; line-height: 1; pointer-events: none; }
+.board[data-size="6"] .coordinate { font-size: clamp(11px, 1.9vw, 17px); }
+.board[data-size="10"] .coordinate { font-size: clamp(7px, 1.05vw, 10px); }
+.board[data-size="12"] .coordinate { font-size: clamp(6.5px, 0.95vw, 9px); }
+.board[data-size="14"] .coordinate { font-size: clamp(6px, 0.85vw, 8px); }
+.board[data-size="16"] .coordinate { font-size: clamp(5.5px, 0.78vw, 7px); }
+.board[data-size="18"] .coordinate { font-size: clamp(5px, 0.7vw, 6.5px); }
+.board[data-size="6"] .square > .piece-image { padding: 2%; }
+.board[data-size="16"] .square > .piece-image,
+.board[data-size="18"] .square > .piece-image { padding: 2%; }
+.board[data-size="18"] .square.infected .infection-badge { width: 10px; height: 10px; font-size: 7px; }
 .rank-coordinate { top: 4px; left: 5px; }
 .file-coordinate { right: 5px; bottom: 4px; }
 .on-light { color: var(--dark-square); }
@@ -673,6 +683,7 @@ body[data-interface-theme="light"] .history-replay-move:hover, body[data-interfa
 .position-editor-layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(290px, .85fr); gap: 20px; align-items: start; }
 .position-editor-board-column { position: sticky; top: 0; }
 .position-editor-board { display: grid; grid-template-columns: repeat(var(--position-board-size, 8), minmax(0, 1fr)); grid-template-rows: repeat(var(--position-board-size, 8), minmax(0, 1fr)); aspect-ratio: 1; overflow: auto; border-radius: 9px; box-shadow: 0 16px 38px #0005; }
+.position-editor-board[data-size="6"] .position-editor-square { font-size: clamp(22px, 4vw, 54px); }
 .position-editor-board[data-size="10"] .position-editor-square { font-size: clamp(16px, 2.4vw, 40px); }
 .position-editor-board[data-size="12"] .position-editor-square { font-size: clamp(14px, 2.1vw, 34px); }
 .position-editor-board[data-size="14"] .position-editor-square { font-size: clamp(12px, 1.9vw, 30px); }

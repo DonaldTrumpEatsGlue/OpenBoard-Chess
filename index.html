@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#17231f" />
     <meta name="description" content="A free, original chess game with a built-in local AI opponent." />
     <title>Openboard — Play Chess</title>
-    <link rel="stylesheet" href="./src/style.css?v=91" />
+    <link rel="stylesheet" href="./src/style.css?v=92" />
   </head>
   <body>
     <div id="app">
@@ -325,8 +325,8 @@
           <div class="profile-rating-grid">
             <div class="profile-rating"><span>ONLINE ELO · ESTIMATE</span><strong id="profile-online-elo">1200</strong><small id="profile-online-record">Provisional · 0 games</small></div>
             <div class="profile-rating" id="profile-offline-rating-card"><span>OFFLINE ELO · THIS DEVICE</span><strong id="profile-offline-elo">1200</strong><small id="profile-offline-record">Estimated from local bot games</small></div>
-            <div class="profile-rating" id="profile-online-chaos-rating-card"><span>ONLINE CHAOS CHESS ELO · ESTIMATE</span><strong id="profile-online-chaos-elo">1200</strong><small id="profile-online-chaos-record">Provisional · 0 games</small></div>
-            <div class="profile-rating" id="profile-offline-chaos-rating-card"><span>OFFLINE CHAOS CHESS ELO · THIS DEVICE</span><strong id="profile-offline-chaos-elo">1200</strong><small id="profile-offline-chaos-record">Estimated from local Chaos Chess games</small></div>
+            <div class="profile-rating" id="profile-online-chaos-rating-card"><span>ONLINE CHESS WARS ELO · ESTIMATE</span><strong id="profile-online-chaos-elo">1200</strong><small id="profile-online-chaos-record">Provisional · 0 games</small></div>
+            <div class="profile-rating" id="profile-offline-chaos-rating-card"><span>OFFLINE CHESS WARS ELO · THIS DEVICE</span><strong id="profile-offline-chaos-elo">1200</strong><small id="profile-offline-chaos-record">Estimated from local Chess Wars games</small></div>
           </div>
           <form class="profile-country-form" id="profile-country-form" hidden>
             <label for="profile-country-select">Profile settings</label>
@@ -423,7 +423,7 @@
           <button value="n" aria-label="Promote to knight">♘</button>
         </div>
         <div class="chaos-promotion-picker" id="chaos-promotion-picker" hidden>
-          <p class="promotion-custom-heading">Or promote to a Chaos piece</p>
+          <p class="promotion-custom-heading">Or promote to a Chess Wars piece</p>
           <div class="promotion-choices chaos-promotion-choices" id="chaos-promotion-choices"></div>
         </div>
       </form>
@@ -716,7 +716,8 @@
           <button class="directory-close" id="game-mode-close" type="button" aria-label="Close chess type selection">×</button>
         </div>
         <p>Each chess type keeps its own board, army, movement rules, abilities, and projectile settings. Switching types does not overwrite another type.</p>
-        <label class="rule-field"><span>Chess type</span><select id="game-mode-select" aria-label="Chess type"></select></label>
+        <label class="rule-field"><span>Chess type</span><select id="game-mode-category" aria-label="Chess type"></select></label>
+        <label class="rule-field"><span>Mode / difficulty</span><select id="game-mode-select" aria-label="Chess mode or difficulty"></select></label>
         <p class="editor-note" id="game-mode-description"></p>
         <ul class="game-mode-summary" id="game-mode-summary-list"></ul>
         <div class="custom-rules-actions">
@@ -745,7 +746,7 @@
           <button class="directory-close" id="close-custom-rules" type="button" aria-label="Close custom rules">×</button>
         </div>
         <p>Changes apply to a new game and are saved on this device. Bots use the selected movement rules too.</p>
-        <label class="rule-field board-size-field"><span>Playable board size</span><select id="board-size" aria-label="Playable board size"><option value="8">8×8 · Vanilla chess</option><option value="10">10×10</option><option value="12">12×12</option><option value="14">14×14</option><option value="16">16×16</option><option value="18">18×18</option><option value="20">20×20</option></select><small>On larger boards, extra back-rank slots are filled symmetrically with knights, bishops, rooks, then queens; every file gets a pawn.</small></label>
+        <label class="rule-field board-size-field"><span>Playable board size</span><select id="board-size" aria-label="Playable board size"><option value="6">6×6 · Duel board</option><option value="8">8×8 · Vanilla chess</option><option value="10">10×10</option><option value="12">12×12</option><option value="14">14×14</option><option value="16">16×16</option><option value="18">18×18</option><option value="20">20×20</option></select><small>On larger boards, extra back-rank slots are filled symmetrically with knights, bishops, rooks, then queens; every file gets a pawn.</small></label>
         <label class="rule-toggle"><input id="no-draws" type="checkbox" /><span><strong>No draws</strong><small>Threefold repetition, the fifty-move rule, insufficient-material draws, and draw offers are disabled. Stalemate counts as a loss.</small></span></label>
         <p class="rules-subheading">Projectile rules</p>
                   <label class="rule-toggle"><input id="projectiles-enabled" type="checkbox" /><span><strong>Projectiles</strong><small>This is the variant master switch. When it is off, no piece can fire. When it is on, only pieces with a projectile ability can fire. A hit removes the target, ends your turn, and can be undone.</small></span></label>
@@ -911,7 +912,7 @@
         <button class="browse-bots-button custom-rules-button" id="online-game-mode-open" type="button"><span>Chess type / Game mode</span><span id="online-game-mode-summary">Custom Chess · choose a mode ↗</span></button>
         <button class="browse-bots-button custom-rules-button" id="online-custom-rules-open" type="button"><span>Custom rules</span><span id="online-custom-rules-summary">Standard chess · draws allowed ↗</span></button>
         <button class="browse-bots-button custom-rules-button" id="online-position-editor-open" type="button"><span>Customize Board</span><span id="online-position-summary">Standard starting position ↗</span></button>
-        <small class="online-variant-note">Normal Chess (8×8) and Chaos Chess (18×18) work in public and private online rooms. Choose the chess type above before creating a lobby.</small>
+        <small class="online-variant-note">Normal Chess (8×8) and Chess Wars Conquest (18×18) work in public and private online rooms. Choose the chess type above before creating a lobby.</small>
       </section>
       <div class="online-tabs" role="tablist" aria-label="Online game options">
         <button class="online-tab active" id="online-friends-tab" type="button" role="tab" aria-selected="true" aria-controls="online-friends-panel">Friend invite</button>
@@ -1111,17 +1112,17 @@
     <script defer src="./src/piece-theme.js"></script>
     <script defer src="./src/game-insights.js?v=10"></script>
     <script defer src="./vendor/chess.js?v=2"></script>
-    <script defer src="./src/large-board-chess.js?v=6"></script>
+    <script defer src="./src/large-board-chess.js?v=7"></script>
     <script defer src="./src/preset-pieces.js?v=14"></script>
     <script defer src="./src/piece-studio.js?v=8"></script>
     <script defer src="./src/learning-content.js?v=49"></script>
     <script defer src="./src/academy-content.js?v=1"></script>
     <script defer src="./src/profile-utils.js?v=1"></script>
-    <script defer src="./src/position-setup.js?v=1"></script>
+    <script defer src="./src/position-setup.js?v=2"></script>
     <script defer src="./src/premove-moves.js?v=3"></script>
     <script defer src="./src/visual-themes.js?v=1"></script>
     <script defer src="./src/piece-styles.js?v=1"></script>
-    <script defer src="./src/announcements.js?v=49"></script>
-    <script defer src="./src/main.js?v=161"></script>
+    <script defer src="./src/announcements.js?v=50"></script>
+    <script defer src="./src/main.js?v=162"></script>
   </body>
 </html>

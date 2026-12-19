@@ -7,7 +7,7 @@ const context = { console, structuredClone };
 runInNewContext(source, context);
 const LargeBoardChess = context.OpenboardLargeChess;
 
-for (const size of [10, 12, 14, 16, 18, 20]) {
+for (const size of [6, 8, 10, 12, 14, 16, 18, 20]) {
   const game = new LargeBoardChess(size);
   const board = game.board();
   assert.equal(board.length, size);
@@ -225,5 +225,5 @@ assert.deepEqual(
   ['b', 'n', 'q', 'r'],
 );
 
-assert.throws(() => new LargeBoardChess(8), /must be 10, 12, 14, 16, 18, or 20/);
+assert.throws(() => new LargeBoardChess(9), /must be 6, 8, 10, 12, 14, 16, 18, or 20/);
 console.log('Large-board chess tests passed: board sizes, starting positions, moves, undo, custom movement, and promotion.');

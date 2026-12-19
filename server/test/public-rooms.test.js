@@ -3310,7 +3310,7 @@ test('public Chaos Chess rooms run on the 18×18 board with custom units and dou
     assert.equal(created.initialFen, chaosFen);
 
     const listing = await request(browser, { type: 'list-public-rooms' });
-    assert.match(listing.rooms.find((room) => room.code === created.code).variantLabel, /Chaos Chess/);
+    assert.match(listing.rooms.find((room) => room.code === created.code).variantLabel, /Chess Wars/);
 
     const hostStart = waitForMessage(host, (message) => message.type === 'game-start');
     const guestStart = request(guest, { type: 'join-public-room', code: created.code });

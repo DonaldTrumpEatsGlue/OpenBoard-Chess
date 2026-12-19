@@ -2,6 +2,18 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-19-chess-wars-ladder',
+    date: 'December 19, 2026',
+    title: 'Chess Wars mode ladder and chess-type categories',
+    changes: [
+      'The game mode window now has a chess-type category selector: Normal Chess, Chess Wars, Custom Chess, and Your variants. For Chess Wars, the second selector lists each mode with its difficulty, board size, and piece count.',
+      'Chess Wars now has an escalating ladder of seven modes: Duel (6×6, 8 pieces), Blitz (8×8, 14 pieces), Skirmish (10×10, 20 pieces), Vanguard (12×12, 26 pieces), Battalion (14×14, 34 pieces), Siege (16×16, 40 pieces), and Conquest (18×18, 48 pieces).',
+      'Every mode starts with a symmetric formation for both sides, and the board grid, coordinates, and piece scaling resize for each board size.',
+      'Chaos Chess is renamed to Chess Wars. The old 18×18 default is now Conquest (18×18), with 24 pieces per side.',
+      'Chess Wars custom positions and preset loadouts enforce the active mode piece cap, up to 24 pieces per side on Conquest.',
+    ],
+  },
+  {
     id: '2026-12-19-game-mode-close-button',
     date: 'December 19, 2026',
     title: 'Game mode X button now closes the window',
@@ -30,7 +42,7 @@ window.OpenboardAnnouncements = [
       'The Ram now rams in a straight line in any of eight directions, not only forward.',
       'It still captures every enemy piece in its line, like a multi-jump in checkers.',
       'Its normal move is now only one square. A charge only goes far when it captures a piece.',
-      'Chaos Chess starts a fresh board so the Ram gets its new rules there.',
+      'Chess Wars starts a fresh board so the Ram gets its new rules there.',
     ],
   },
   {
@@ -41,7 +53,7 @@ window.OpenboardAnnouncements = [
       'The Ram now captures every enemy piece in its forward line, like a multi-jump in checkers.',
       'The Ram can land on any empty square or enemy piece past the captured pieces.',
       'Friendly pieces now stop the Ram charge.',
-      'Chaos Chess starts a fresh board so the Ram gets its new charge rules there.',
+      'Chess Wars starts a fresh board so the Ram gets its new charge rules there.',
     ],
   },
   {
@@ -52,7 +64,7 @@ window.OpenboardAnnouncements = [
       'The Archer now steps one square in any direction, like a king.',
       'The Archer can also slide two squares along diagonals.',
       'The Archer arrow now reaches up to four squares in any direction, up from three.',
-      'Chaos Chess starts a fresh board so the Archer gets its new moves there.',
+      'Chess Wars starts a fresh board so the Archer gets its new moves there.',
     ],
   },
   {
@@ -64,7 +76,7 @@ window.OpenboardAnnouncements = [
       'The Ram can also step one square to the side or backwards. It still captures on the forward diagonals.',
       'You can no longer fire a projectile while your king is in check, unless the shot stops the check.',
       'The fire line only shows legal targets. If you are in check, unsafe targets are hidden.',
-      'Chaos Chess starts a fresh board so the Ram gets its new moves there.',
+      'Chess Wars starts a fresh board so the Ram gets its new moves there.',
     ],
   },
   {
@@ -163,7 +175,7 @@ window.OpenboardAnnouncements = [
     changes: [
       'The Catapult preset now moves one square along a rank or file, in all four directions.',
       'It keeps its stone shot. The stone still arcs over blockers up to four squares forward and forward diagonally.',
-      'Chaos Chess starts a fresh board so the Catapult gets its new moves there.',
+      'Chess Wars starts a fresh board so the Catapult gets its new moves there.',
     ],
   },
   {
@@ -173,7 +185,7 @@ window.OpenboardAnnouncements = [
     changes: [
       'The Anvil preset no longer has a stone shot. It only moves one square along a rank or file.',
       'When the Anvil captures, its slam still destroys enemy pieces next to the victim along a rank or file.',
-      'Chaos Chess starts a fresh board so the Anvil has no shot there.',
+      'Chess Wars starts a fresh board so the Anvil has no shot there.',
     ],
   },
   {
@@ -182,7 +194,7 @@ window.OpenboardAnnouncements = [
     title: 'Review projectile shots and faster move suggestions',
     changes: [
       'You can now click a projectile shot in the move list to review the position after it, the same way you review other moves.',
-      'Suggest a move now runs in the background. It no longer freezes the page, including on the 18×18 Chaos Chess board.',
+      'Suggest a move now runs in the background. It no longer freezes the page, including on the 18×18 Chess Wars board.',
     ],
   },
   {
@@ -207,9 +219,9 @@ window.OpenboardAnnouncements = [
   {
     id: '2026-12-17-premoves-chaos-custom-and-prefire',
     date: 'December 17, 2026',
-    title: 'Premoves now work in Chaos Chess and with custom pieces',
+    title: 'Premoves now work in Chess Wars and with custom pieces',
     changes: [
-      'Premoves now work on the 18×18 Chaos Chess board and with custom pieces. Before this fix, the premove targets were missing or wrong.',
+      'Premoves now work on the 18×18 Chess Wars board and with custom pieces. Before this fix, the premove targets were missing or wrong.',
       'Chaos pawns keep their first double step in premoves. Custom pieces keep their own movement rules after you queue more than one premove.',
       'You can now pre-fire projectiles. During your opponent’s turn, turn on Fire mode and choose a target. The shot fires automatically when it is your turn if it is still legal.',
     ],
@@ -296,7 +308,7 @@ window.OpenboardAnnouncements = [
     date: 'December 16, 2026',
     title: 'MAX ENGINE now searches properly on large custom boards',
     changes: [
-      'Before this fix, bots on large boards (Chaos Chess 18x18 and other boards over 8x8) used a quick one-move guess instead of a real search.',
+      'Before this fix, bots on large boards (Chess Wars 18x18 and other boards over 8x8) used a quick one-move guess instead of a real search.',
       'Bots on large boards now run a full rules-aware search in a background worker, like the 8x8 variant engine.',
       'The search sees recaptures, checks, and mate threats, so MAX ENGINE no longer gives away pieces in the opening.',
       'MAX ENGINE now gets more search time on large boards. Other bots keep their normal search budget.',
@@ -400,9 +412,9 @@ window.OpenboardAnnouncements = [
   {
     id: '2026-12-16-chaos-move-grades',
     date: 'December 16, 2026',
-    title: 'Chaos Chess now shows move grades',
+    title: 'Chess Wars now shows move grades',
     changes: [
-      'Move grades now appear in Chaos Chess, not only in Normal Chess.',
+      'Move grades now appear in Chess Wars, not only in Normal Chess.',
       'Games with projectiles or custom rules also show the grades.',
       'The grades use the same quick local estimate as Normal Chess.',
     ],
@@ -434,7 +446,7 @@ window.OpenboardAnnouncements = [
     changes: [
       'The Centaur now fires an arrow up to four squares in any direction.',
       'Its movement stays the same: one square in any direction and a short rook slide.',
-      'Fire mode now shows ten projectile presets in Chaos Chess.',
+      'Fire mode now shows ten projectile presets in Chess Wars.',
     ],
   },
   {
@@ -478,9 +490,9 @@ window.OpenboardAnnouncements = [
   {
     id: '2026-12-16-bot-speed',
     date: 'December 16, 2026',
-    title: 'Bots think at the same speed in Normal and Chaos Chess',
+    title: 'Bots think at the same speed in Normal and Chess Wars',
     changes: [
-      'MAX ENGINE now uses the same 5-second time limit in Normal Chess as it does in Chaos Chess.',
+      'MAX ENGINE now uses the same 5-second time limit in Normal Chess as it does in Chess Wars.',
       'All bots now use the same per-bot time and depth budget in both game types.',
     ],
   },
@@ -489,7 +501,7 @@ window.OpenboardAnnouncements = [
     date: 'December 16, 2026',
     title: 'Original pieces use the piece images',
     changes: [
-      'The king, queen, rook, bishop, knight, and pawn now use the White and Black piece images in Normal Chess and Chaos Chess.',
+      'The king, queen, rook, bishop, knight, and pawn now use the White and Black piece images in Normal Chess and Chess Wars.',
       'Customize Board now shows the same piece images for the original pieces on the board and in the piece palette.',
       'The piece design menu now defaults to Openboard pieces.',
       'The online lobby maker now has a Chess type / Game mode selector.',
@@ -504,7 +516,7 @@ window.OpenboardAnnouncements = [
     changes: [
       'A new Announcements tab is in the Other menu and in the bottom dock.',
       'A popup now shows once after each new update. Close it to mark it as read.',
-      'Normal Chess (8x8) and Chaos Chess (18x18) now work in public online lobbies.',
+      'Normal Chess (8x8) and Chess Wars (18x18) now work in public online lobbies.',
       'The online starting-position setup now resets when you change chess type or leave a room.',
       'The online board editor uses 18x18 for Chaos and 8x8 for Normal.',
     ],
@@ -512,9 +524,9 @@ window.OpenboardAnnouncements = [
   {
     id: '2026-12-14-online-chaos',
     date: 'December 14, 2026',
-    title: 'Chaos Chess online rooms',
+    title: 'Chess Wars online rooms',
     changes: [
-      'Chaos Chess public rooms now support custom units, projectiles, infections, crush, spectators, rematch, and match history.',
+      'Chess Wars public rooms now support custom units, projectiles, infections, crush, spectators, rematch, and match history.',
       'Chaos pawns can double-step from rank 6 and rank 13.',
       'Servers now accept larger room data so Chaos rooms can hold a full 18x18 army setup.',
     ],
@@ -522,9 +534,9 @@ window.OpenboardAnnouncements = [
   {
     id: '2026-12-13-chaos-board',
     date: 'December 13, 2026',
-    title: '18x18 Chaos Chess board',
+    title: '18x18 Chess Wars board',
     changes: [
-      'Chaos Chess now uses an 18x18 board.',
+      'Chess Wars now uses an 18x18 board.',
       'All 48 preset pieces show the White and Black art.',
       'The Anvil crushes enemy neighbours when it captures.',
       'Serpent poison now hits a plus shape, not diagonal neighbours.',

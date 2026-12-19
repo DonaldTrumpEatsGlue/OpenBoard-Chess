@@ -1,5 +1,5 @@
 (() => {
-  const allowedSizes = new Set([10, 12, 14, 16, 18, 20]);
+  const allowedSizes = new Set([6, 8, 10, 12, 14, 16, 18, 20]);
   const backRank = ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'];
   const expansionPieces = ['n', 'b', 'r', 'q', 'n', 'b'];
 
@@ -22,9 +22,9 @@
 
   class LargeBoardChess {
     constructor(size) {
-      if (!allowedSizes.has(size)) throw new Error('Large chess boards must be 10, 12, 14, 16, 18, or 20 squares wide.');
+      if (!allowedSizes.has(size)) throw new Error('Chess boards must be 6, 8, 10, 12, 14, 16, 18, or 20 squares wide.');
       this.size = size;
-      this.coreOffset = (size - backRank.length) / 2;
+      this.coreOffset = Math.max(0, (size - backRank.length) / 2);
       this.customMovements = new Map();
       this.reset();
     }
@@ -40,9 +40,16 @@
       this.enPassantSquare = null;
       this.pawnStartRows = { w: this.size - 2, b: 1 };
 
-      const extraCount = this.coreOffset;
-      const outer = expansionPieces.slice(0, extraCount).reverse();
-      const row = [...outer, ...backRank, ...outer.slice().reverse()];
+      let row;
+      if (this.size === 6) {
+        row = ['r', 'n', 'k', 'q', 'n', 'r'];
+      } else if (this.size === 8) {
+        row = [...backRank];
+      } else {
+        const extraCount = this.coreOffset;
+        const outer = expansionPieces.slice(0, extraCount).reverse();
+        row = [...outer, ...backRank, ...outer.slice().reverse()];
+      }
       row.forEach((type, col) => {
         this.squares[0][col] = { type, color: 'b' };
         this.squares[1][col] = { type: 'p', color: 'b' };
@@ -216,6 +223,7 @@
     }
 
     castlingMoves(from, piece, position) {
+      if (this.size < 8) return [];
       const rank = piece.color === 'w' ? '1' : String(this.size);
       if (from !== this.positionToSquare(piece.color === 'w' ? this.size - 1 : 0, this.coreOffset + 4)
         || !this.castlingRights[piece.color].k && !this.castlingRights[piece.color].q) return [];
