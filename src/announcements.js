@@ -2,6 +2,16 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-20-stronger-move-suggestions',
+    date: 'December 20, 2026',
+    title: 'Move suggestions now use Stockfish and avoid short mates',
+    changes: [
+      'Suggest a move in standard chess now uses Stockfish, the same engine that grades your moves, so a suggested move is no longer marked as a blunder.',
+      'Suggest a move now searches deeper and longer, so it sees forced checkmates and picks a move that stops them.',
+      'Variant and Chess Wars suggestions also search longer and at higher effort, so they avoid short forced mates when the board size allows it.',
+    ],
+  },
+  {
     id: '2026-12-20-chess-wars-full-width-formations',
     date: 'December 20, 2026',
     title: 'Chess Wars full-width formations are live',

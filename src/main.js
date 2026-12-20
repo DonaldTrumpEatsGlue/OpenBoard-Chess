@@ -16884,9 +16884,15 @@ function requestMoveSuggestion() {
   suggestionPending = true;
   updateOnlineSuggestionAvailability();
   gameMessage.textContent = 'Searching for a move suggestion…';
+  // Standard chess uses the same Stockfish engine as the move grader, so a
+  // suggested move is not later marked as a blunder. Variant games use the
+  // custom engine at higher effort so it sees short forced mates.
+  const standardSearch = isStandardQualitySearch();
   let worker;
   try {
-    worker = new Worker(new URL('./src/variant-engine-worker.js?v=3', document.baseURI));
+    worker = new Worker(new URL(standardSearch
+      ? './stockfish/stockfish-19-single.js'
+      : './src/variant-engine-worker.js?v=5', document.baseURI));
   } catch (error) {
     console.error('The suggestion engine could not start:', error);
     suggestionPending = false;
@@ -16915,12 +16921,80 @@ function requestMoveSuggestion() {
     if (message) gameMessage.textContent = message;
     renderBoard();
   };
+  const fail = () => finish('Could not find a move suggestion. Please try again.', null);
+  const showSearchDepth = (depth) => {
+    if (requestToken === gameToken && game.fen() === requestedFen && !gameResult && reviewPly === null) {
+      gameMessage.textContent = `Searching for a move suggestion · depth ${depth}…`;
+    }
+  };
+  worker.onerror = fail;
+  watchdog = window.setTimeout(() => {
+    finish('The move suggestion took too long. Please try again.', null);
+  }, 12000);
+  if (standardSearch) {
+    let configured = false;
+    let searching = false;
+    worker.onmessage = ({ data }) => {
+      if (settled || requestId !== suggestionRequestId) return;
+      const line = String(data).trim();
+      if (!configured) {
+        if (line === 'uciok') {
+          configured = true;
+          worker.postMessage('setoption name Threads value 1');
+          worker.postMessage('setoption name Hash value 32');
+          worker.postMessage('setoption name MultiPV value 1');
+          worker.postMessage('isready');
+        }
+        return;
+      }
+      if (line === 'readyok' && !searching) {
+        searching = true;
+        worker.postMessage(`position fen ${requestedFen}`);
+        worker.postMessage('go depth 20 movetime 1600');
+        return;
+      }
+      if (line.startsWith('info ')) {
+        const depthMatch = line.match(/\bdepth (\d+)\b/);
+        if (depthMatch && /\bpv \S+/.test(line) && !/\b(lowerbound|upperbound)\b/.test(line)) {
+          showSearchDepth(depthMatch[1]);
+        }
+        return;
+      }
+      const bestMove = line.match(/^bestmove (\S+)/);
+      if (!bestMove) return;
+      const uciMove = bestMove[1];
+      if (!uciMove || uciMove === '(none)' || uciMove === '0000') {
+        fail();
+        return;
+      }
+      const from = uciMove.slice(0, 2);
+      const to = uciMove.slice(2, 4);
+      const promotion = uciMove.length > 4 ? uciMove[4] : undefined;
+      let legal = false;
+      try {
+        const check = new Chess(requestedFen);
+        legal = check.moves({ verbose: true })
+          .some((move) => move.from === from && move.to === to && (move.promotion ?? undefined) === promotion);
+      } catch (error) {
+        legal = false;
+      }
+      if (!legal) {
+        fail();
+        return;
+      }
+      finish(`Suggested move: ${from} to ${to}.`, { from, to });
+    };
+    try {
+      worker.postMessage('uci');
+    } catch (error) {
+      fail();
+    }
+    return;
+  }
   worker.onmessage = ({ data }) => {
     if (settled || requestId !== suggestionRequestId) return;
     if (data?.type === 'info') {
-      if (requestToken === gameToken && game.fen() === requestedFen && !gameResult && reviewPly === null) {
-        gameMessage.textContent = `Searching for a move suggestion · depth ${data.depth}…`;
-      }
+      showSearchDepth(data.depth);
       return;
     }
     if (data?.type === 'error') {
@@ -16929,7 +17003,7 @@ function requestMoveSuggestion() {
       return;
     }
     if (data?.type !== 'bestmove' || !data.from || !data.to) {
-      finish('Could not find a move suggestion. Please try again.', null);
+      fail();
       return;
     }
     const label = data.shot === true
@@ -16937,12 +17011,6 @@ function requestMoveSuggestion() {
       : `Suggested move: ${data.from} to ${data.to}.`;
     finish(label, { from: data.from, to: data.to });
   };
-  worker.onerror = () => {
-    finish('Could not find a move suggestion. Please try again.', null);
-  };
-  watchdog = window.setTimeout(() => {
-    finish('The move suggestion took too long. Please try again.', null);
-  }, 12000);
   const boardSize = activeBoardSize || game.board().length;
   try {
     worker.postMessage({
@@ -16955,17 +17023,18 @@ function requestMoveSuggestion() {
       customMovementBySquare: [...customMovementBySquare],
       customPieceBySquare: [...customPieceBySquare],
       bot: {
-        depth: 2,
-        thinkMs: 900,
-        maxNodes: 60000,
+        depth: 4,
+        thinkMs: 3500,
+        maxNodes: 200000,
         elo: 2000,
         unrestricted: true,
+        maximumEffort: true,
         variety: 1,
         ply: game.history().length,
       },
     });
   } catch (error) {
-    finish('Could not find a move suggestion. Please try again.', null);
+    fail();
   }
 }
 
