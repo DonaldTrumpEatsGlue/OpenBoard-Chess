@@ -27,6 +27,7 @@ let userIdCounter = 1;
 let socialIdCounter = 1;
 let profileSchemaMissingOptionalColumns = false;
 let socialSchemaMissing = false;
+let legacySocialSchema = false;
 
 function nextSocialId() {
   return `10000000-0000-4000-8000-${String(socialIdCounter++).padStart(12, '0')}`;
@@ -325,8 +326,10 @@ before(async () => {
         '/rest/v1/rpc/openboard_block_user',
         '/rest/v1/rpc/openboard_hide_notifications',
         '/rest/v1/rpc/openboard_list_notifications',
+        '/rest/v1/rpc/openboard_mark_notifications_read',
         '/rest/v1/rpc/openboard_create_game_challenge',
         '/rest/v1/rpc/openboard_respond_game_challenge',
+        '/rest/v1/rpc/openboard_cancel_game_challenge',
         '/rest/v1/rpc/openboard_close_rematch_challenge',
         '/rest/v1/rpc/openboard_load_online_game_history',
         '/rest/v1/rpc/openboard_save_online_game',
@@ -342,6 +345,29 @@ before(async () => {
       let rawBody = '';
       for await (const chunk of request) rawBody += chunk;
       const body = JSON.parse(rawBody);
+      if (legacySocialSchema && [
+        '/rest/v1/rpc/openboard_list_notifications',
+        '/rest/v1/rpc/openboard_mark_notifications_read',
+        '/rest/v1/rpc/openboard_hide_notifications',
+        '/rest/v1/rpc/openboard_cancel_game_challenge',
+        '/rest/v1/rpc/openboard_save_online_game',
+        '/rest/v1/rpc/openboard_load_online_games',
+        '/rest/v1/rpc/openboard_close_rematch_challenge',
+      ].includes(request.url)) {
+        response.writeHead(404).end(JSON.stringify({
+          code: 'PGRST202',
+          message: 'Could not find the function in the schema cache.',
+        }));
+        return;
+      }
+      if (legacySocialSchema && request.url === '/rest/v1/rpc/openboard_create_game_challenge'
+        && Object.prototype.hasOwnProperty.call(body, 'p_metadata')) {
+        response.writeHead(404).end(JSON.stringify({
+          code: 'PGRST202',
+          message: 'Could not find the function in the schema cache.',
+        }));
+        return;
+      }
       let result;
       if (request.url === '/rest/v1/rpc/openboard_load_online_game_history') {
         result = onlineGameHistory
@@ -697,6 +723,20 @@ before(async () => {
         result = { hidden: Array.isArray(body.p_notification_ids) ? body.p_notification_ids.length : 0 };
       } else if (request.url === '/rest/v1/rpc/openboard_list_notifications') {
         result = [];
+      } else if (request.url === '/rest/v1/rpc/openboard_mark_notifications_read') {
+        result = { marked: body.p_all === true ? 0 : (Array.isArray(body.p_notification_ids) ? body.p_notification_ids.length : 0) };
+      } else if (request.url === '/rest/v1/rpc/openboard_cancel_game_challenge') {
+        const challenge = socialChallenges.find((entry) => (
+          entry.id === body.p_challenge_id
+          && entry.senderId === body.p_user_id
+          && entry.status === 'pending'
+        ));
+        if (!challenge) {
+          response.writeHead(400).end(JSON.stringify({ message: 'Only a pending challenge sent by you can be cancelled.' }));
+          return;
+        }
+        challenge.status = 'cancelled';
+        result = { status: 'cancelled', id: challenge.id };
       }
       response.writeHead(200).end(JSON.stringify(result));
       return;
@@ -790,6 +830,18 @@ before(async () => {
           user: { id: account[1].id, email: account[1].email, username: account[1].username },
         }
         : { message: 'Invalid login credentials' }));
+      return;
+    }
+    if (request.method === 'DELETE' && request.url?.startsWith('/rest/v1/game_challenges')) {
+      const url = new URL(request.url, 'http://localhost');
+      const id = url.searchParams.get('id')?.replace(/^eq\./, '');
+      const senderId = url.searchParams.get('sender_id')?.replace(/^eq\./, '');
+      const status = url.searchParams.get('status')?.replace(/^eq\./, '');
+      const index = socialChallenges.findIndex((entry) => (
+        entry.id === id && entry.senderId === senderId && entry.status === status
+      ));
+      const removed = index >= 0 ? socialChallenges.splice(index, 1) : [];
+      response.writeHead(200).end(JSON.stringify(removed.map((entry) => ({ id: entry.id }))));
       return;
     }
     if (request.url?.startsWith('/rest/v1/profiles')) {
@@ -3239,6 +3291,79 @@ test('social API protects friend requests and direct messages behind account aut
   );
   assert.equal(unauthorizedMessage.status, 400);
   assert.match(unauthorizedMessage.body.message, /after you are friends/i);
+});
+
+test('notifications and challenges work with the older social database schema', async () => {
+  const senderToken = createAccount('LegacySender', true, 'US');
+  const recipientToken = createAccount('LegacyRecipient', true, 'CA');
+  const senderHeaders = { Authorization: makeAuthorizationHeader(senderToken) };
+  const recipientHeaders = { Authorization: makeAuthorizationHeader(recipientToken) };
+  legacySocialSchema = true;
+  try {
+    const created = await postJson(
+      socialUrl('/social/challenges'),
+      {
+        username: 'LegacyRecipient',
+        challengeType: 'now',
+        roomCode: 'L3G4C5',
+        metadata: { boardSize: 8, pieceCount: 32, chessType: 'normal-chess' },
+      },
+      undefined,
+      senderHeaders,
+    );
+    assert.equal(created.status, 200, JSON.stringify(created.body));
+    assert.equal(created.body.status, 'sent');
+
+    const sync = await getJson(socialUrl('/social/notifications/sync'), recipientToken);
+    assert.equal(sync.status, 200, JSON.stringify(sync.body));
+    assert.equal(sync.body.legacyNotifications, true);
+    assert.ok(Array.isArray(sync.body.overview.challengeNotifications));
+    assert.ok(sync.body.overview.challengeNotifications[0].expiresAt);
+    const notification = sync.body.notifications.find((entry) => entry.challengeId === created.body.id);
+    assert.ok(notification, 'expected a derived challenge notification');
+    assert.equal(notification.type, 'challenge_received');
+    assert.equal(notification.fallbackKey, `legacy:challenge:${created.body.id}:received`);
+    assert.match(notification.message, /challenged you to play now/i);
+
+    const list = await getJson(socialUrl('/social/notifications'), recipientToken);
+    assert.equal(list.status, 200);
+    assert.equal(list.body.length, 1);
+
+    const read = await postJson(
+      socialUrl('/social/notifications/read'),
+      { notificationIds: ['11111111-1111-4111-8111-111111111111'] },
+      undefined,
+      recipientHeaders,
+    );
+    assert.equal(read.status, 200);
+    assert.deepEqual(read.body, { marked: 0 });
+    const hide = await postJson(
+      socialUrl('/social/notifications/hide'),
+      { notificationIds: ['11111111-1111-4111-8111-111111111111'] },
+      undefined,
+      recipientHeaders,
+    );
+    assert.equal(hide.status, 200);
+    assert.deepEqual(hide.body, { hidden: 0 });
+
+    const games = await getJson(socialUrl('/social/games'), recipientToken);
+    assert.equal(games.status, 200);
+    assert.deepEqual(games.body, []);
+
+    const cancelled = await postJson(
+      socialUrl('/social/challenges/cancel'),
+      { challengeId: created.body.id },
+      undefined,
+      senderHeaders,
+    );
+    assert.equal(cancelled.status, 200, JSON.stringify(cancelled.body));
+    assert.equal(cancelled.body.status, 'cancelled');
+    const afterCancel = await getJson(socialUrl('/social/notifications/sync'), recipientToken);
+    assert.equal(afterCancel.status, 200);
+    assert.equal(afterCancel.body.notifications.some((entry) => entry.challengeId === created.body.id), false);
+  } finally {
+    legacySocialSchema = false;
+  }
 });
 
 test('player search and account identity remain usable before optional profile migrations', async () => {

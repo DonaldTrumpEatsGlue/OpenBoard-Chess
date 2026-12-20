@@ -1684,9 +1684,135 @@ async function callSocialRpc(name, arguments_) {
       ? 'Social features need a database update. The site owner must run supabase/schema.sql in the Supabase SQL Editor.'
       : result.message || 'The social service could not complete that request.');
     error.statusCode = schemaMissing ? 503 : response.status < 500 ? response.status : 503;
+    error.schemaMissing = schemaMissing;
     throw error;
   }
   return result;
+}
+
+function legacyChallengeExpiresAt(challenge) {
+  if (!challenge || typeof challenge !== 'object') return null;
+  const createdAt = new Date(challenge.createdAt || '').getTime();
+  const scheduledAt = new Date(challenge.scheduledAt || '').getTime();
+  let expires = NaN;
+  if (challenge.challengeType === 'rematch' && Number.isFinite(createdAt)) {
+    expires = createdAt + 30 * 60 * 1000;
+  } else if (challenge.challengeType === 'now' && Number.isFinite(createdAt)) {
+    expires = createdAt + 24 * 60 * 60 * 1000;
+  } else if (challenge.challengeType === 'scheduled' && Number.isFinite(scheduledAt)) {
+    expires = scheduledAt + 24 * 60 * 60 * 1000;
+  }
+  return Number.isFinite(expires) ? new Date(expires).toISOString() : null;
+}
+
+function enrichLegacySocialOverview(overview) {
+  if (!overview || typeof overview !== 'object' || !Array.isArray(overview.challengeNotifications)) {
+    return overview;
+  }
+  return {
+    ...overview,
+    challengeNotifications: overview.challengeNotifications.map((challenge) => {
+      if (!challenge || typeof challenge !== 'object') return challenge;
+      const expiresAt = challenge.expiresAt || legacyChallengeExpiresAt(challenge);
+      return expiresAt ? { ...challenge, expiresAt } : challenge;
+    }),
+  };
+}
+
+async function loadSocialOverview(userId) {
+  const overview = await callSocialRpc('openboard_social_overview', { p_user_id: userId });
+  return enrichLegacySocialOverview(overview);
+}
+
+function legacyChallengeMessage(challenge) {
+  const sender = challenge.senderUsername ? `@${challenge.senderUsername}` : 'A player';
+  if (challenge.challengeType === 'scheduled') {
+    const scheduled = new Date(challenge.scheduledAt || '');
+    const when = Number.isNaN(scheduled.getTime())
+      ? 'a scheduled time'
+      : scheduled.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    return `${sender} scheduled a game with you for ${when}.`;
+  }
+  if (challenge.challengeType === 'rematch') return `${sender} challenged you to a rematch.`;
+  return `${sender} challenged you to play now.`;
+}
+
+function deriveLegacyChallengeNotifications(overview) {
+  const now = Date.now();
+  return (overview?.challengeNotifications || [])
+    .filter((challenge) => {
+      if (!challenge || typeof challenge !== 'object') return false;
+      if (challenge.status !== 'pending' || challenge.isIncoming !== true) return false;
+      const expiresAt = challenge.expiresAt || legacyChallengeExpiresAt(challenge);
+      return !expiresAt || new Date(expiresAt).getTime() > now;
+    })
+    .sort((left, right) => new Date(right.createdAt || 0).getTime() - new Date(left.createdAt || 0).getTime())
+    .map((challenge) => {
+      const key = `legacy:challenge:${challenge.id}:received`;
+      return {
+        id: key,
+        fallbackKey: key,
+        type: 'challenge_received',
+        senderId: challenge.senderId || null,
+        senderUsername: challenge.senderUsername || '',
+        senderCountryCode: challenge.senderCountryCode || null,
+        senderAvatarData: challenge.senderAvatarData || '',
+        challengeId: challenge.id,
+        gameId: challenge.gameId || null,
+        message: legacyChallengeMessage(challenge),
+        navTarget: '/my-games?tab=received',
+        data: challenge.metadata && typeof challenge.metadata === 'object' ? challenge.metadata : {},
+        read: false,
+        hidden: false,
+        resolved: false,
+        createdAt: challenge.createdAt || new Date().toISOString(),
+      };
+    });
+}
+
+async function createSocialGameChallenge(arguments_, challengeType) {
+  try {
+    return await callSocialRpc('openboard_create_game_challenge', arguments_);
+  } catch (error) {
+    const legacySignature = error.schemaMissing === true;
+    const legacyRematch = /challenge_type|violates check constraint/i.test(error.message || '');
+    if (!legacySignature && !legacyRematch) throw error;
+    return callSocialRpc('openboard_create_game_challenge', {
+      p_sender_id: arguments_.p_sender_id,
+      p_username_key: arguments_.p_username_key,
+      p_challenge_type: challengeType === 'rematch' ? 'now' : challengeType,
+      p_room_code: arguments_.p_room_code,
+      p_scheduled_at: arguments_.p_scheduled_at ?? null,
+    });
+  }
+}
+
+async function cancelLegacyPendingChallenge(userId, challengeId) {
+  if (!supabaseUrl || !supabaseServiceRoleKey) {
+    throw new Error('Social features are not configured on this server yet.');
+  }
+  const query = new URLSearchParams({
+    id: `eq.${challengeId}`,
+    sender_id: `eq.${userId}`,
+    status: 'eq.pending',
+  });
+  const response = await fetch(`${supabaseUrl}/rest/v1/game_challenges?${query}`, {
+    method: 'DELETE',
+    headers: {
+      apikey: supabaseServiceRoleKey,
+      Authorization: makeAuthorizationHeader(supabaseServiceRoleKey),
+      Prefer: 'return=representation',
+    },
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!response.ok) throw new Error('The social service could not cancel that challenge.');
+  const rows = await response.json().catch(() => []);
+  if (!Array.isArray(rows) || !rows.length) {
+    const error = new Error('Only a pending challenge sent by you can be cancelled.');
+    error.statusCode = 400;
+    throw error;
+  }
+  return { status: 'cancelled', id: challengeId };
 }
 
 function sendSocialResponse(response, statusCode, body) {
@@ -2450,13 +2576,13 @@ async function handleMessage(socket, player, rawMessage) {
     const requestId = crypto.randomUUID();
     let challengeId = null;
     if (!opponentConnected) {
-      const challenge = await callSocialRpc('openboard_create_game_challenge', {
+      const challenge = await createSocialGameChallenge({
         p_sender_id: player.identity.id,
         p_username_key: opponent.name.toLowerCase(),
         p_challenge_type: 'rematch',
         p_room_code: room.code,
         p_scheduled_at: null,
-      });
+      }, 'rematch');
       if (challenge.status === 'already_pending'
         && (challenge.challengeType !== 'rematch' || challenge.roomCode !== room.code)) {
         send(socket, {
@@ -2831,7 +2957,7 @@ const server = http.createServer(async (request, response) => {
       let result;
 
       if (request.method === 'GET' && requestUrl.pathname === '/social/overview') {
-        result = await callSocialRpc('openboard_social_overview', { p_user_id: identity.id });
+        result = await loadSocialOverview(identity.id);
       } else if (request.method === 'GET' && requestUrl.pathname === '/social/history/online') {
         result = await callSocialRpc('openboard_load_online_game_history', { p_user_id: identity.id });
       } else if (request.method === 'POST' && requestUrl.pathname === '/social/challenges') {
@@ -2852,14 +2978,14 @@ const server = http.createServer(async (request, response) => {
           sendSocialResponse(response, 400, { message: 'Choose a player and provide a valid play-now or future scheduled challenge.' });
           return;
         }
-        result = await callSocialRpc('openboard_create_game_challenge', {
+        result = await createSocialGameChallenge({
           p_sender_id: identity.id,
           p_username_key: username.toLowerCase(),
           p_challenge_type: challengeType,
           p_room_code: roomCode,
           p_scheduled_at: scheduledAt?.toISOString() || null,
           p_metadata: metadata,
-        });
+        }, challengeType);
         sendSocialResponse(response, 200, result);
         return;
       } else if (request.method === 'POST' && requestUrl.pathname === '/social/challenges/cancel') {
@@ -2868,30 +2994,54 @@ const server = http.createServer(async (request, response) => {
           sendSocialResponse(response, 400, { message: 'Choose a valid pending challenge to cancel.' });
           return;
         }
-        result = await callSocialRpc('openboard_cancel_game_challenge', {
-          p_user_id: identity.id,
-          p_challenge_id: body.challengeId,
-        });
+        try {
+          result = await callSocialRpc('openboard_cancel_game_challenge', {
+            p_user_id: identity.id,
+            p_challenge_id: body.challengeId,
+          });
+        } catch (error) {
+          if (!error.schemaMissing) throw error;
+          result = await cancelLegacyPendingChallenge(identity.id, body.challengeId);
+        }
       } else if (request.method === 'GET' && requestUrl.pathname === '/social/notifications/sync') {
-        const overview = await callSocialRpc('openboard_social_overview', { p_user_id: identity.id });
-        const notifications = await callSocialRpc('openboard_list_notifications', { p_user_id: identity.id });
+        const overview = await loadSocialOverview(identity.id);
+        let notifications;
+        let legacyNotifications = false;
+        try {
+          notifications = await callSocialRpc('openboard_list_notifications', { p_user_id: identity.id });
+        } catch (error) {
+          if (!error.schemaMissing) throw error;
+          legacyNotifications = true;
+          notifications = deriveLegacyChallengeNotifications(overview);
+        }
         result = {
           overview,
           notifications: Array.isArray(notifications) ? notifications : [],
           serverNow: new Date().toISOString(),
+          ...(legacyNotifications ? { legacyNotifications: true } : {}),
         };
       } else if (request.method === 'GET' && requestUrl.pathname === '/social/notifications') {
-        result = await callSocialRpc('openboard_list_notifications', { p_user_id: identity.id });
+        try {
+          result = await callSocialRpc('openboard_list_notifications', { p_user_id: identity.id });
+        } catch (error) {
+          if (!error.schemaMissing) throw error;
+          result = deriveLegacyChallengeNotifications(await loadSocialOverview(identity.id));
+        }
       } else if (request.method === 'POST' && requestUrl.pathname === '/social/notifications/read') {
         const body = await readJsonBody(request);
         const ids = Array.isArray(body?.notificationIds)
           ? body.notificationIds.filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))
           : null;
-        result = await callSocialRpc('openboard_mark_notifications_read', {
-          p_user_id: identity.id,
-          p_notification_ids: body?.all === true ? null : ids,
-          p_all: body?.all === true,
-        });
+        try {
+          result = await callSocialRpc('openboard_mark_notifications_read', {
+            p_user_id: identity.id,
+            p_notification_ids: body?.all === true ? null : ids,
+            p_all: body?.all === true,
+          });
+        } catch (error) {
+          if (!error.schemaMissing) throw error;
+          result = { marked: 0 };
+        }
       } else if (request.method === 'POST' && requestUrl.pathname === '/social/notifications/hide') {
         const body = await readJsonBody(request);
         const ids = Array.isArray(body?.notificationIds)
@@ -2901,12 +3051,22 @@ const server = http.createServer(async (request, response) => {
           sendSocialResponse(response, 400, { message: 'Choose a valid notification to hide.' });
           return;
         }
-        result = await callSocialRpc('openboard_hide_notifications', {
-          p_user_id: identity.id,
-          p_notification_ids: ids,
-        });
+        try {
+          result = await callSocialRpc('openboard_hide_notifications', {
+            p_user_id: identity.id,
+            p_notification_ids: ids,
+          });
+        } catch (error) {
+          if (!error.schemaMissing) throw error;
+          result = { hidden: 0 };
+        }
       } else if (request.method === 'GET' && requestUrl.pathname === '/social/games') {
-        result = await callSocialRpc('openboard_load_online_games', { p_user_id: identity.id });
+        try {
+          result = await callSocialRpc('openboard_load_online_games', { p_user_id: identity.id });
+        } catch (error) {
+          if (!error.schemaMissing) throw error;
+          result = [];
+        }
       } else if (request.method === 'POST' && requestUrl.pathname === '/social/games') {
         sendSocialResponse(response, 403, {
           message: 'Online game state is saved by the room server and cannot be written directly.' ,

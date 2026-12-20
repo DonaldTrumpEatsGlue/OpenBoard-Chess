@@ -7516,6 +7516,7 @@ const notificationStore = {
   error: '',
   notifications: [],
   hasSnapshot: false,
+  legacyNotifications: false,
   serverNowOffset: 0,
   revision: 0,
   refreshPromise: null,
@@ -8152,7 +8153,11 @@ function displayNotifications() {
     read: entry.read === true || localReadNotificationKeys.has(entry.id),
   }));
   const remote = notificationStore.status === 'ready' && notificationStore.hasSnapshot
-    ? notificationStore.notifications
+    ? notificationStore.notifications.map((entry) => (
+      entry.fallbackKey
+        ? { ...entry, read: entry.read === true || localReadNotificationKeys.has(notificationKey(entry)) }
+        : entry
+    ))
     : [];
   const merged = new Map();
   for (const notification of [...local, ...remote]) {
@@ -8469,6 +8474,7 @@ function connectNotificationRealtime() {
 }
 function ensureNotificationRealtime() {
   const userId = authSession?.user?.id;
+  if (notificationStore.legacyNotifications) return;
   if (!authSession?.access_token || !userId || !realtimeWebSocketUrl()) return;
   const socket = notificationRealtime.socket;
   if (notificationRealtime.userId === userId && socket
@@ -8511,6 +8517,7 @@ async function syncNotificationCenter() {
     notificationStore.error = '';
     notificationStore.notifications = [];
     notificationStore.hasSnapshot = false;
+    notificationStore.legacyNotifications = false;
     notificationStore.serverNowOffset = 0;
     myGamesChallengeError = '';
     renderNotificationPanels();
@@ -8562,6 +8569,7 @@ async function syncNotificationCenter() {
       socialOverview = nextOverview;
       notificationStore.hasSnapshot = true;
       notificationStore.status = 'ready';
+      notificationStore.legacyNotifications = snapshot.legacyNotifications === true;
       notificationStore.error = '';
       notificationStore.revision += 1;
       myGamesChallengeError = '';
@@ -8602,6 +8610,7 @@ async function syncNotificationCenter() {
       notificationStore.status = 'error';
       notificationStore.error = error?.message || 'Notifications are temporarily unavailable.';
       notificationStore.notifications = [];
+      notificationStore.legacyNotifications = false;
       myGamesChallengeError = notificationStore.error;
       socialOverview = { ...socialOverview, challengeNotifications: [] };
       hideChallengePopup();
