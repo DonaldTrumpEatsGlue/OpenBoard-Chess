@@ -87,7 +87,7 @@ function stockfishFiles() {
         mkdir(resolve('dist/pieces'), { recursive: true }),
       ]);
       await Promise.all([
-        ...['main.js', 'variant-engine-worker.js', 'large-board-chess.js', 'piece-theme.js', 'piece-styles.js', 'piece-studio.js', 'preset-pieces.js', 'sound-manifest.js', 'game-insights.js', 'learning-content.js', 'academy-content.js', 'profile-utils.js', 'position-setup.js', 'premove-moves.js', 'announcements.js', 'visual-themes.js'].map((fileName) => copyFile(
+        ...['main.js', 'game-sessions.js', 'variant-engine-worker.js', 'large-board-chess.js', 'piece-theme.js', 'piece-styles.js', 'piece-studio.js', 'preset-pieces.js', 'sound-manifest.js', 'game-insights.js', 'learning-content.js', 'academy-content.js', 'profile-utils.js', 'position-setup.js', 'premove-moves.js', 'announcements.js', 'visual-themes.js'].map((fileName) => copyFile(
           resolve(sourceScripts, fileName),
           resolve(outputScripts, fileName),
         )),

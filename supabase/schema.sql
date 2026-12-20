@@ -164,13 +164,34 @@ alter table public.game_challenges enable row level security;
 alter table public.online_game_history enable row level security;
 revoke all on public.friend_requests, public.friendships, public.direct_messages, public.user_blocks, public.game_challenges, public.online_game_history from public, anon, authenticated;
 grant select, insert, update, delete on public.friend_requests, public.friendships, public.direct_messages, public.user_blocks, public.game_challenges, public.online_game_history to service_role;
+grant select on public.game_challenges to authenticated;
+drop policy if exists "Users can read own challenges" on public.game_challenges;
+create policy "Users can read own challenges"
+  on public.game_challenges for select
+  to authenticated
+  using (sender_id = auth.uid() or recipient_id = auth.uid());
 
 create or replace function public.openboard_social_overview(p_user_id uuid)
 returns jsonb
-language sql
+language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  overview jsonb;
+begin
+  update public.game_challenges
+  set status = 'expired', updated_at = now()
+  where status = 'pending' and expires_at <= now();
+  update public.notifications as notification
+  set resolved_at = now()
+  where notification.resolved_at is null
+    and notification.challenge_id is not null
+    and exists (
+      select 1 from public.game_challenges as challenge
+      where challenge.id = notification.challenge_id
+        and challenge.status <> 'pending'
+    );
   select jsonb_build_object(
     'friends', coalesce((
       select jsonb_agg(
@@ -289,7 +310,9 @@ as $$
           or (challenge.status <> 'pending' and challenge.updated_at >= now() - interval '30 days')
         )
     ), '[]'::jsonb)
-  )
+  ) into overview;
+  return overview;
+end;
 $$;
 
 create or replace function public.openboard_create_game_challenge(
@@ -343,10 +366,17 @@ begin
   v_user_low := least(p_sender_id, recipient.id);
   v_user_high := greatest(p_sender_id, recipient.id);
   perform pg_advisory_xact_lock(hashtextextended(v_user_low::text || ':' || v_user_high::text, 0));
-  update public.game_challenges
-  set status = 'expired', updated_at = now()
-  where sender_id = p_sender_id and recipient_id = recipient.id
-    and status = 'pending' and expires_at <= now();
+  with expired as (
+    update public.game_challenges
+    set status = 'expired', updated_at = now()
+    where sender_id = p_sender_id and recipient_id = recipient.id
+      and status = 'pending' and expires_at <= now()
+    returning id
+  )
+  update public.notifications as notification
+  set resolved_at = now()
+  where notification.challenge_id in (select id from expired)
+    and notification.resolved_at is null;
 
   select * into inserted_challenge
   from public.game_challenges
@@ -402,6 +432,8 @@ begin
   end if;
   if challenge.expires_at <= now() then
     update public.game_challenges set status = 'expired', updated_at = now() where id = challenge.id;
+    update public.notifications set resolved_at = now()
+    where challenge_id = challenge.id and resolved_at is null;
     raise exception 'That challenge has expired.';
   end if;
 
@@ -409,6 +441,9 @@ begin
   update public.game_challenges
   set status = v_status, updated_at = now()
   where id = challenge.id;
+  update public.notifications
+  set resolved_at = now()
+  where challenge_id = challenge.id and resolved_at is null;
   return jsonb_build_object('status', v_status);
 end;
 $$;
@@ -435,6 +470,9 @@ begin
   if closed_id is null then
     raise exception 'That rematch notification is no longer active.';
   end if;
+  update public.notifications
+  set resolved_at = now()
+  where challenge_id = closed_id and resolved_at is null;
   return jsonb_build_object('status', 'expired');
 end;
 $$;
@@ -797,11 +835,17 @@ begin
     delete from public.friend_requests
     where (sender_id = p_user_id and recipient_id = target.id)
       or (sender_id = target.id and recipient_id = p_user_id);
-    update public.game_challenges
-    set status = 'expired', updated_at = now()
-    where status = 'pending'
-      and ((sender_id = p_user_id and recipient_id = target.id)
-        or (sender_id = target.id and recipient_id = p_user_id));
+    with expired as (
+      update public.game_challenges
+      set status = 'expired', updated_at = now()
+      where status = 'pending'
+        and ((sender_id = p_user_id and recipient_id = target.id)
+          or (sender_id = target.id and recipient_id = p_user_id))
+      returning id
+    )
+    update public.notifications
+    set resolved_at = now()
+    where challenge_id in (select id from expired) and resolved_at is null;
   else
     delete from public.user_blocks where blocker_id = p_user_id and blocked_id = target.id;
   end if;
@@ -1056,11 +1100,16 @@ create table if not exists public.online_games (
   termination text,
   winner_id uuid references public.profiles (id) on delete set null,
   version integer not null default 1,
+  ply_count integer not null default 0,
+  last_move_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   completed_at timestamptz,
   constraint online_games_distinct_players check (black_id is null or white_id <> black_id)
 );
+
+alter table public.online_games add column if not exists ply_count integer not null default 0;
+alter table public.online_games add column if not exists last_move_at timestamptz;
 
 create index if not exists online_games_white_active
   on public.online_games (white_id, updated_at desc);
@@ -1079,6 +1128,8 @@ create table if not exists public.notifications (
   nav_target text,
   data jsonb not null default '{}'::jsonb,
   read_at timestamptz,
+  hidden_at timestamptz,
+  resolved_at timestamptz,
   created_at timestamptz not null default now(),
   constraint notifications_idempotent_event unique (recipient_id, event_key)
 );
@@ -1087,11 +1138,31 @@ create index if not exists notifications_recipient_recent
   on public.notifications (recipient_id, created_at desc);
 create index if not exists notifications_unread
   on public.notifications (recipient_id, created_at desc) where read_at is null;
+create index if not exists notifications_active
+  on public.notifications (recipient_id, created_at desc) where hidden_at is null and resolved_at is null;
+create unique index if not exists notifications_one_active_challenge_received
+  on public.notifications (challenge_id) where type = 'challenge_received' and resolved_at is null;
+create unique index if not exists game_challenges_one_game
+  on public.game_challenges (game_id) where game_id is not null;
+
+alter table public.notifications
+  drop constraint if exists notifications_challenge_reference_check;
+alter table public.notifications
+  add constraint notifications_challenge_reference_check
+  check (type !~ '^challenge_' or challenge_id is not null) not valid;
 
 alter table public.online_games enable row level security;
 alter table public.notifications enable row level security;
+alter table public.notifications replica identity full;
+alter table public.game_challenges replica identity full;
 revoke all on public.online_games, public.notifications from public, anon, authenticated;
 grant select, insert, update, delete on public.online_games, public.notifications to service_role;
+grant select on public.notifications to authenticated;
+drop policy if exists "Users can read own notifications" on public.notifications;
+create policy "Users can read own notifications"
+  on public.notifications for select
+  to authenticated
+  using (recipient_id = auth.uid());
 
 create or replace function public.openboard_create_notification(
   p_recipient_id uuid,
@@ -1111,7 +1182,30 @@ set search_path = ''
 as $$
 declare
   inserted public.notifications%rowtype;
+  linked_challenge public.game_challenges%rowtype;
 begin
+  if p_type ~ '^challenge_' then
+    if p_challenge_id is null then
+      return jsonb_build_object('id', null::uuid, 'rejected', true, 'reason', 'missing_challenge');
+    end if;
+    select * into linked_challenge from public.game_challenges where id = p_challenge_id;
+    if linked_challenge.id is null then
+      return jsonb_build_object('id', null::uuid, 'rejected', true, 'reason', 'missing_challenge');
+    end if;
+    if p_type = 'challenge_received' then
+      if p_recipient_id <> linked_challenge.recipient_id
+        or linked_challenge.status <> 'pending'
+        or linked_challenge.expires_at <= now() then
+        return jsonb_build_object('id', null::uuid, 'rejected', true, 'reason', 'inactive_challenge');
+      end if;
+    elsif p_type in ('challenge_accepted', 'challenge_denied', 'challenge_cancelled', 'challenge_expired') then
+      if p_recipient_id <> linked_challenge.sender_id then
+        return jsonb_build_object('id', null::uuid, 'rejected', true, 'reason', 'wrong_recipient');
+      end if;
+    else
+      return jsonb_build_object('id', null::uuid, 'rejected', true, 'reason', 'unknown_challenge_type');
+    end if;
+  end if;
   insert into public.notifications (
     recipient_id, sender_id, event_key, type, challenge_id, game_id, message, nav_target, data
   ) values (
@@ -1130,10 +1224,43 @@ $$;
 
 create or replace function public.openboard_list_notifications(p_user_id uuid)
 returns jsonb
-language sql
+language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  active_notifications jsonb;
+begin
+  update public.game_challenges
+  set status = 'expired', updated_at = now()
+  where status = 'pending' and expires_at <= now();
+  update public.notifications as notification
+  set resolved_at = now()
+  where notification.resolved_at is null
+    and notification.challenge_id is not null
+    and exists (
+      select 1 from public.game_challenges as challenge
+      where challenge.id = notification.challenge_id
+        and (challenge.status <> 'pending' or challenge.expires_at <= now())
+    );
+  update public.notifications as notification
+  set resolved_at = now()
+  where notification.resolved_at is null
+    and notification.recipient_id = p_user_id
+    and notification.type ~ '^challenge_'
+    and (
+      notification.challenge_id is null
+      or not exists (
+        select 1 from public.game_challenges as challenge
+        where challenge.id = notification.challenge_id
+          and challenge.status = 'pending'
+          and challenge.expires_at > now()
+          and (
+            (notification.type = 'challenge_received' and challenge.recipient_id = notification.recipient_id)
+            or (notification.type <> 'challenge_received' and challenge.sender_id = notification.recipient_id)
+          )
+      )
+    );
   select coalesce(jsonb_agg(jsonb_build_object(
     'id', notification.id,
     'type', notification.type,
@@ -1147,12 +1274,42 @@ as $$
     'navTarget', notification.nav_target,
     'data', notification.data,
     'read', notification.read_at is not null,
+    'hidden', false,
+    'resolved', false,
     'createdAt', notification.created_at
   ) order by notification.created_at desc), '[]'::jsonb)
+  into active_notifications
   from public.notifications as notification
   left join public.profiles as sender on sender.id = notification.sender_id
   where notification.recipient_id = p_user_id
-    and notification.created_at >= now() - interval '30 days';
+    and notification.created_at >= now() - interval '30 days'
+    and notification.hidden_at is null
+    and notification.resolved_at is null
+    and (
+      (notification.type !~ '^challenge_' and notification.challenge_id is null)
+      or (
+        notification.type = 'challenge_received'
+        and exists (
+          select 1 from public.game_challenges as challenge
+          where challenge.id = notification.challenge_id
+            and challenge.status = 'pending'
+            and challenge.expires_at > now()
+            and challenge.recipient_id = notification.recipient_id
+        )
+      )
+      or (
+        notification.type !~ '^challenge_' and notification.challenge_id is not null
+        and exists (
+          select 1 from public.game_challenges as challenge
+          where challenge.id = notification.challenge_id
+            and challenge.status = 'pending'
+            and challenge.expires_at > now()
+            and (challenge.sender_id = notification.recipient_id or challenge.recipient_id = notification.recipient_id)
+        )
+      )
+    );
+  return active_notifications;
+end;
 $$;
 
 create or replace function public.openboard_mark_notifications_read(
@@ -1172,9 +1329,34 @@ begin
   set read_at = now()
   where recipient_id = p_user_id
     and read_at is null
+    and hidden_at is null
+    and resolved_at is null
     and (p_all = true or id = any(coalesce(p_notification_ids, array[]::uuid[])));
   get diagnostics marked = row_count;
   return jsonb_build_object('marked', marked);
+end;
+$$;
+
+create or replace function public.openboard_hide_notifications(
+  p_user_id uuid,
+  p_notification_ids uuid[]
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  hidden integer;
+begin
+  update public.notifications
+  set hidden_at = coalesce(hidden_at, now()),
+      read_at = coalesce(read_at, now())
+  where recipient_id = p_user_id
+    and id = any(coalesce(p_notification_ids, array[]::uuid[]))
+    and resolved_at is null;
+  get diagnostics hidden = row_count;
+  return jsonb_build_object('hidden', hidden);
 end;
 $$;
 
@@ -1237,6 +1419,8 @@ begin
       'pieceCount', greatest(0, least(400, coalesce((p_metadata->>'pieceCount')::int, 32))),
       'colorPreference', left(coalesce(p_metadata->>'colorPreference', 'random'), 10),
       'timeControl', greatest(0, least(3600, coalesce((p_metadata->>'timeControl')::int, 300))),
+      'gameId', case when coalesce(p_metadata->>'gameId', '') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+        then p_metadata->>'gameId' else null end,
       'variant', coalesce(p_metadata->'variant', '{}'::jsonb),
       'config', coalesce(p_metadata->'config', '{}'::jsonb)
     ) end;
@@ -1244,10 +1428,17 @@ begin
   v_user_low := least(p_sender_id, recipient.id);
   v_user_high := greatest(p_sender_id, recipient.id);
   perform pg_advisory_xact_lock(hashtextextended(v_user_low::text || ':' || v_user_high::text, 0));
-  update public.game_challenges
-  set status = 'expired', updated_at = now()
-  where sender_id = p_sender_id and recipient_id = recipient.id
-    and status = 'pending' and expires_at <= now();
+  with expired as (
+    update public.game_challenges
+    set status = 'expired', updated_at = now()
+    where sender_id = p_sender_id and recipient_id = recipient.id
+      and status = 'pending' and expires_at <= now()
+    returning id
+  )
+  update public.notifications as notification
+  set resolved_at = now()
+  where notification.challenge_id in (select id from expired)
+    and notification.resolved_at is null;
   select * into inserted_challenge
   from public.game_challenges
   where sender_id = p_sender_id and recipient_id = recipient.id and status = 'pending'
@@ -1297,6 +1488,10 @@ declare
   challenge public.game_challenges%rowtype;
   v_status text;
   v_actor text;
+  v_game_id uuid;
+  v_white_id uuid;
+  v_black_id uuid;
+  v_room_code text;
 begin
   select * into challenge
   from public.game_challenges
@@ -1314,26 +1509,69 @@ begin
   end if;
   if challenge.expires_at <= now() then
     update public.game_challenges set status = 'expired', updated_at = now() where id = challenge.id;
+    update public.notifications set resolved_at = now()
+    where challenge_id = challenge.id and resolved_at is null;
     raise exception 'That challenge has expired.';
   end if;
 
   v_status := case when p_accept then 'accepted' else 'declined' end;
-  update public.game_challenges
-  set status = v_status, updated_at = now()
-  where id = challenge.id;
-  select username into v_actor from public.profiles where id = p_user_id;
-  perform public.openboard_create_notification(
-    challenge.sender_id,
-    'challenge:' || challenge.id || ':' || v_status,
-    case when p_accept then 'challenge_accepted' else 'challenge_denied' end,
-    p_user_id,
-    challenge.id,
-    challenge.game_id,
-    v_actor || case when p_accept then ' accepted your challenge.' else ' declined your challenge.' end,
-    case when p_accept then '/my-games?tab=active' else '/my-games?tab=sent' end,
-    challenge.metadata
-  );
-  return jsonb_build_object('status', v_status);
+  v_game_id := challenge.game_id;
+  if p_accept then
+    if v_game_id is null then
+      if coalesce(challenge.metadata->>'gameId', '') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+        v_game_id := (challenge.metadata->>'gameId')::uuid;
+      else
+        v_game_id := gen_random_uuid();
+      end if;
+    end if;
+    -- The sender's requested color is honored. Random uses the sender as White.
+    if coalesce(challenge.metadata->>'colorPreference', 'random') = 'b' then
+      v_white_id := challenge.recipient_id;
+      v_black_id := challenge.sender_id;
+    else
+      v_white_id := challenge.sender_id;
+      v_black_id := challenge.recipient_id;
+    end if;
+    v_room_code := coalesce(
+      nullif(challenge.room_code, ''),
+      upper(substr(replace(v_game_id::text, '-', ''), 1, 6))
+    );
+    insert into public.online_games (
+      id, room_code, white_id, black_id, status, variant, initial_fen,
+      initial_piece_ids, current_fen, moves, metadata, turn, clocks, ply_count,
+      last_move_at, updated_at
+    ) values (
+      v_game_id,
+      v_room_code,
+      v_white_id,
+      v_black_id,
+      'active',
+      coalesce(challenge.metadata->'variant', '{}'::jsonb),
+      coalesce(challenge.metadata->'config'->>'initialFen', 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'),
+      coalesce(challenge.metadata->'config'->'initialPieceIds', '{}'::jsonb),
+      coalesce(challenge.metadata->'config'->>'initialFen', 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'),
+      '[]'::jsonb,
+      coalesce(challenge.metadata, '{}'::jsonb),
+      'w',
+      '{}'::jsonb,
+      0,
+      now(),
+      now()
+    ) on conflict (id) do update set
+      black_id = coalesce(public.online_games.black_id, excluded.black_id),
+      updated_at = now();
+    update public.game_challenges
+    set status = 'accepted', game_id = v_game_id, updated_at = now()
+    where id = challenge.id;
+  else
+    update public.game_challenges
+    set status = 'declined', updated_at = now()
+    where id = challenge.id;
+  end if;
+  update public.notifications
+  set resolved_at = now()
+  where challenge_id = challenge.id and resolved_at is null;
+  return jsonb_build_object('status', v_status, 'gameId', v_game_id);
 end;
 $$;
 
@@ -1348,7 +1586,6 @@ set search_path = ''
 as $$
 declare
   challenge public.game_challenges%rowtype;
-  v_actor text;
 begin
   select * into challenge
   from public.game_challenges
@@ -1359,26 +1596,40 @@ begin
   end if;
   if challenge.expires_at <= now() then
     update public.game_challenges set status = 'expired', updated_at = now() where id = challenge.id;
+    update public.notifications set resolved_at = now()
+    where challenge_id = challenge.id and resolved_at is null;
     raise exception 'That challenge has already expired.';
   end if;
   update public.game_challenges
   set status = 'cancelled', cancelled_at = now(), updated_at = now()
   where id = challenge.id;
-  select username into v_actor from public.profiles where id = p_user_id;
-  perform public.openboard_create_notification(
-    challenge.recipient_id,
-    'challenge:' || challenge.id || ':cancelled',
-    'challenge_cancelled',
-    p_user_id,
-    challenge.id,
-    null,
-    v_actor || ' cancelled their challenge.',
-    '/my-games?tab=received',
-    challenge.metadata
-  );
+  update public.notifications
+  set resolved_at = now()
+  where challenge_id = challenge.id and resolved_at is null;
   return jsonb_build_object('status', 'cancelled', 'id', challenge.id);
 end;
 $$;
+
+create or replace function public.openboard_resolve_challenge_notifications()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.status <> 'pending' or new.expires_at <= now() then
+    update public.notifications
+    set resolved_at = coalesce(resolved_at, now())
+    where challenge_id = new.id and resolved_at is null;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists openboard_challenge_status_resolution on public.game_challenges;
+create trigger openboard_challenge_status_resolution
+after update of status, expires_at on public.game_challenges
+for each row execute function public.openboard_resolve_challenge_notifications();
 
 create or replace function public.openboard_save_online_game(
   p_user_id uuid,
@@ -1393,38 +1644,57 @@ declare
   v_id uuid;
   v_white uuid;
   v_black uuid;
+  v_status text;
+  v_expected integer;
+  v_ply_count integer;
+  v_last_move_at timestamptz;
   saved public.online_games%rowtype;
 begin
   v_id := (p_game->>'id')::uuid;
   v_white := (p_game->>'whiteId')::uuid;
   v_black := nullif(p_game->>'blackId', '')::uuid;
+  v_status := coalesce(nullif(p_game->>'status', ''), 'active');
+  if v_status not in ('active', 'completed', 'abandoned') then
+    raise exception 'Invalid game status.';
+  end if;
   if v_white is null or (v_white <> p_user_id and coalesce(v_black, v_white) <> p_user_id) then
     raise exception 'You can only save games you play in.';
   end if;
+  v_expected := nullif(p_game->>'expectedVersion', '')::integer;
+  v_ply_count := coalesce(
+    nullif(p_game->>'plyCount', '')::integer,
+    jsonb_array_length(coalesce(case when jsonb_typeof(p_game->'moves') = 'array' then p_game->'moves' else '[]'::jsonb end, '[]'::jsonb))
+  );
+  v_last_move_at := case when nullif(p_game->>'lastMoveAt', '') is null then null else (p_game->>'lastMoveAt')::timestamptz end;
   insert into public.online_games (
     id, room_code, white_id, black_id, status, variant, initial_fen, initial_piece_ids,
-    current_fen, moves, turn, clocks, metadata, result, termination, winner_id, completed_at, updated_at
+    current_fen, moves, turn, clocks, metadata, result, termination, winner_id, ply_count,
+    last_move_at, completed_at, updated_at
   ) values (
     v_id,
     left(coalesce(p_game->>'roomCode', ''), 12),
     v_white,
     v_black,
-    coalesce(nullif(p_game->>'status', ''), 'active'),
+    v_status,
     coalesce(p_game->'variant', '{}'::jsonb),
     p_game->>'initialFen',
     coalesce(p_game->'initialPieceIds', '{}'::jsonb),
     p_game->>'currentFen',
-    coalesce(p_game->'moves', '[]'::jsonb),
+    coalesce(case when jsonb_typeof(p_game->'moves') = 'array' then p_game->'moves' else '[]'::jsonb end, '[]'::jsonb),
     coalesce(nullif(p_game->>'turn', ''), 'w'),
     coalesce(p_game->'clocks', '{}'::jsonb),
     coalesce(p_game->'metadata', '{}'::jsonb),
     p_game->>'result',
     p_game->>'termination',
     nullif(p_game->>'winnerId', '')::uuid,
-    case when coalesce(p_game->>'status', 'active') <> 'active' then now() else null end,
+    v_ply_count,
+    v_last_move_at,
+    case when v_status <> 'active' then now() else null end,
     now()
   )
   on conflict (id) do update set
+    white_id = excluded.white_id,
+    black_id = excluded.black_id,
     status = excluded.status,
     current_fen = excluded.current_fen,
     moves = excluded.moves,
@@ -1434,12 +1704,18 @@ begin
     result = excluded.result,
     termination = excluded.termination,
     winner_id = excluded.winner_id,
+    ply_count = excluded.ply_count,
+    last_move_at = coalesce(excluded.last_move_at, public.online_games.last_move_at),
     completed_at = coalesce(excluded.completed_at, public.online_games.completed_at),
     version = public.online_games.version + 1,
     updated_at = now()
   where p_user_id in (public.online_games.white_id, coalesce(public.online_games.black_id, public.online_games.white_id))
+    and (v_expected is null or public.online_games.version = v_expected)
   returning * into saved;
   if saved.id is null then
+    if exists (select 1 from public.online_games where id = v_id) then
+      raise exception 'That game changed on another device. Reload the game before saving.';
+    end if;
     raise exception 'That game could not be saved.';
   end if;
   return jsonb_build_object('id', saved.id, 'version', saved.version, 'status', saved.status);
@@ -1470,7 +1746,10 @@ as $$
     'metadata', game.metadata,
     'result', game.result,
     'termination', game.termination,
+    'winnerId', game.winner_id,
     'version', game.version,
+    'plyCount', game.ply_count,
+    'lastMoveAt', coalesce(game.last_move_at, game.updated_at),
     'createdAt', game.created_at,
     'updatedAt', game.updated_at,
     'completedAt', game.completed_at
@@ -1479,4 +1758,74 @@ as $$
   join public.profiles as white on white.id = game.white_id
   left join public.profiles as black on black.id = game.black_id
   where game.white_id = p_user_id or game.black_id = p_user_id;
+$$;
+
+-- Server-only execution for every social RPC. Supabase's default function
+-- privileges allow PUBLIC execution, so revoke them explicitly after the last
+-- function definition and grant only to the server's service role.
+revoke all on function public.claim_openboard_username() from public, anon, authenticated;
+revoke all on function public.openboard_social_overview(uuid) from public, anon, authenticated;
+revoke all on function public.openboard_create_game_challenge(uuid, text, text, text, timestamptz) from public, anon, authenticated;
+revoke all on function public.openboard_create_game_challenge(uuid, text, text, text, timestamptz, jsonb) from public, anon, authenticated;
+revoke all on function public.openboard_respond_game_challenge(uuid, uuid, boolean) from public, anon, authenticated;
+revoke all on function public.openboard_cancel_game_challenge(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.openboard_close_rematch_challenge(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.openboard_load_online_game_history(uuid) from public, anon, authenticated;
+revoke all on function public.openboard_send_friend_request(uuid, text) from public, anon, authenticated;
+revoke all on function public.openboard_respond_friend_request(uuid, uuid, boolean) from public, anon, authenticated;
+revoke all on function public.openboard_send_direct_message(uuid, text, text) from public, anon, authenticated;
+revoke all on function public.openboard_load_direct_messages(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.openboard_set_profile_country(uuid, text) from public, anon, authenticated;
+revoke all on function public.openboard_update_profile(uuid, text, text, text) from public, anon, authenticated;
+revoke all on function public.openboard_block_user(uuid, text, boolean) from public, anon, authenticated;
+revoke all on function public.settle_openboard_rated_game(uuid, uuid, numeric, uuid, text, text, text, boolean) from public, anon, authenticated;
+revoke all on function public.openboard_create_notification(uuid, text, text, uuid, uuid, uuid, text, text, jsonb) from public, anon, authenticated;
+revoke all on function public.openboard_list_notifications(uuid) from public, anon, authenticated;
+revoke all on function public.openboard_mark_notifications_read(uuid, uuid[], boolean) from public, anon, authenticated;
+revoke all on function public.openboard_hide_notifications(uuid, uuid[]) from public, anon, authenticated;
+revoke all on function public.openboard_resolve_challenge_notifications() from public, anon, authenticated;
+revoke all on function public.openboard_save_online_game(uuid, jsonb) from public, anon, authenticated;
+revoke all on function public.openboard_load_online_games(uuid) from public, anon, authenticated;
+grant execute on function public.claim_openboard_username() to service_role;
+grant execute on function public.openboard_social_overview(uuid) to service_role;
+grant execute on function public.openboard_create_game_challenge(uuid, text, text, text, timestamptz) to service_role;
+grant execute on function public.openboard_create_game_challenge(uuid, text, text, text, timestamptz, jsonb) to service_role;
+grant execute on function public.openboard_respond_game_challenge(uuid, uuid, boolean) to service_role;
+grant execute on function public.openboard_cancel_game_challenge(uuid, uuid) to service_role;
+grant execute on function public.openboard_close_rematch_challenge(uuid, uuid) to service_role;
+grant execute on function public.openboard_load_online_game_history(uuid) to service_role;
+grant execute on function public.openboard_send_friend_request(uuid, text) to service_role;
+grant execute on function public.openboard_respond_friend_request(uuid, uuid, boolean) to service_role;
+grant execute on function public.openboard_send_direct_message(uuid, text, text) to service_role;
+grant execute on function public.openboard_load_direct_messages(uuid, uuid) to service_role;
+grant execute on function public.openboard_set_profile_country(uuid, text) to service_role;
+grant execute on function public.openboard_update_profile(uuid, text, text, text) to service_role;
+grant execute on function public.openboard_block_user(uuid, text, boolean) to service_role;
+grant execute on function public.settle_openboard_rated_game(uuid, uuid, numeric, uuid, text, text, text, boolean) to service_role;
+grant execute on function public.openboard_create_notification(uuid, text, text, uuid, uuid, uuid, text, text, jsonb) to service_role;
+grant execute on function public.openboard_list_notifications(uuid) to service_role;
+grant execute on function public.openboard_mark_notifications_read(uuid, uuid[], boolean) to service_role;
+grant execute on function public.openboard_hide_notifications(uuid, uuid[]) to service_role;
+grant execute on function public.openboard_save_online_game(uuid, jsonb) to service_role;
+grant execute on function public.openboard_load_online_games(uuid) to service_role;
+
+-- Realtime notifications for signed-in users. Rows stay protected by RLS and
+-- are normally read through the authenticated server endpoint.
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+    and not exists (
+      select 1 from pg_publication_tables
+      where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'notifications'
+    ) then
+    alter publication supabase_realtime add table public.notifications;
+  end if;
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+    and not exists (
+      select 1 from pg_publication_tables
+      where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'game_challenges'
+    ) then
+    alter publication supabase_realtime add table public.game_challenges;
+  end if;
+end
 $$;

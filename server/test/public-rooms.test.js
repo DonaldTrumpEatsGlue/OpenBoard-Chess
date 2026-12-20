@@ -22,6 +22,7 @@ const socialDirectMessages = [];
 const socialBlocks = [];
 const socialChallenges = [];
 const onlineGameHistory = [];
+const savedOnlineGames = new Map();
 let userIdCounter = 1;
 let socialIdCounter = 1;
 let profileSchemaMissingOptionalColumns = false;
@@ -95,8 +96,8 @@ async function connect(origin, username = 'Host') {
   return connectWithAccessToken(token, username, origin);
 }
 
-async function connectWithAccessToken(token, username, origin) {
-  const socket = new WebSocket(endpoint, origin ? { origin } : {});
+async function connectWithAccessToken(token, username, origin, endpointUrl = endpoint) {
+  const socket = new WebSocket(endpointUrl, origin ? { origin } : {});
   await once(socket, 'open');
   const authenticated = request(socket, { type: 'authenticate', accessToken: token });
   assert.deepEqual(await authenticated, {
@@ -322,10 +323,14 @@ before(async () => {
         '/rest/v1/rpc/openboard_set_profile_country',
         '/rest/v1/rpc/openboard_update_profile',
         '/rest/v1/rpc/openboard_block_user',
+        '/rest/v1/rpc/openboard_hide_notifications',
+        '/rest/v1/rpc/openboard_list_notifications',
         '/rest/v1/rpc/openboard_create_game_challenge',
         '/rest/v1/rpc/openboard_respond_game_challenge',
         '/rest/v1/rpc/openboard_close_rematch_challenge',
         '/rest/v1/rpc/openboard_load_online_game_history',
+        '/rest/v1/rpc/openboard_save_online_game',
+        '/rest/v1/rpc/openboard_load_online_games',
       ].includes(request.url)) {
       if (socialSchemaMissing) {
         response.writeHead(404).end(JSON.stringify({
@@ -659,6 +664,39 @@ before(async () => {
           socialBlocks.splice(socialBlocks.indexOf(existing), 1);
         }
         result = { blocked: body.p_block };
+      } else if (request.url === '/rest/v1/rpc/openboard_save_online_game') {
+        const game = body.p_game && typeof body.p_game === 'object' ? body.p_game : {};
+        const existing = savedOnlineGames.get(game.id);
+        const expected = Number.isInteger(game.expectedVersion) ? game.expectedVersion : null;
+        if (existing && expected !== null && existing.version !== expected) {
+          response.writeHead(400).end(JSON.stringify({
+            message: 'That game changed on another device. Reload the game before saving.',
+          }));
+          return;
+        }
+        const now = new Date().toISOString();
+        const record = {
+          ...game,
+          version: (existing?.version || 0) + 1,
+          createdAt: existing?.createdAt || now,
+          updatedAt: now,
+          completedAt: game.status !== 'active' ? (existing?.completedAt || now) : null,
+        };
+        delete record.expectedVersion;
+        savedOnlineGames.set(game.id, record);
+        result = { id: record.id, version: record.version, status: record.status };
+      } else if (request.url === '/rest/v1/rpc/openboard_load_online_games') {
+        result = [...savedOnlineGames.values()]
+          .filter((game) => game.whiteId === body.p_user_id || game.blackId === body.p_user_id)
+          .map((game) => ({
+            ...game,
+            whiteUsername: [...authUsers.values()].find((candidate) => candidate.id === game.whiteId)?.username || 'White',
+            blackUsername: [...authUsers.values()].find((candidate) => candidate.id === game.blackId)?.username || null,
+          }));
+      } else if (request.url === '/rest/v1/rpc/openboard_hide_notifications') {
+        result = { hidden: Array.isArray(body.p_notification_ids) ? body.p_notification_ids.length : 0 };
+      } else if (request.url === '/rest/v1/rpc/openboard_list_notifications') {
+        result = [];
       }
       response.writeHead(200).end(JSON.stringify(result));
       return;
@@ -2964,6 +3002,19 @@ test('social API protects friend requests and direct messages behind account aut
 
   const signedOut = await getJson(socialUrl('/social/overview'));
   assert.equal(signedOut.status, 401);
+  const signedOutHide = await postJson(socialUrl('/social/notifications/hide'), { notificationIds: ['11111111-1111-4111-8111-111111111111'] });
+  assert.equal(signedOutHide.status, 401);
+  const invalidHide = await postJson(socialUrl('/social/notifications/hide'), { notificationIds: ['bad'] }, undefined, recipientHeaders);
+  assert.equal(invalidHide.status, 400);
+  const validHide = await postJson(socialUrl('/social/notifications/hide'), { notificationIds: ['11111111-1111-4111-8111-111111111111'] }, undefined, recipientHeaders);
+  assert.equal(validHide.status, 200);
+  assert.deepEqual(validHide.body, { hidden: 1 });
+  const signedOutSync = await getJson(socialUrl('/social/notifications/sync'));
+  assert.equal(signedOutSync.status, 401);
+  const validSync = await getJson(socialUrl('/social/notifications/sync'), recipientToken);
+  assert.equal(validSync.status, 200);
+  assert.ok(validSync.body.overview && Array.isArray(validSync.body.notifications));
+  assert.ok(!Number.isNaN(new Date(validSync.body.serverNow).getTime()));
 
   const emptyOverview = await getJson(socialUrl('/social/overview'), senderToken);
   assert.equal(emptyOverview.status, 200);
@@ -3414,5 +3465,154 @@ test('Chaos Chess pawns can promote to a custom Chaos unit online', async () => 
   } finally {
     host.close();
     guest.close();
+  }
+});
+
+test('online game state is persisted after every validated move with version checks and participant-only reads', async () => {
+  const whiteToken = createAccount('PersistWhite');
+  const blackToken = createAccount('PersistBlack');
+  const strangerToken = createAccount('PersistStranger');
+  const white = await connectWithAccessToken(whiteToken, 'PersistWhite');
+  const black = await connectWithAccessToken(blackToken, 'PersistBlack');
+  try {
+    const room = await request(white, {
+      type: 'create-room',
+      lobbyName: 'Persistent game',
+      metadata: { chessType: 'normal-chess', modeId: 'normal-chess', modeName: 'Standard', chessTypeLabel: 'Normal Chess', timeControl: 0 },
+    });
+    assert.equal(room.type, 'room-created', room.message);
+    const whiteStart = waitForMessage(white, (message) => message.type === 'game-start');
+    const blackJoin = request(black, { type: 'join-room', code: room.code });
+    await Promise.all([whiteStart, blackJoin]);
+
+    const firstMove = waitForMessage(white, (message) => message.type === 'move');
+    const firstPeer = waitForMessage(black, (message) => message.type === 'move');
+    white.send(JSON.stringify({ type: 'move', from: 'e2', to: 'e4' }));
+    await Promise.all([firstMove, firstPeer]);
+    const secondMove = waitForMessage(white, (message) => message.type === 'move');
+    const secondPeer = waitForMessage(black, (message) => message.type === 'move');
+    black.send(JSON.stringify({ type: 'move', from: 'e7', to: 'e5' }));
+    const [whitePosition] = await Promise.all([secondMove, secondPeer]);
+    assert.equal(whitePosition.fen, 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq e6 0 2');
+
+    const whiteGames = await getJson(socialUrl('/social/games'), whiteToken);
+    assert.equal(whiteGames.status, 200);
+    const saved = whiteGames.body.find((game) => game.id === room.gameId);
+    assert.ok(saved, 'the host should load the saved online game');
+    assert.equal(saved.whiteId, authUsers.get(whiteToken).id);
+    assert.equal(saved.blackId, authUsers.get(blackToken).id);
+    assert.equal(saved.status, 'active');
+    assert.equal(saved.currentFen, whitePosition.fen);
+    assert.equal(saved.moves.length, 2);
+    assert.equal(saved.plyCount, 2);
+    assert.deepEqual(saved.moves.map((move) => move.from), ['e2', 'e7']);
+    assert.equal(saved.initialFen, 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
+    assert.equal(saved.metadata.actions.length, 2);
+    assert.equal(saved.metadata.modeId, 'normal-chess');
+    assert.ok(saved.version >= 4, `expected version to increment after create, join, and two moves: ${saved.version}`);
+    assert.ok(saved.lastMoveAt, 'last move timestamp should be persisted');
+
+    const blackGames = await getJson(socialUrl('/social/games'), blackToken);
+    assert.ok(blackGames.body.some((game) => game.id === room.gameId));
+    const strangerGames = await getJson(socialUrl('/social/games'), strangerToken);
+    assert.equal(strangerGames.body.some((game) => game.id === room.gameId), false);
+
+    const staleWrite = await postJson(`${authUrl}/rest/v1/rpc/openboard_save_online_game`, {
+      p_user_id: authUsers.get(whiteToken).id,
+      p_game: {
+        id: room.gameId,
+        roomCode: room.code,
+        whiteId: saved.whiteId,
+        blackId: saved.blackId,
+        status: 'active',
+        currentFen: saved.initialFen,
+        moves: [],
+        expectedVersion: 1,
+      },
+    }, 'https://sample-user.github.io', { Connection: 'close' });
+    assert.equal(staleWrite.status, 400);
+    assert.match(staleWrite.body.message, /changed on another device/i);
+  } finally {
+    white.close();
+    black.close();
+  }
+});
+
+test('online game state restores from persistent storage after a server restart', async () => {
+  const whiteToken = createAccount('RestartWhite');
+  const blackToken = createAccount('RestartBlack');
+  const startServer = async () => {
+    const port = await findOpenPort();
+    const child = spawn(process.execPath, ['server.js'], {
+      cwd: path.resolve(__dirname, '..'),
+      env: {
+        ...process.env,
+        OPENBOARD_PORT: String(port),
+        OPENBOARD_ALLOWED_ORIGINS: 'https://*.github.io',
+        OPENBOARD_TRUST_PROXY: 'true',
+        SUPABASE_URL: authUrl,
+        SUPABASE_ANON_KEY: 'test-anon-key',
+        SUPABASE_SERVICE_ROLE_KEY: 'test-service-role-key',
+      },
+      stdio: 'ignore',
+    });
+    await waitForServer(port);
+    return { child, port, url: `ws://127.0.0.1:${port}/ws` };
+  };
+  let firstServer;
+  let secondServer;
+  let white;
+  let black;
+  const stopServer = async (running) => {
+    if (!running?.child || running.child.exitCode !== null || running.child.signalCode !== null) return;
+    const exited = once(running.child, 'exit');
+    running.child.kill('SIGTERM');
+    await exited;
+  };
+  try {
+    firstServer = await startServer();
+    white = await connectWithAccessToken(whiteToken, 'RestartWhite', undefined, firstServer.url);
+    black = await connectWithAccessToken(blackToken, 'RestartBlack', undefined, firstServer.url);
+    const room = await request(white, { type: 'create-room', lobbyName: 'Restart room' });
+    assert.equal(room.type, 'room-created', room.message);
+    const whiteStart = waitForMessage(white, (message) => message.type === 'game-start');
+    const blackStart = request(black, { type: 'join-room', code: room.code });
+    await Promise.all([whiteStart, blackStart]);
+    const whiteMove = waitForMessage(white, (message) => message.type === 'move');
+    const whitePeer = waitForMessage(black, (message) => message.type === 'move');
+    white.send(JSON.stringify({ type: 'move', from: 'g1', to: 'f3' }));
+    await Promise.all([whiteMove, whitePeer]);
+    const blackMove = waitForMessage(white, (message) => message.type === 'move');
+    const blackPeer = waitForMessage(black, (message) => message.type === 'move');
+    black.send(JSON.stringify({ type: 'move', from: 'g8', to: 'f6' }));
+    const [savedPosition] = await Promise.all([blackMove, blackPeer]);
+    white.close();
+    black.close();
+    white = null;
+    black = null;
+    await stopServer(firstServer);
+
+    secondServer = await startServer();
+    white = await connectWithAccessToken(whiteToken, 'RestartWhite', undefined, secondServer.url);
+    black = await connectWithAccessToken(blackToken, 'RestartBlack', undefined, secondServer.url);
+    const whiteRestored = waitForMessage(white, (message) => message.type === 'game-start');
+    white.send(JSON.stringify({ type: 'join-room', code: room.code, gameId: room.gameId }));
+    const restoredHost = await whiteRestored;
+    assert.equal(restoredHost.gameId, room.gameId);
+    assert.equal(restoredHost.fen, savedPosition.fen);
+    assert.equal(restoredHost.moves.length, 2);
+    assert.equal(restoredHost.color, 'w');
+    const blackRestored = waitForMessage(black, (message) => message.type === 'game-start');
+    black.send(JSON.stringify({ type: 'join-room', code: room.code, gameId: room.gameId }));
+    const restoredGuest = await blackRestored;
+    assert.equal(restoredGuest.gameId, room.gameId);
+    assert.equal(restoredGuest.fen, savedPosition.fen);
+    assert.deepEqual(restoredGuest.moves.map((move) => move.from), ['g1', 'g8']);
+    assert.equal(restoredGuest.color, 'b');
+  } finally {
+    if (white) white.close();
+    if (black) black.close();
+    await stopServer(firstServer);
+    await stopServer(secondServer);
   }
 });

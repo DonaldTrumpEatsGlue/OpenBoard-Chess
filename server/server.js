@@ -812,10 +812,12 @@ function makeRoomMove(room, from, to, promotion, simulate = false, customPromoti
     room.customPieceBySquare = pieceSnapshot;
     return null;
   }
-  room.infectedSquares = new Set();
-  if (move.captured && !simulate) {
-    roomApplyCrush(room, piece.color, move.to, customDefinition);
-    roomApplyInfections(room, piece.color, move.to, customDefinition);
+  if (!simulate) {
+    room.infectedSquares = new Set();
+    if (move.captured) {
+      roomApplyCrush(room, piece.color, move.to, customDefinition);
+      roomApplyInfections(room, piece.color, move.to, customDefinition);
+    }
   }
   return move;
 }
@@ -929,6 +931,7 @@ function roomPosition(room) {
       ...(promotion ? { promotion } : {}),
       ...(customPromotionId ? { customPromotionId } : {}),
     })),
+    actions: Array.isArray(room.actionLog) ? structuredClone(room.actionLog) : [],
     variant: room.variant,
     gameOver: room.gameEnded,
     ...(room.gameEnded ? {
@@ -936,6 +939,228 @@ function roomPosition(room) {
       whiteScore: room.resultWhiteScore,
     } : {}),
   };
+}
+
+function roomPieceCount(fen) {
+  if (typeof fen !== 'string') return 0;
+  return (fen.split(' ')[0].match(/[a-zA-Z]/g) || []).length;
+}
+
+function normalizeRoomMetadata(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const metadata = {};
+  for (const key of ['chessType', 'modeId', 'modeName', 'chessTypeLabel']) {
+    if (typeof value[key] === 'string' && value[key].trim()) metadata[key] = value[key].trim().slice(0, 80);
+  }
+  const timeControl = Number(value.timeControl);
+  if (Number.isFinite(timeControl)) metadata.timeControl = Math.max(0, Math.min(3600, Math.round(timeControl)));
+  return metadata;
+}
+
+function onlineGamePersistPayload(room) {
+  const size = roomBoardSize(room);
+  const position = roomPosition(room);
+  const whiteId = room.players.w.accountId;
+  const blackId = room.players.b.accountId || null;
+  const score = room.gameEnded ? room.resultWhiteScore : null;
+  const status = room.gameEnded ? 'completed' : 'active';
+  const salt = room.metadata?.salt || null;
+  return {
+    id: room.gameId,
+    roomCode: room.code,
+    whiteId,
+    blackId,
+    status,
+    variant: room.variant,
+    initialFen: room.initialFen,
+    initialPieceIds: room.initialPieceIds,
+    currentFen: position.fen,
+    moves: position.moves,
+    turn: position.turn || room.chess.turn(),
+    clocks: room.clocks || {},
+    metadata: {
+      ...(room.metadata || {}),
+      chessType: room.metadata?.chessType
+        || (isChaosPresetVariant(room.variant) || size !== 8 ? 'war-conquest' : 'normal-chess'),
+      modeId: room.metadata?.modeId
+        || (isChaosPresetVariant(room.variant) ? 'war-conquest' : size !== 8 ? 'custom' : 'normal-chess'),
+      modeName: room.metadata?.modeName
+        || (isChaosPresetVariant(room.variant) ? 'Chess Wars' : size !== 8 ? 'Custom' : 'Standard'),
+      chessTypeLabel: room.metadata?.chessTypeLabel
+        || (isChaosPresetVariant(room.variant) ? 'Chess Wars' : size !== 8 ? 'Custom Chess' : 'Normal Chess'),
+      boardSize: size,
+      pieceCount: roomPieceCount(room.initialFen),
+      timeControl: Number(room.metadata?.timeControl ?? room.timeControl) || 0,
+      rulesVersion: 'openboard-rules-v1',
+      variantLabel: publicRoomVariantLabel(room.variant, room.initialFen),
+      pgn: pgnWithVariantMetadata(room),
+      whiteUsername: room.players.w.name,
+      blackUsername: blackId ? room.players.b.name : null,
+      whiteCountryCode: room.players.w.countryCode || null,
+      blackCountryCode: blackId ? room.players.b.countryCode || null : null,
+      infected: [...(room.infectedSquares || [])],
+      actions: Array.isArray(room.actionLog) ? room.actionLog : [],
+      ...(room.isPublic ? { isPublic: true } : {}),
+      ...(room.lastMoveAt ? { lastMoveAt: new Date(room.lastMoveAt).toISOString() } : {}),
+    },
+    result: room.gameEnded ? (score === 1 ? '1-0' : score === 0 ? '0-1' : '1/2-1/2') : null,
+    termination: room.gameEnded ? room.termination : null,
+    winnerId: room.gameEnded ? (score === 1 ? whiteId : score === 0 ? blackId : null) : null,
+    plyCount: Array.isArray(room.actionLog) && room.actionLog.length
+      ? room.actionLog.length
+      : room.chess.history().length,
+    lastMoveAt: room.lastMoveAt ? new Date(room.lastMoveAt).toISOString() : null,
+    ...(Number.isInteger(room.dbVersion) ? { expectedVersion: room.dbVersion } : {}),
+  };
+}
+
+async function persistRoomSession(room) {
+  if (!room?.players?.w?.accountId || !supabaseUrl || !supabaseServiceRoleKey) return null;
+  const payload = onlineGamePersistPayload(room);
+  try {
+    const saved = await callSocialRpc('openboard_save_online_game', {
+      p_user_id: room.players.w.accountId,
+      p_game: payload,
+    });
+    if (saved?.id) {
+      if (Number.isInteger(saved.version)) room.dbVersion = saved.version;
+      return saved;
+    }
+  } catch (error) {
+    console.error(`Could not persist online game ${room.gameId}:`, error.message);
+  }
+  return null;
+}
+
+async function loadSavedOnlineGame(accountId, { gameId = null, roomCode = null } = {}) {
+  if (!accountId || !supabaseUrl || !supabaseServiceRoleKey) return null;
+  try {
+    const games = await callSocialRpc('openboard_load_online_games', { p_user_id: accountId });
+    if (!Array.isArray(games)) return null;
+    const normalizedCode = typeof roomCode === 'string' ? roomCode.trim().toUpperCase() : '';
+    return games.find((game) => (
+      game && game.status === 'active'
+      && ((gameId && game.id === gameId) || (normalizedCode && String(game.roomCode || '').toUpperCase() === normalizedCode))
+      && (game.whiteId === accountId || game.blackId === accountId)
+    )) || null;
+  } catch (error) {
+    console.error('Could not load a saved online game:', error.message);
+    return null;
+  }
+}
+
+function savedGameVariant(value) {
+  return normalizeOnlineVariant(value) || {
+    boardSize: 8,
+    noDraws: false,
+    pieceMovements: structuredClone(standardPieceMovements),
+    customPieces: [],
+  };
+}
+
+function replaySavedAction(room, action) {
+  if (!action || typeof action !== 'object') return false;
+  if (action.type === 'shot') {
+    if (typeof action.from !== 'string' || typeof action.to !== 'string') return false;
+    const victim = room.chess.get(action.to);
+    if (!victim || victim.type === 'k') return false;
+    const shooterDefinition = room.variant.customPieces.find((candidate) => (
+      candidate.id === room.customPieceBySquare.get(action.from)
+    ));
+    const shooterColor = room.chess.turn();
+    room.chess.remove(action.to);
+    room.customMovementBySquare.delete(action.to);
+    room.customPieceBySquare.delete(action.to);
+    roomApplyCrush(room, shooterColor, action.to, shooterDefinition);
+    room.infectedSquares = new Set();
+    roomPassTurn(room);
+    return true;
+  }
+  if (typeof action.from !== 'string' || typeof action.to !== 'string') return false;
+  const move = makeRoomMove(room, action.from, action.to, action.promotion, false, action.customPromotionId ?? null);
+  if (!move) return false;
+  if (isRoomGameOver(room)) {
+    room.gameEnded = true;
+    room.termination = roomTermination(room);
+    room.resultWhiteScore = roomIsCheckmate(room) || (roomIsStalemate(room) && room.variant.noDraws)
+      ? room.chess.turn() === 'w' ? 0 : 1
+      : 0.5;
+  }
+  return true;
+}
+
+async function restoreRoomFromSavedGame(identity, { roomCode = '', gameId = null } = {}) {
+  const saved = await loadSavedOnlineGame(identity.id, { gameId, roomCode });
+  if (!saved) return null;
+  const variant = savedGameVariant(saved.variant);
+  const size = variant.boardSize || 8;
+  const initialFen = normalizeStartingFen(saved.initialFen || standardStartingFen, size) || standardStartingFen;
+  const initialPieceIds = normalizeStartingPieceIds(saved.initialPieceIds || {}, initialFen, variant) || {};
+  const metadata = saved.metadata && typeof saved.metadata === 'object' ? saved.metadata : {};
+  const otherColor = saved.whiteId === identity.id ? 'b' : 'w';
+  const ownerColor = saved.whiteId === identity.id ? 'w' : 'b';
+  const makePlayer = (color) => {
+    const id = color === 'w' ? saved.whiteId : saved.blackId;
+    const isOwner = color === ownerColor;
+    return {
+      socket: null,
+      name: color === 'w'
+        ? (saved.whiteUsername || metadata.whiteUsername || 'White')
+        : (saved.blackUsername || metadata.blackUsername || 'Black'),
+      countryCode: color === 'w' ? metadata.whiteCountryCode || null : metadata.blackCountryCode || null,
+      accountId: id || null,
+      onlineElo: null,
+      onlineGames: null,
+      onlineChaosElo: null,
+      onlineChaosGames: null,
+    };
+  };
+  const room = {
+    code: String(saved.roomCode || roomCode || '').trim().toUpperCase(),
+    lobbyName: metadata.lobbyName || 'Saved game',
+    isPublic: false,
+    passwordSalt: null,
+    passwordHash: null,
+    gameId: saved.id,
+    variant,
+    initialFen,
+    initialPieceIds,
+    chess: null,
+    customMovementBySquare: new Map(),
+    customPieceBySquare: new Map(),
+    players: { w: makePlayer('w'), b: makePlayer('b') },
+    spectators: new Set(),
+    playerChat: [],
+    spectatorChat: [],
+    gameEnded: false,
+    termination: null,
+    resultWhiteScore: null,
+    drawOfferBy: null,
+    rematch: null,
+    ratingSettlementStarted: false,
+    metadata,
+    actionLog: Array.isArray(metadata.actions) ? structuredClone(metadata.actions) : [],
+    lastMoveAt: saved.lastMoveAt ? new Date(saved.lastMoveAt).getTime() : null,
+    clocks: saved.clocks || {},
+    dbVersion: Number.isInteger(saved.version) ? saved.version : undefined,
+    expiresAt: Date.now() + roomLifetimeMs,
+  };
+  configureRoomChess(room);
+  const actions = room.actionLog.length
+    ? room.actionLog
+    : (Array.isArray(saved.moves) ? saved.moves.map((move) => ({ type: 'move', ...move })) : []);
+  for (const action of actions) replaySavedAction(room, action);
+  if (saved.currentFen && room.chess.fen() !== saved.currentFen && !actions.length) {
+    try {
+      if (size === 8) room.chess = new Chess(saved.currentFen);
+      else if (room.chess.load(saved.currentFen)) { /* loaded */ }
+      roomReapplyStudioMovements(room);
+    } catch {
+      console.error(`Could not restore the saved position for game ${saved.id}.`);
+    }
+  }
+  if (room.code) rooms.set(room.code, room);
+  return room;
 }
 
 function roomPlayerProfiles(room) {
@@ -1490,6 +1715,10 @@ function normalizeChallengeMetadata(value) {
     for (const key of ['initialFen', 'variantLabel', 'modeName', 'chessTypeLabel']) {
       if (typeof source.config[key] === 'string') cleanConfig[key] = source.config[key].slice(0, 4000);
     }
+    if (source.config.initialPieceIds && typeof source.config.initialPieceIds === 'object'
+      && !Array.isArray(source.config.initialPieceIds)) {
+      cleanConfig.initialPieceIds = source.config.initialPieceIds;
+    }
   }
   return {
     chessType,
@@ -1498,6 +1727,8 @@ function normalizeChallengeMetadata(value) {
     pieceCount,
     colorPreference,
     timeControl,
+    ...(typeof source.gameId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(source.gameId)
+      ? { gameId: source.gameId.toLowerCase() } : {}),
     variant: variant || { boardSize: 8 },
     config: cleanConfig,
   };
@@ -1790,6 +2021,7 @@ async function handleMessage(socket, player, rawMessage) {
     room.initialPieceIds = initialPieceIds;
     configureRoomChess(room);
     room.expiresAt = Date.now() + roomLifetimeMs;
+    await persistRoomSession(room);
     send(socket, { type: 'room-position-updated', ...roomPosition(room) });
     broadcastSpectators(room, {
       type: 'spectator-start',
@@ -1893,6 +2125,11 @@ async function handleMessage(socket, player, rawMessage) {
       drawOfferBy: null,
       rematch: null,
       ratingSettlementStarted: false,
+      metadata: normalizeRoomMetadata(message.metadata),
+      actionLog: [],
+      lastMoveAt: null,
+      clocks: {},
+      dbVersion: undefined,
       expiresAt: Date.now() + roomLifetimeMs,
     };
     configureRoomChess(room);
@@ -1900,6 +2137,7 @@ async function handleMessage(socket, player, rawMessage) {
     player.room = room;
     player.color = 'w';
     player.role = 'player';
+    await persistRoomSession(room);
     send(socket, {
       type: 'room-created',
       code,
@@ -1922,7 +2160,14 @@ async function handleMessage(socket, player, rawMessage) {
 
   if (message.type === 'join-room' || message.type === 'join-public-room') {
     const code = typeof message.code === 'string' ? message.code.trim().toUpperCase() : '';
-    const room = rooms.get(code);
+    const requestedGameId = typeof message.gameId === 'string' && /^[0-9a-f-]{36}$/i.test(message.gameId)
+      ? message.gameId : null;
+    let room = code ? rooms.get(code) : null;
+    if (message.type === 'join-room' && (!room || room.expiresAt < Date.now())
+      && (code || requestedGameId)) {
+      const restored = await restoreRoomFromSavedGame(player.identity, { roomCode: code, gameId: requestedGameId });
+      if (restored) room = restored;
+    }
     if (!room || room.expiresAt < Date.now()) {
       send(socket, { type: 'error', message: 'That invite code is not active.' });
       return;
@@ -1936,9 +2181,12 @@ async function handleMessage(socket, player, rawMessage) {
       return;
     }
     const reconnectColor = ['w', 'b'].find((color) => room.players[color].accountId === player.identity.id);
-    if (!reconnectColor && ![room.players.w, room.players.b].some(
+    const hasConnectedPlayer = [room.players.w, room.players.b].some(
       (slot) => slot.socket?.readyState === WebSocket.OPEN,
-    )) {
+    );
+    const inviteOpenColor = !reconnectColor && !hasConnectedPlayer
+      && room.players.w.accountId && !room.players.b.accountId ? 'b' : null;
+    if (!reconnectColor && !hasConnectedPlayer && !inviteOpenColor) {
       send(socket, { type: 'error', message: 'That lobby is empty and can no longer be rejoined.' });
       return;
     }
@@ -1948,7 +2196,7 @@ async function handleMessage(socket, player, rawMessage) {
     }
     let color = reconnectColor;
     if (!color) {
-      color = ['w', 'b'].find((candidate) => (
+      color = inviteOpenColor || ['w', 'b'].find((candidate) => (
         room.players[candidate].accountId
         && room.players[candidate].socket?.readyState !== WebSocket.OPEN
       ));
@@ -1969,6 +2217,9 @@ async function handleMessage(socket, player, rawMessage) {
       room.resultWhiteScore = null;
       room.rematch = null;
       room.ratingSettlementStarted = false;
+      room.actionLog = [];
+      room.lastMoveAt = null;
+      room.dbVersion = undefined;
     }
     room.players[color].socket = socket;
     room.players[color].name = player.identity.username;
@@ -1982,6 +2233,7 @@ async function handleMessage(socket, player, rawMessage) {
     player.room = room;
     player.color = color;
     player.role = 'player';
+    await persistRoomSession(room);
     const players = { w: room.players.w.name, b: room.players.b.name };
     const playerCountries = {
       w: room.players.w.countryCode || null,
@@ -2173,6 +2425,7 @@ async function handleMessage(socket, player, rawMessage) {
     room.gameEnded = true;
     room.termination = 'draw';
     room.resultWhiteScore = 0.5;
+    await persistRoomSession(room);
     broadcast(room, { type: 'draw-agreed' });
     await recordOnlineResult(room, 0.5, 'draw');
     return;
@@ -2294,7 +2547,11 @@ async function handleMessage(socket, player, rawMessage) {
     room.resultWhiteScore = null;
     room.drawOfferBy = null;
     room.ratingSettlementStarted = false;
+    room.actionLog = [];
+    room.lastMoveAt = null;
+    room.dbVersion = undefined;
     room.expiresAt = Date.now() + roomLifetimeMs;
+    await persistRoomSession(room);
     send(room.players.w.socket, { type: 'rematch-accepted' });
     send(room.players.b.socket, { type: 'rematch-accepted' });
     const players = { w: room.players.w.name, b: room.players.b.name };
@@ -2367,7 +2624,20 @@ async function handleMessage(socket, player, rawMessage) {
     roomApplyCrush(room, player.color, to, shooterDefinition);
     room.infectedSquares = new Set();
     roomPassTurn(room);
+    room.actionLog.push({ type: 'shot', from, to });
+    room.lastMoveAt = Date.now();
     room.expiresAt = Date.now() + roomLifetimeMs;
+    const shotGameOver = isRoomGameOver(room);
+    let whiteScore = null;
+    if (shotGameOver) {
+      room.gameEnded = true;
+      room.termination = roomTermination(room);
+      whiteScore = roomIsCheckmate(room) || (roomIsStalemate(room) && room.variant.noDraws)
+        ? room.chess.turn() === 'w' ? 0 : 1
+        : 0.5;
+      room.resultWhiteScore = whiteScore;
+    }
+    await persistRoomSession(room);
     broadcast(room, {
       type: 'shot',
       color: player.color,
@@ -2375,15 +2645,9 @@ async function handleMessage(socket, player, rawMessage) {
       to,
       ...roomPosition(room),
       turn: room.chess.turn(),
-      gameOver: isRoomGameOver(room),
+      gameOver: shotGameOver,
     });
-    if (isRoomGameOver(room)) {
-      room.gameEnded = true;
-      room.termination = roomTermination(room);
-      const whiteScore = roomIsCheckmate(room) || (roomIsStalemate(room) && room.variant.noDraws)
-        ? room.chess.turn() === 'w' ? 0 : 1
-        : 0.5;
-      room.resultWhiteScore = whiteScore;
+    if (shotGameOver) {
       broadcast(room, {
         type: 'game-ended',
         gameId: room.gameId,
@@ -2426,7 +2690,24 @@ async function handleMessage(socket, player, rawMessage) {
       });
       room.drawOfferBy = null;
     }
+    room.actionLog.push({
+      type: 'move', from: move.from, to: move.to,
+      ...(move.promotion ? { promotion: move.promotion } : {}),
+      ...(move.customPromotionId ? { customPromotionId: move.customPromotionId } : {}),
+    });
+    room.lastMoveAt = Date.now();
     room.expiresAt = Date.now() + roomLifetimeMs;
+    const moveGameOver = isRoomGameOver(room);
+    let whiteScore = null;
+    if (moveGameOver) {
+      room.gameEnded = true;
+      room.termination = roomTermination(room);
+      whiteScore = roomIsCheckmate(room) || (roomIsStalemate(room) && room.variant.noDraws)
+        ? room.chess.turn() === 'w' ? 0 : 1
+        : 0.5;
+      room.resultWhiteScore = whiteScore;
+    }
+    await persistRoomSession(room);
     broadcast(room, {
       type: 'move',
       color: player.color,
@@ -2437,15 +2718,9 @@ async function handleMessage(socket, player, rawMessage) {
       san: move.san,
       ...roomPosition(room),
       turn: room.chess.turn(),
-      gameOver: isRoomGameOver(room),
+      gameOver: moveGameOver,
     });
-    if (isRoomGameOver(room)) {
-      room.gameEnded = true;
-      room.termination = roomTermination(room);
-      const whiteScore = roomIsCheckmate(room) || (roomIsStalemate(room) && room.variant.noDraws)
-        ? room.chess.turn() === 'w' ? 0 : 1
-        : 0.5;
-      room.resultWhiteScore = whiteScore;
+    if (moveGameOver) {
       broadcast(room, {
         type: 'game-ended',
         gameId: room.gameId,
@@ -2466,6 +2741,7 @@ async function handleMessage(socket, player, rawMessage) {
     room.termination = 'resignation';
     const whiteScore = player.color === 'w' ? 0 : 1;
     room.resultWhiteScore = whiteScore;
+    await persistRoomSession(room);
     broadcast(room, { type: 'resigned', color: player.color, gameId: room.gameId });
     broadcast(room, {
       type: 'game-ended',
@@ -2596,6 +2872,14 @@ const server = http.createServer(async (request, response) => {
           p_user_id: identity.id,
           p_challenge_id: body.challengeId,
         });
+      } else if (request.method === 'GET' && requestUrl.pathname === '/social/notifications/sync') {
+        const overview = await callSocialRpc('openboard_social_overview', { p_user_id: identity.id });
+        const notifications = await callSocialRpc('openboard_list_notifications', { p_user_id: identity.id });
+        result = {
+          overview,
+          notifications: Array.isArray(notifications) ? notifications : [],
+          serverNow: new Date().toISOString(),
+        };
       } else if (request.method === 'GET' && requestUrl.pathname === '/social/notifications') {
         result = await callSocialRpc('openboard_list_notifications', { p_user_id: identity.id });
       } else if (request.method === 'POST' && requestUrl.pathname === '/social/notifications/read') {
@@ -2608,24 +2892,25 @@ const server = http.createServer(async (request, response) => {
           p_notification_ids: body?.all === true ? null : ids,
           p_all: body?.all === true,
         });
+      } else if (request.method === 'POST' && requestUrl.pathname === '/social/notifications/hide') {
+        const body = await readJsonBody(request);
+        const ids = Array.isArray(body?.notificationIds)
+          ? body.notificationIds.filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))
+          : [];
+        if (!ids.length) {
+          sendSocialResponse(response, 400, { message: 'Choose a valid notification to hide.' });
+          return;
+        }
+        result = await callSocialRpc('openboard_hide_notifications', {
+          p_user_id: identity.id,
+          p_notification_ids: ids,
+        });
       } else if (request.method === 'GET' && requestUrl.pathname === '/social/games') {
         result = await callSocialRpc('openboard_load_online_games', { p_user_id: identity.id });
       } else if (request.method === 'POST' && requestUrl.pathname === '/social/games') {
-        const body = await readJsonBody(request);
-        const game = body?.game;
-        if (!game || typeof game !== 'object' || typeof game.id !== 'string'
-          || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(game.id)
-          || typeof game.whiteId !== 'string'
-          || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(game.whiteId)
-          || (game.blackId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(game.blackId))) {
-          sendSocialResponse(response, 400, { message: 'The saved game record is invalid.' });
-          return;
-        }
-        result = await callSocialRpc('openboard_save_online_game', {
-          p_user_id: identity.id,
-          p_game: game,
+        sendSocialResponse(response, 403, {
+          message: 'Online game state is saved by the room server and cannot be written directly.' ,
         });
-        sendSocialResponse(response, 200, result);
         return;
       } else if (request.method === 'POST' && requestUrl.pathname === '/social/challenges/respond') {
         const body = await readJsonBody(request);

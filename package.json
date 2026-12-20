@@ -23,6 +23,9 @@
     "test:online": "node --test server/test/*.test.js",
     "test:piece-styles": "node scripts/test-piece-styles.mjs",
     "test:chess-wars-formations": "node scripts/verify-chess-wars-formations.mjs",
+    "test:bot-games": "node scripts/verify-my-games-bot-sessions.mjs",
+    "test:social-schema": "node --test scripts/test-social-schema.mjs",
+    "test:notifications": "node scripts/verify-notification-hide.mjs",
     "online-server": "node server/server.js",
     "desktop": "npm run build && electron .",
     "dist:win": "npm run build && electron-builder --win nsis"

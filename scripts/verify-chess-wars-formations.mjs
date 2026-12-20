@@ -46,11 +46,11 @@ await evaluate(`(() => {
 })()`);
 await wait(200);
 const modes = {
-  'war-skirmish': { size: 10, custom: 8, rows: [8], pawnRank: 4, total: 26 },
-  'war-vanguard': { size: 12, custom: 12, rows: [12], pawnRank: 4, total: 32 },
-  'war-battalion': { size: 14, custom: 16, rows: [14, 2], pawnRank: 5, total: 38 },
-  'war-siege': { size: 16, custom: 24, rows: [16, 8], pawnRank: 5, total: 48 },
-  'war-conquest': { size: 18, custom: 48, rows: [18, 18, 12], pawnRank: 8, total: 74 },
+  'war-skirmish': { size: 10, custom: 8, rows: [8], pawnRank: 3, centerGap: 4, total: 26 },
+  'war-vanguard': { size: 12, custom: 12, rows: [12], pawnRank: 3, centerGap: 6, total: 32 },
+  'war-battalion': { size: 14, custom: 16, rows: [14, 2], pawnRank: 4, centerGap: 6, total: 38 },
+  'war-siege': { size: 16, custom: 24, rows: [16, 8], pawnRank: 4, centerGap: 8, total: 48 },
+  'war-conquest': { size: 18, custom: 48, rows: [18, 18, 12], pawnRank: 5, centerGap: 8, total: 74 },
 };
 const report = {};
 for (const [mode, exp] of Object.entries(modes)) {
@@ -108,6 +108,21 @@ for (const [mode, exp] of Object.entries(modes)) {
       const mirror = String.fromCharCode(97+col) + (size - rank + 1);
       check(idMap.get(mirror) === pid, 'mirror id mismatch '+sq+' -> '+mirror);
     }
+    const roster = chessWarsSpecialRosterForMode(chessWarsModeById.get('${mode}'));
+    const expectedSpecialIds = roster.map(slug => 'chaos-' + slug);
+    for (let rowOffset = 0; rowOffset < exp.rows.length; rowOffset++) {
+      const expectedIds = expectedSpecialIds.slice(rowOffset * size, (rowOffset + 1) * size);
+      const rank = 2 + rowOffset;
+      const whiteRowCols = ids.filter(([sq]) => parseSq(sq).rank === rank).map(([sq]) => parseSq(sq).col).sort((a,b)=>a-b);
+      check(whiteRowCols.map(c => idMap.get(String.fromCharCode(97+c)+rank)).join(',') === expectedIds.join(','), 'white special order mismatch on rank '+rank);
+      const blackRank = size - rank + 1;
+      const blackRowCols = ids.filter(([sq]) => parseSq(sq).rank === blackRank).map(([sq]) => parseSq(sq).col).sort((a,b)=>a-b);
+      check(blackRowCols.map(c => idMap.get(String.fromCharCode(97+c)+blackRank)).join(',') === expectedIds.join(','), 'black special order mismatch on rank '+blackRank);
+    }
+    check(army.formation.specialRows === exp.rows.length, 'specialRows mismatch');
+    check(army.formation.specialRowSizes.join(',') === exp.rows.join(','), 'special row sizes mismatch');
+    check(army.formation.pawnRank === exp.pawnRank, 'white pawn rank '+army.formation.pawnRank+' expected '+exp.pawnRank);
+    check(army.formation.centerGap === exp.centerGap, 'center gap '+army.formation.centerGap+' expected '+exp.centerGap);
     const whiteTotal = board.flat().filter(p => p && p === p.toUpperCase()).length;
     const blackTotal = board.flat().filter(p => p && p === p.toLowerCase()).length;
     check(whiteTotal === exp.total, 'white total '+whiteTotal+' expected '+exp.total);
@@ -116,11 +131,23 @@ for (const [mode, exp] of Object.entries(modes)) {
     for (let r = lastWhiteCustom+1; r < exp.pawnRank; r++) check(board[size-r].every(p => p === ''), 'white gap rank '+r+' not empty');
     const firstBlackCustom = size - exp.rows.length;
     for (let r = blackPawnRank+1; r < firstBlackCustom; r++) check(board[size-r].every(p => p === ''), 'black gap rank '+r+' not empty');
-    for (let r = exp.pawnRank+1; r < blackPawnRank; r++) check(board[size-r].every(p => p === ''), 'central rank '+r+' not empty');
+    let emptyCenter = 0;
+    for (let r = exp.pawnRank+1; r < blackPawnRank; r++) { emptyCenter++; check(board[size-r].every(p => p === ''), 'central rank '+r+' not empty'); }
+    check(emptyCenter === exp.centerGap, 'empty center rank count '+emptyCenter+' expected '+exp.centerGap);
     const domSquares = document.querySelectorAll('#board .square').length;
     const domPieces = document.querySelectorAll('#board .square img, #board .square .piece').length;
+    const squareEls = [...document.querySelectorAll('#board .square')];
+    const boardRect = document.querySelector('#board').getBoundingClientRect();
+    const expectedSquare = boardRect.width / size;
+    check(squareEls.every(sq => { const r = sq.getBoundingClientRect(); return Math.abs(r.width - expectedSquare) < 1 && Math.abs(r.height - expectedSquare) < 1; }), 'board squares are not equal grid cells');
+    const pieceImages = [...document.querySelectorAll('#board .square > .piece-image')];
+    check(pieceImages.length === exp.total * 2, 'piece image count '+pieceImages.length+' expected '+(exp.total*2));
+    check(pieceImages.every(img => { const sr = img.closest('.square').getBoundingClientRect(); const r = img.getBoundingClientRect(); return Math.abs((r.left + r.width/2) - (sr.left + sr.width/2)) < 1 && Math.abs((r.top + r.height/2) - (sr.top + sr.height/2)) < 1; }), 'piece sprite is not centered in its square');
     check(game.fen() === army.fen, 'fresh game FEN differs from formation generator');
     check(domSquares === size*size, 'DOM square count '+domSquares);
+    chessWarsArmyCache.delete('${mode}');
+    const rebuilt = chessWarsArmySetup('${mode}');
+    check(rebuilt.fen === army.fen && JSON.stringify(rebuilt.pieceIds) === JSON.stringify(army.pieceIds), 'formation is not deterministic across launches');
     return { mode: '${mode}', ok: errs.length === 0, errors: errs, fen: army.fen, formation: army.formation, domSquares, domPieces, currentType: currentChessType, gameFenMatches: game.fen() === army.fen };
   })()`);
   report[mode] = validation;

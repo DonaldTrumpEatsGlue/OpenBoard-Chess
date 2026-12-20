@@ -1243,6 +1243,7 @@ function enPassantCapturedSquare(move) {
 }
 
 function makeGameMove(move, prevalidated = false) {
+  lastAppliedMoveRecord = null;
   const movingIdentity = customMovementBySquare.get(move.from);
   const movingCustomPiece = customPieceDefinition(customPieceBySquare.get(move.from));
   const legalMove = prevalidated
@@ -1343,12 +1344,14 @@ function makeGameMove(move, prevalidated = false) {
     fen: game.fen(),
     pieceIds: Object.fromEntries(customPieceBySquare),
   });
+  lastAppliedMoveRecord = result;
   return result;
 }
 
 function undoGameMove() {
   const entry = gameStateHistory.pop();
   if (!entry) return null;
+  removeBotActionFromLog(entry.action);
   clearProjectileAnimation();
   fireMode = false;
   selectedSquare = null;
@@ -3433,7 +3436,12 @@ function fireProjectile(from, to) {
   legalTargets = [];
   if (onlineMode) onlineSocket.send(JSON.stringify({ type: 'shot', from, to }));
   playSound('capture');
+  if (!onlineMode && !analysisMode) ensureActiveBotSession();
   updateGameState();
+  if (!onlineMode && activeBotSessionId) {
+    noteBotAction({ type: 'shot', from, to, piece: shooter.type, captured: victim.type });
+    persistActiveBotSession();
+  }
   const slamNote = shotResult.crushed?.length
     ? ` Slam! The Anvil crushed ${shotResult.crushed.length} enemy piece${shotResult.crushed.length === 1 ? '' : 's'} next to ${to}.`
     : '';
@@ -3467,6 +3475,7 @@ function botFireProjectile(action) {
   const slamNote = shotResult.crushed?.length
     ? ` Its slam also crushed ${shotResult.crushed.length} enemy piece${shotResult.crushed.length === 1 ? '' : 's'} next to ${action.to}.`
     : '';
+  noteBotAction({ type: 'shot', from: action.from, to: action.to, piece: shooter.type, captured: victim.type });
   finishBotTurn(`The engine fired a ${projectileType} projectile at ${action.to} and removed your ${String(victim.type).toUpperCase()}.${slamNote}`);
   playProjectileAnimation(action.from, action.to, projectileType);
   return true;
@@ -4602,6 +4611,8 @@ function playMove(from, to, promotion = 'q', customPromotionId = null) {
       promotion,
       ...(customPromotionId ? { customPromotionId } : {}),
     }));
+  } else {
+    noteBotMoveFromResult(appliedMove);
   }
   if (!applyingPremove) {
     premoveQueue = [];
@@ -4614,7 +4625,9 @@ function playMove(from, to, promotion = 'q', customPromotionId = null) {
     practiceLastBotMove = null;
   }
   playMoveSound(appliedMove, 'self');
+  if (!onlineMode) ensureActiveBotSession();
   updateGameState();
+  if (!onlineMode && activeBotSessionId) persistActiveBotSession();
   if (practiceMode && practiceCoachAuto && practiceMoveNeedsExplanation(appliedMove)) updatePracticeCoach('human');
   else if (practiceMode && practiceCoachAuto && practiceCoachFrequency === 'every') updatePracticeCoach('human');
   const slamNote = appliedMove.crushed?.length
@@ -5442,6 +5455,12 @@ function releaseBotTurn(message = '') {
 function finishBotTurn(message = '') {
   if (reviewPly !== null) clearMoveReview();
   aiThinking = false;
+  const latestVerbose = game.history({ verbose: true }).at(-1);
+  if (!onlineMode && !analysisMode && !puzzleMode && !replayingBotSession) ensureActiveBotSession();
+  const loggedMoves = botActionLog.filter((entry) => (entry.type || 'move') === 'move').length;
+  if (!onlineMode && !replayingBotSession && latestVerbose && loggedMoves < game.history().length) {
+    noteBotMoveFromResult(lastAppliedMoveRecord || latestVerbose);
+  }
   practiceHintMove = null;
   practiceHintStep = 0;
   const latestMove = game.history({ verbose: true }).at(-1);
@@ -5458,6 +5477,7 @@ function finishBotTurn(message = '') {
   updateGameState();
   if (message) gameMessage.textContent = message;
   renderBoard();
+  if (!onlineMode && activeBotSessionId) persistActiveBotSession();
   if (practiceMode && practiceCoachAuto && practiceMoveNeedsExplanation(game.history({ verbose: true }).at(-1))) {
     updatePracticeCoach('bot');
   }
@@ -5633,6 +5653,10 @@ function saveAuthSession(session) {
     document.querySelector('#online-auth-status').textContent = 'Signed in for this tab, but browser storage is unavailable.';
   }
   updateAccountUI();
+  if (authSession?.access_token) {
+    void syncNotificationCenter();
+    ensureNotificationRealtime();
+  }
   if (!socialPanel.hidden) {
     if (activeSocialPanel === 'settings') {
       document.querySelector('#social-account-settings').textContent =
@@ -5645,6 +5669,7 @@ function saveAuthSession(session) {
 }
 
 function clearAuthSession() {
+  stopNotificationRealtime();
   authSession = null;
   authUsername = '';
   onlineIdentityVerified = false;
@@ -5659,6 +5684,7 @@ function clearAuthSession() {
   updateSocialBadges();
   localStorage.removeItem(authSessionStorageKey);
   updateAccountUI();
+  void syncNotificationCenter();
   if (!socialPanel.hidden) refreshSocialPanel();
 }
 
@@ -6012,6 +6038,9 @@ async function acknowledgeJoinedGameChallenge() {
   try {
     await requestSocialApi('/social/challenges/respond', 'POST', { challengeId, accept: true });
     await refreshSocialOverview();
+    await refreshServerOnlineGames();
+    updateMyGamesBadge();
+    if (!document.querySelector('#my-games-page')?.hidden) renderMyGamesPage();
   } catch (error) {
     console.error('Joined the challenge room, but could not update the challenge notification:', error);
     document.querySelector('#social-panel-status').textContent =
@@ -6100,6 +6129,10 @@ function initializeAuthSession() {
     localStorage.removeItem(authSessionStorageKey);
   }
   updateAccountUI();
+  if (authSession?.access_token) {
+    void syncNotificationCenter();
+    ensureNotificationRealtime();
+  }
 }
 
 function updateAccountUI(message = '') {
@@ -6215,7 +6248,9 @@ async function fetchAccountService(input, init) {
   try {
     return await fetch(input, init);
   } catch {
-    throw new Error('The account service is unavailable right now. Try again later.');
+    const error = new Error('The account service is unavailable right now. Try again later.');
+    error.accountServiceUnavailable = true;
+    throw error;
   }
 }
 
@@ -6456,6 +6491,11 @@ async function getValidAuthSession() {
     saveAuthSession(refreshed);
     return authSession;
   } catch (error) {
+    if (error?.accountServiceUnavailable) {
+      const unavailable = new Error('Could not refresh your sign-in because the account service could not be reached. Check your connection and try again.');
+      unavailable.accountServiceUnavailable = true;
+      throw unavailable;
+    }
     clearAuthSession();
     document.querySelector('#online-auth-status').textContent = 'Your sign-in expired. Sign in again to continue.';
     throw error;
@@ -6857,6 +6897,10 @@ function closeSidebar() {
   const sidebar = document.querySelector('#site-sidebar');
   if (!sidebar.classList.contains('open')) return;
   closeSocialPanel();
+  const notificationPanel = document.querySelector('#notification-dropdown');
+  if (notificationPanel && !notificationPanel.hidden && notificationPanel.dataset.placement === 'sidebar') {
+    closeNotificationPanel();
+  }
   sidebar.classList.remove('open');
   document.querySelector('#sidebar-submenu').hidden = true;
   document.querySelectorAll('.sidebar-section').forEach((button) => {
@@ -6879,17 +6923,30 @@ function renderAppPage() {
   const isProfilesPage = params.get('page') === 'profiles';
   const isPlayerProfilePage = params.get('page') === 'profile';
   const isMyGamesPage = params.get('page') === 'my-games';
+  const isChallengesPage = params.get('page') === 'challenges';
   const myGamesPageElement = document.querySelector('#my-games-page');
-  gamePage.hidden = isProfilesPage || isPlayerProfilePage || isMyGamesPage;
+  const challengesPageElement = document.querySelector('#challenges-page');
+  gamePage.hidden = isProfilesPage || isPlayerProfilePage || isMyGamesPage || isChallengesPage;
   profilesPage.hidden = !isProfilesPage;
   playerProfilePage.hidden = !isPlayerProfilePage;
   if (myGamesPageElement) myGamesPageElement.hidden = !isMyGamesPage;
+  if (challengesPageElement) challengesPageElement.hidden = !isChallengesPage;
   if (isMyGamesPage) {
-    myGamesTab = params.get('tab') || 'active';
+    myGamesTab = ['active', 'history'].includes(params.get('tab')) ? params.get('tab') : 'active';
     renderMyGamesPage();
+    void loadBotGameSessions();
     if (authSession?.access_token) {
       refreshSocialOverview().catch(() => {});
       refreshServerOnlineGames().then(() => renderMyGamesPage()).catch(() => {});
+      refreshNotifications();
+    }
+    return;
+  }
+  if (isChallengesPage) {
+    challengesTab = ['received', 'sent'].includes(params.get('tab')) ? params.get('tab') : 'received';
+    renderChallengesPage();
+    if (authSession?.access_token) {
+      refreshSocialOverview().catch(() => {});
       refreshNotifications();
     }
     return;
@@ -7131,16 +7188,27 @@ function isCurrentUserUsername(username) {
 
 async function requestSocialApi(path, method = 'GET', body) {
   const session = await getValidAuthSession();
-  if (!session?.access_token) throw new Error('Sign in to use friends and messages.');
+  if (!session?.access_token) throw new Error('Sign in to use friends and notifications.');
   const endpoint = profileEndpoint(path);
-  const response = await fetchAccountService(endpoint, {
-    method,
-    headers: {
-      Authorization: makeAuthorizationHeader(session.access_token),
-      ...(body ? { 'Content-Type': 'application/json' } : {}),
-    },
-    ...(body ? { body: JSON.stringify(body) } : {}),
-  });
+  let response;
+  try {
+    response = await fetchAccountService(endpoint, {
+      method,
+      headers: {
+        Authorization: makeAuthorizationHeader(session.access_token),
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+      signal: AbortSignal.timeout(15000),
+    });
+  } catch (error) {
+    if (error?.accountServiceUnavailable) {
+      const unavailable = new Error('The social service could not be reached. Check your connection and try again.');
+      unavailable.accountServiceUnavailable = true;
+      throw unavailable;
+    }
+    throw error;
+  }
   let result;
   try {
     result = await response.json();
@@ -7279,11 +7347,11 @@ function updateSocialBadges() {
     (total, friend) => total + (Number(friend.unreadCount) || 0),
     0,
   );
+  const activeNotifications = getUnreadNotificationCount();
   const badgeValues = {
     friends: requests,
     messages: unreadMessages,
-    notifications: requests + unreadMessages + socialOverview.challengeNotifications
-      .filter((challenge) => challenge.isIncoming && challenge.status === 'pending').length,
+    notifications: activeNotifications,
   };
   for (const [name, count] of Object.entries(badgeValues)) {
     const badge = document.querySelector(`[data-social-badge="${name}"]`);
@@ -7294,6 +7362,7 @@ function updateSocialBadges() {
   const requestCount = document.querySelector('#friend-request-count');
   requestCount.hidden = requests === 0;
   requestCount.textContent = String(requests);
+  updateNotificationBadges();
 }
 
 function appendSocialEmpty(list, message) {
@@ -7435,99 +7504,55 @@ function renderSocialConversations() {
   list.append(conversationList);
 }
 
-function renderSocialNotifications() {
-  const list = document.querySelector('#social-notifications-list');
-  list.replaceChildren();
-  const notifications = [
-    ...socialOverview.incomingRequests.map((request) => ({ type: 'request', item: request })),
-    ...socialOverview.friends
-      .filter((friend) => Number(friend.unreadCount) > 0)
-      .map((friend) => ({ type: 'message', item: friend })),
-    ...socialOverview.challengeNotifications.map((challenge) => ({ type: 'challenge', item: challenge })),
-  ];
-  if (!notifications.length) {
-    appendSocialEmpty(list, 'You are all caught up. Friend requests, messages, and game challenges will appear here.');
-    return;
-  }
-  for (const notification of notifications) {
-    const { item } = notification;
-    const row = document.createElement('li');
-    row.className = 'social-list-item';
-    const request = notification.type === 'request';
-    const challenge = notification.type === 'challenge';
-    const username = challenge
-      ? item.isIncoming ? item.senderUsername : item.recipientUsername
-      : item.username;
-    const countryCode = challenge
-      ? item.isIncoming ? item.senderCountryCode : item.recipientCountryCode
-      : item.countryCode;
-    const avatarData = challenge
-      ? item.isIncoming ? item.senderAvatarData : item.recipientAvatarData
-      : item.avatarData;
-    let description = request
-      ? 'Sent you a friend request'
-      : `${item.unreadCount} unread ${Number(item.unreadCount) === 1 ? 'message' : 'messages'}`;
-    if (challenge) {
-      if (item.status === 'pending' && item.challengeType === 'scheduled') {
-        const scheduledDate = new Date(item.scheduledAt);
-        const formattedDate = Number.isNaN(scheduledDate.getTime())
-          ? 'scheduled time unavailable'
-          : scheduledDate.toLocaleString();
-        description = item.isIncoming
-          ? `Scheduled a game with you for ${formattedDate}`
-          : `Scheduled challenge to @${username} · ${formattedDate}`;
-      } else if (item.status === 'pending' && item.challengeType === 'rematch') {
-        description = item.isIncoming
-          ? 'Wants a rematch from your recent game'
-          : `Rematch request sent to @${username}`;
-      } else if (item.status === 'pending') {
-        description = item.isIncoming
-          ? 'Challenged you to play now'
-          : `Play-now challenge sent to @${username}`;
-      } else {
-        description = `Challenge ${item.status}`;
-      }
-    }
-    row.append(createSocialAvatar(username, avatarData), createSocialUserCopy(username, countryCode, description));
-    const actions = document.createElement('span');
-    actions.className = 'social-item-actions';
-    if (challenge && item.status === 'pending' && item.isIncoming) {
-      if (item.challengeType === 'now' || item.challengeType === 'rematch') {
-        actions.append(createSocialAction(
-          item.challengeType === 'rematch' ? 'Open rematch' : 'Join game',
-          () => joinGameChallenge(item),
-          true,
-        ));
-        if (item.challengeType !== 'rematch') {
-          actions.append(createSocialAction('Decline', () => respondToGameChallenge(item.id, false)));
-        }
-      } else {
-        actions.append(createSocialAction('Accept', () => respondToGameChallenge(item.id, true), true));
-        actions.append(createSocialAction('Decline', () => respondToGameChallenge(item.id, false)));
-      }
-    } else if (request) {
-      actions.append(createSocialAction('Accept', () => respondToFriendRequest(item.id, true), true));
-    } else if (notification.type === 'message') {
-      actions.append(createSocialAction('Reply', () => openSocialConversation(item.id), true));
-    }
-    row.append(actions);
-    list.append(row);
-  }
-}
-
 const activeGamesStorageKey = 'openboard-active-games-v1';
 const completedGamesStorageKey = 'openboard-completed-games-v1';
 const notificationReadStorageKey = 'openboard-notification-read-v1';
+const notificationHiddenStorageKey = 'openboard-notification-hidden-v1';
 let activeOnlineGames = loadStoredGameList(activeGamesStorageKey);
 let completedOnlineGames = loadStoredGameList(completedGamesStorageKey);
 let serverOnlineGames = [];
-let socialNotifications = [];
+const notificationStore = {
+  status: 'signed_out',
+  error: '',
+  notifications: [],
+  hasSnapshot: false,
+  serverNowOffset: 0,
+  revision: 0,
+  refreshPromise: null,
+  reconcileQueued: false,
+};
+const notificationRealtime = {
+  socket: null,
+  userId: '',
+  ref: 0,
+  generation: 0,
+  reconnectTimer: null,
+  heartbeatTimer: null,
+  reconcileTimer: null,
+  expiryTimer: null,
+  reconnectAttempt: 0,
+};
+let myGamesChallengeError = '';
 let socialOverviewLoaded = false;
 let myGamesTab = 'active';
+let challengesTab = 'received';
+let myGamesFilter = 'all';
+let botGameSessions = [];
+let activeBotSessionId = null;
+let resumingBotSession = null;
+let replayingBotSession = false;
+let lastAppliedMoveRecord = null;
+let botActionLog = [];
+let botSessionSaveQueue = Promise.resolve();
+let lastBotClockCheckpointAt = 0;
+let serverOnlineGamesSyncError = '';
+const localBotNotificationsStorageKey = 'openboard-local-bot-notifications-v1';
+let localBotNotifications = loadLocalBotNotifications();
 let activeChallengePopup = null;
 let challengePopupTimer = null;
 let onlineGameContext = { players: {}, profiles: {}, countries: {} };
 let localReadNotificationKeys = loadReadNotificationKeys();
+let localHiddenNotificationKeys = loadHiddenNotificationKeys();
 
 function loadStoredGameList(key) {
   try {
@@ -7546,6 +7571,414 @@ function loadReadNotificationKeys() {
     return new Set();
   }
 }
+function loadHiddenNotificationKeys() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(notificationHiddenStorageKey) || '[]');
+    return new Set(Array.isArray(parsed) ? parsed.filter((key) => typeof key === 'string') : []);
+  } catch {
+    return new Set();
+  }
+}
+function loadLocalBotNotifications() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(localBotNotificationsStorageKey) || '[]');
+    return Array.isArray(parsed) ? parsed.filter((entry) => entry && typeof entry.id === 'string').slice(0, 60) : [];
+  } catch {
+    return [];
+  }
+}
+function saveLocalBotNotifications() {
+  try {
+    localStorage.setItem(localBotNotificationsStorageKey, JSON.stringify(localBotNotifications.slice(0, 60)));
+  } catch (error) {
+    console.error('Could not save bot notifications:', error);
+  }
+}
+function addLocalBotNotification(id, type, message, navTarget = '/my-games?tab=active', data = {}) {
+  if (localBotNotifications.some((entry) => entry.id === id)) return;
+  localBotNotifications.unshift({
+    id,
+    local: true,
+    type,
+    message,
+    navTarget,
+    data,
+    read: false,
+    createdAt: Date.now(),
+  });
+  localBotNotifications = localBotNotifications.slice(0, 60);
+  saveLocalBotNotifications();
+  renderTopbarNotifications();
+}
+function newBotSessionId() {
+  const uuid = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  return `bot-${uuid}`;
+}
+function botOpponentType(bot) {
+  if (bot?.catBot) return 'cat-bot';
+  if (bot?.unrestricted) return 'engine';
+  return 'computer';
+}
+function botEngineConfig(bot) {
+  return {
+    engine: bot?.unrestricted ? 'stockfish-unrestricted' : (activeBoardSize === 8 ? 'stockfish-local' : 'variant-local-engine'),
+    skill: Number.isFinite(stockfishSkillLevel(bot)) && !bot?.unrestricted ? stockfishSkillLevel(bot) : 20,
+    depth: Number(bot?.depth) || 0,
+    thinkMs: Number(bot?.thinkMs) || 0,
+    variety: Number(bot?.variety) || 1,
+    style: bot?.style || 'casual',
+    elo: Number(bot?.elo) || 300,
+    unrestricted: bot?.unrestricted === true,
+    mysteryRating: bot?.mysteryRating === true,
+    maxEngineTime: maxEngineTimeSelect?.value || '30000',
+  };
+}
+function botPersonalitySnapshot(botId, bot) {
+  if (!bot?.catBot) return null;
+  return {
+    id: botId,
+    name: bot.name,
+    trait: bot.trait || '',
+    portrait: bot.portrait || '',
+    idleGif: bot.idleGif || '',
+    personality: bot.personality ? structuredClone(bot.personality) : null,
+    unrestricted: bot.unrestricted === true,
+    mysteryRating: bot.mysteryRating === true,
+  };
+}
+function captureBotSessionState() {
+  const moves = game.history({ verbose: true }).map((move) => ({
+    color: move.color,
+    from: move.from,
+    to: move.to,
+    san: move.san,
+    ...(move.promotion ? { promotion: move.promotion } : {}),
+    ...(move.captured ? { captured: move.captured } : {}),
+    ...(move.customPromotionId ? { customPromotionId: move.customPromotionId } : {}),
+  }));
+  return {
+    currentFen: game.fen(),
+    turn: game.turn(),
+    pgn: game.pgn(),
+    moves,
+    moveCount: moves.length,
+    positionSnapshots: structuredClone(gamePositionSnapshots),
+    stateHistory: structuredClone(gameStateHistory),
+    shotLog: structuredClone(shotLog),
+    currentState: {
+      fen: game.fen(),
+      movements: [...customMovementBySquare],
+      pieces: [...customPieceBySquare],
+      infected: [...infectedSquares],
+    },
+    actionLog: structuredClone(botActionLog),
+    clock: { w: Number(clock.w) || 0, b: Number(clock.b) || 0 },
+    clockWarningPlayed: { w: clockWarningPlayed.w === true, b: clockWarningPlayed.b === true },
+    pieceCount: fenPieceCount(activeInitialFen || game.fen()),
+  };
+}
+function queueBotSessionSave(session) {
+  const api = window.OpenboardGameSessions;
+  if (!api) return;
+  let snapshot;
+  try {
+    snapshot = structuredClone(session);
+  } catch (error) {
+    console.error('Could not prepare the bot game session for saving:', error);
+    return;
+  }
+  botSessionSaveQueue = botSessionSaveQueue
+    .catch(() => {})
+    .then(() => api.put(snapshot))
+    .catch((error) => console.error('Could not save bot game session:', error));
+}
+function removeBotSession(sessionId) {
+  if (!sessionId) return;
+  botGameSessions = botGameSessions.filter((entry) => entry.id !== sessionId);
+  if (activeBotSessionId === sessionId) activeBotSessionId = null;
+  const api = window.OpenboardGameSessions;
+  if (api?.remove) {
+    botSessionSaveQueue = botSessionSaveQueue
+      .catch(() => {})
+      .then(() => api.remove(sessionId))
+      .catch((error) => console.error('Could not remove bot game session:', error));
+  }
+}
+function upsertBotSession(session) {
+  if (!session?.id) return;
+  const index = botGameSessions.findIndex((entry) => entry.id === session.id);
+  if (index >= 0) botGameSessions.splice(index, 1, session);
+  else botGameSessions.unshift(session);
+  botGameSessions.sort((left, right) => (right.lastActivity || right.updatedAt || 0) - (left.lastActivity || left.updatedAt || 0));
+  queueBotSessionSave(session);
+  updateMyGamesBadge();
+  if (!document.querySelector('#my-games-page')?.hidden) renderMyGamesPage();
+}
+async function loadBotGameSessions() {
+  const api = window.OpenboardGameSessions;
+  if (!api) return;
+  try {
+    const stored = await api.getAll();
+    const merged = new Map();
+    for (const entry of Array.isArray(stored) ? stored : []) {
+      if (entry && typeof entry.id === 'string') merged.set(entry.id, entry);
+    }
+    for (const entry of botGameSessions) {
+      const existing = merged.get(entry.id);
+      if (!existing || (entry.updatedAt || 0) > (existing.updatedAt || 0)) merged.set(entry.id, entry);
+    }
+    botGameSessions = [...merged.values()].sort((left, right) =>
+      (right.lastActivity || right.updatedAt || 0) - (left.lastActivity || left.updatedAt || 0));
+  } catch (error) {
+    console.error('Could not load saved bot games:', error);
+  }
+  updateMyGamesBadge();
+  if (!document.querySelector('#my-games-page')?.hidden) renderMyGamesPage();
+  renderTopbarNotifications();
+}
+function botSessionOwnerLabel(session) {
+  return session?.opponentName || session?.opponent || 'Computer';
+}
+function persistActiveBotSession(overrides = {}) {
+  if (!activeBotSessionId || onlineMode || onlineSpectating) return null;
+  const existing = botGameSessions.find((entry) => entry.id === activeBotSessionId);
+  if (!existing) return null;
+  if (existing.status !== 'active' && overrides.status !== 'completed') return existing;
+  const now = Date.now();
+  const state = captureBotSessionState();
+  const moveCountChanged = state.moveCount !== (existing.moveCount ?? existing.moves?.length ?? 0);
+  const updated = {
+    ...existing,
+    ...state,
+    ...overrides,
+    source: 'bot',
+    rulesVersion: existing.rulesVersion || 'openboard-rules-v1',
+    ...(moveCountChanged && !overrides.lastMoveAt ? { lastMoveAt: now } : {}),
+    updatedAt: now,
+    lastActivity: now,
+  };
+  upsertBotSession(updated);
+  return updated;
+}
+function registerBotGameSession(resumeSession = null) {
+  if (onlineMode || onlineSpectating || analysisMode || puzzleMode || tutorialDemoGame) {
+    activeBotSessionId = null;
+    return null;
+  }
+  if (resumeSession) {
+    activeBotSessionId = resumeSession.id;
+    const existing = botGameSessions.find((entry) => entry.id === resumeSession.id) || resumeSession;
+    upsertBotSession({ ...existing, ...captureBotSessionState(), updatedAt: Date.now(), lastActivity: Date.now() });
+    return activeBotSessionId;
+  }
+  const botId = difficultySelect.value;
+  const bot = bots[botId] || { name: 'Computer', difficulty: 'CASUAL', elo: 1200, depth: 1, variety: 4, style: 'casual' };
+  const now = Date.now();
+  const id = newBotSessionId();
+  const record = {
+    id,
+    source: 'bot',
+    status: 'active',
+    opponentId: botId,
+    opponent: bot.name,
+    opponentName: bot.name,
+    opponentDisplayName: bot.name,
+    opponentType: botOpponentType(bot),
+    botPersonality: botPersonalitySnapshot(botId, bot),
+    engineIdentity: botEngineConfig(bot).engine,
+    difficulty: bot.difficulty,
+    engineConfig: botEngineConfig(bot),
+    playerColor,
+    chessType: currentChessType,
+    chessTypeLabel: currentGameTypeLabel(),
+    modeId: chessWarsModeForRules(customRules)?.id || chessWarsModeForChessType(currentChessType)?.id || currentChessType || 'normal-chess',
+    modeName: currentGameModeName(),
+    boardSize: Number(activeBoardSize) || 8,
+    initialFen: activeInitialFen || standardStartingFen,
+    initialPieceIds: structuredClone(activeInitialPieceIds ?? {}),
+    variant: structuredClone(customRules),
+    boardTheme: boardThemeSelect?.value || 'meadow',
+    pieceSkin: pieceSetSelect?.value || 'supplied',
+    timeControl: Number(timeControlSelect?.value) || 0,
+    maxEngineTime: maxEngineTimeSelect?.value || '30000',
+    rulesVersion: 'openboard-rules-v1',
+    createdAt: now,
+    lastMoveAt: now,
+    lastActivity: now,
+    updatedAt: now,
+    ...captureBotSessionState(),
+  };
+  activeBotSessionId = id;
+  upsertBotSession(record);
+  addLocalBotNotification(
+    `bot:${id}:saved`,
+    'bot_game_saved',
+    `Bot game saved against ${bot.name}.`,
+    '/my-games?tab=active',
+    { botGameId: id },
+  );
+  return id;
+}
+function completeActiveBotSession(score, termination) {
+  if (!activeBotSessionId) return;
+  const existing = botGameSessions.find((entry) => entry.id === activeBotSessionId);
+  const botName = existing?.opponentName || botSessionOwnerLabel(existing) || 'Computer';
+  const result = score === 1 ? 'win' : score === 0 ? 'loss' : 'draw';
+  const winner = score === 1 ? 'You' : score === 0 ? botName : 'Draw';
+  persistActiveBotSession({
+    status: 'completed',
+    completedAt: Date.now(),
+    playerResult: result,
+    result,
+    termination: termination || 'draw',
+    winner,
+    finalFen: typeof game?.fen === 'function' ? game.fen() : '',
+  });
+  const completedId = activeBotSessionId;
+  activeBotSessionId = null;
+  const message = result === 'win'
+    ? `You won against ${botName}.`
+    : result === 'loss' ? `You lost against ${botName}.` : `You drew against ${botName}.`;
+  addLocalBotNotification(
+    `bot:${completedId}:completed`,
+    'bot_game_completed',
+    `Match completed. ${message}`,
+    '/my-games?tab=history',
+    { botGameId: completedId },
+  );
+}
+function removeBotActionFromLog(action) {
+  if (!action || replayingBotSession) return;
+  for (let index = botActionLog.length - 1; index >= 0; index -= 1) {
+    const entry = botActionLog[index];
+    const type = entry.type || (entry.shot ? 'shot' : 'move');
+    if (type === (action.type === 'shot' || action.shot ? 'shot' : 'move')
+      && entry.from === action.from && entry.to === action.to) {
+      botActionLog.splice(index, 1);
+      return;
+    }
+  }
+}
+function noteBotAction(action) {
+  if (!action || replayingBotSession || onlineMode || onlineSpectating) return;
+  botActionLog.push(structuredClone(action));
+}
+function noteBotMoveFromResult(move) {
+  if (!move || replayingBotSession || onlineMode || onlineSpectating) return;
+  botActionLog.push({
+    type: 'move',
+    from: move.from,
+    to: move.to,
+    promotion: move.promotion ?? 'q',
+    ...(move.customPromotionId ? { customPromotionId: move.customPromotionId } : {}),
+  });
+}
+function ensureActiveBotSession() {
+  if (onlineMode || onlineSpectating || analysisMode || puzzleMode || tutorialDemoGame || gameResult || activeBotSessionId) return;
+  if (!window.OpenboardGameSessions) return;
+  registerBotGameSession();
+}
+function restoreBotGameSessionState(session) {
+  if (!session) return;
+  const actions = Array.isArray(session.actionLog) ? session.actionLog : [];
+  replayingBotSession = true;
+  try {
+    for (const action of actions) {
+      try {
+        if (action.type === 'shot' || action.shot) {
+          performProjectileShot(action.from, action.to);
+        } else {
+          makeGameMove({
+            from: action.from,
+            to: action.to,
+            promotion: action.promotion ?? 'q',
+            ...(action.customPromotionId ? { customPromotionId: action.customPromotionId } : {}),
+          });
+        }
+      } catch (error) {
+        console.error('Could not replay a saved bot action:', action, error);
+      }
+    }
+  } finally {
+    replayingBotSession = false;
+  }
+  if (session.currentState?.fen) {
+    restoreGameState(session.currentState);
+    restoreStudioMovements();
+  }
+  if (Array.isArray(session.shotLog)) shotLog = structuredClone(session.shotLog);
+  if (Array.isArray(session.positionSnapshots) && session.positionSnapshots.length >= game.history().length + 1) {
+    gamePositionSnapshots = structuredClone(session.positionSnapshots);
+  }
+  if (Array.isArray(session.stateHistory)) gameStateHistory = structuredClone(session.stateHistory);
+  botActionLog = structuredClone(actions);
+  if (session.clock && Number.isFinite(Number(session.clock.w)) && Number.isFinite(Number(session.clock.b))) {
+    clock = { w: Math.max(0, Number(session.clock.w)), b: Math.max(0, Number(session.clock.b)) };
+  }
+  if (session.clockWarningPlayed) {
+    clockWarningPlayed = { w: session.clockWarningPlayed.w === true, b: session.clockWarningPlayed.b === true };
+  }
+  lastClockTick = Date.now();
+  if (session.currentFen && game.fen() !== session.currentFen) {
+    console.warn('Restored bot game position differs from the saved FEN.', session.currentFen, game.fen());
+  }
+}
+function resumeBotGame(session) {
+  if (!session || session.status !== 'active') return;
+  if (!onlineMode && activeBotSessionId === session.id && !gameResult) {
+    closeMyGamesPage();
+    return;
+  }
+  if (!onlineMode && activeBotSessionId && activeBotSessionId !== session.id) persistActiveBotSession();
+  if (onlineMode || onlineSocket) {
+    const oldSocket = onlineSocket;
+    onlineSocket = null;
+    onlineRoomCode = null;
+    currentOnlineGameId = null;
+    onlineReady = false;
+    onlineSpectating = false;
+    try { oldSocket?.close(1000, 'Switching to a bot game.'); } catch { /* ignore */ }
+    setOnlineGameState(false, false, true);
+  }
+  cancelBotTurn();
+  const botId = bots[session.opponentId] ? session.opponentId : 'sage';
+  difficultySelect.value = botId;
+  difficultySelect.dispatchEvent(new Event('change'));
+  if (session.maxEngineTime && [...maxEngineTimeSelect.options].some((option) => option.value === String(session.maxEngineTime))) {
+    maxEngineTimeSelect.value = String(session.maxEngineTime);
+  }
+  if (session.timeControl !== undefined && [...timeControlSelect.options].some((option) => option.value === String(session.timeControl))) {
+    timeControlSelect.value = String(session.timeControl);
+  }
+  if (session.boardTheme && [...boardThemeSelect.options].some((option) => option.value === session.boardTheme)) {
+    boardThemeSelect.value = session.boardTheme;
+    if (typeof applyBoardStyle === 'function') applyBoardStyle(boardThemeSelect.value);
+    document.body.dataset.boardTheme = boardThemeSelect.value;
+  }
+  if (session.pieceSkin && [...pieceSetSelect.options].some((option) => option.value === session.pieceSkin)) {
+    pieceSetSelect.value = session.pieceSkin;
+    document.body.dataset.pieceSet = pieceSetSelect.value;
+    if (typeof updatePieceCollectionSummary === 'function') updatePieceCollectionSummary();
+  }
+  currentChessType = typeof session.chessType === 'string' && session.chessType ? session.chessType : 'custom-chess';
+  customRules = session.variant && typeof session.variant === 'object'
+    ? structuredClone(session.variant)
+    : JSON.parse(JSON.stringify(defaultCustomRules));
+  populateCustomRulesForm();
+  updateCustomRulesSummary();
+  playerColor = session.playerColor === 'b' ? 'b' : 'w';
+  playColorSelect.value = playerColor;
+  flipped = playerColor === 'b';
+  selectedStartingFen = session.initialFen && session.initialFen !== standardStartingFen ? session.initialFen : '';
+  selectedStartingPieceIds = structuredClone(session.initialPieceIds ?? {});
+  savePreferences();
+  resumingBotSession = session;
+  closeMyGamesPage();
+  startNewGame({ resumeSession: session });
+  resumingBotSession = null;
+}
 function saveStoredGameList(key, list) {
   try {
     localStorage.setItem(key, JSON.stringify(list.slice(0, 80)));
@@ -7553,11 +7986,26 @@ function saveStoredGameList(key, list) {
     console.error('Could not save games:', error);
   }
 }
+function activeBotGameCards() {
+  return botGameSessions.filter((session) => session.status === 'active' && session.source === 'bot');
+}
+function completedBotGameCards() {
+  return botGameSessions
+    .filter((session) => session.status === 'completed' && session.source === 'bot')
+    .sort((left, right) => (right.completedAt || right.lastActivity || 0) - (left.completedAt || left.lastActivity || 0));
+}
 function saveReadNotificationKeys() {
   try {
     localStorage.setItem(notificationReadStorageKey, JSON.stringify([...localReadNotificationKeys].slice(-300)));
   } catch (error) {
     console.error('Could not save notification read state:', error);
+  }
+}
+function saveHiddenNotificationKeys() {
+  try {
+    localStorage.setItem(notificationHiddenStorageKey, JSON.stringify([...localHiddenNotificationKeys].slice(-300)));
+  } catch (error) {
+    console.error('Could not save notification hidden state:', error);
   }
 }
 function fenPieceCount(fen) {
@@ -7585,9 +8033,11 @@ function buildChallengeMetadata() {
     pieceCount: fenPieceCount(setup.fen),
     colorPreference: playColorSelect?.value === 'b' ? 'b' : playColorSelect?.value === 'w' ? 'w' : 'random',
     timeControl: Number(timeControlSelect?.value) || 0,
+    ...(currentOnlineGameId ? { gameId: currentOnlineGameId } : {}),
     variant: structuredClone(customRules),
     config: {
       initialFen: setup.fen,
+      initialPieceIds: structuredClone(setup.pieceIds || {}),
       modeName: currentGameModeName(),
       chessTypeLabel: currentGameTypeLabel(),
     },
@@ -7622,9 +8072,12 @@ function challengeModeText(challenge) {
   const clock = meta.timeControl ? ` · ${meta.timeControl >= 60 ? `${Math.round(meta.timeControl / 60)} min` : `${meta.timeControl} sec`}` : ' · No clock';
   return `${chessType} · ${modeName} · ${boardSize}×${boardSize}${pieces}${clock}`;
 }
+function serverNowMs() {
+  return Date.now() + (notificationStore.serverNowOffset || 0);
+}
 function challengeIsExpired(challenge) {
   if (!challenge) return true;
-  if (challenge.expiresAt && new Date(challenge.expiresAt).getTime() < Date.now()) return true;
+  if (challenge.expiresAt && new Date(challenge.expiresAt).getTime() <= serverNowMs()) return true;
   return false;
 }
 function showToast(message, options = {}) {
@@ -7670,64 +8123,116 @@ function hideChallengePopup() {
   activeChallengePopup = null;
   document.querySelector('#challenge-popup').hidden = true;
 }
-function derivedChallengeNotifications() {
-  const list = [];
-  for (const challenge of socialOverview.challengeNotifications || []) {
-    if (challenge.status === 'pending' && challenge.isIncoming) {
-      const key = `challenge:${challenge.id}:received`;
-      list.push({
-        id: key, fallbackKey: key, type: 'challenge_received',
-        senderUsername: challenge.senderUsername,
-        senderCountryCode: challenge.senderCountryCode,
-        senderAvatarData: challenge.senderAvatarData,
-        challengeId: challenge.id, gameId: challenge.gameId,
-        message: `@${challenge.senderUsername} sent you a challenge.`,
-        navTarget: '/my-games?tab=received',
-        read: localReadNotificationKeys.has(key),
-        createdAt: challenge.createdAt,
-      });
-    } else if (challenge.status !== 'pending') {
-      const key = `challenge:${challenge.id}:${challenge.status}`;
-      const actor = challenge.isIncoming ? challenge.senderUsername : challenge.recipientUsername;
-      const message = challenge.status === 'accepted'
-        ? (challenge.isIncoming ? `You accepted @${actor}'s challenge.` : `@${actor} accepted your challenge.`)
-        : challenge.status === 'declined'
-          ? (challenge.isIncoming ? `You declined @${actor}'s challenge.` : `@${actor} declined your challenge.`)
-          : challenge.status === 'cancelled'
-            ? (challenge.isIncoming ? `@${actor} cancelled their challenge.` : `You cancelled your challenge to @${actor}.`)
-            : `Challenge with @${actor} expired.`;
-      list.push({
-        id: key, fallbackKey: key,
-        type: `challenge_${challenge.status}`,
-        senderUsername: challenge.isIncoming ? challenge.senderUsername : challenge.recipientUsername,
-        senderCountryCode: challenge.isIncoming ? challenge.senderCountryCode : challenge.recipientCountryCode,
-        senderAvatarData: challenge.isIncoming ? challenge.senderAvatarData : challenge.recipientAvatarData,
-        challengeId: challenge.id, gameId: challenge.gameId,
-        message,
-        navTarget: '/my-games?tab=sent',
-        read: localReadNotificationKeys.has(key),
-        createdAt: challenge.updatedAt || challenge.createdAt,
-      });
-    }
-  }
-  return list;
-}
-function displayNotifications() {
-  return socialNotifications.length ? socialNotifications : derivedChallengeNotifications();
-}
 function notificationKey(notification) {
   return notification.fallbackKey || notification.id;
 }
-function renderTopbarNotifications() {
-  const list = document.querySelector('#notification-list');
-  const badge = document.querySelector('#notification-bell-badge');
-  if (!list || !badge) return;
-  const notifications = displayNotifications();
-  const unread = notifications.filter((item) => !item.read).length;
-  badge.hidden = unread === 0;
-  badge.textContent = unread > 9 ? '9+' : String(unread);
-  badge.setAttribute('aria-label', `${unread} unread notifications`);
+function challengeForNotification(notification) {
+  return (socialOverview.challengeNotifications || []).find((challenge) => challenge.id === notification.challengeId) || null;
+}
+function notificationIsActive(notification) {
+  if (!notification || typeof notification !== 'object') return false;
+  if (notification.local) return notification.hidden !== true && notification.resolved !== true;
+  if (notification.hidden === true || notification.resolved === true) return false;
+  if (localHiddenNotificationKeys.has(notificationKey(notification))) return false;
+  if (notification.challengeId) {
+    const challenge = challengeForNotification(notification);
+    if (!challenge || challenge.status !== 'pending' || challengeIsExpired(challenge)) return false;
+    if (notification.type === 'challenge_received') {
+      if (!challenge.isIncoming) return false;
+      const userId = authSession?.user?.id;
+      if (userId && challenge.recipientId && challenge.recipientId !== userId) return false;
+    }
+  }
+  return true;
+}
+function displayNotifications() {
+  const local = localBotNotifications.map((entry) => ({
+    ...entry,
+    fallbackKey: entry.id,
+    read: entry.read === true || localReadNotificationKeys.has(entry.id),
+  }));
+  const remote = notificationStore.status === 'ready' && notificationStore.hasSnapshot
+    ? notificationStore.notifications
+    : [];
+  const merged = new Map();
+  for (const notification of [...local, ...remote]) {
+    if (!notificationIsActive(notification)) continue;
+    const key = notificationKey(notification);
+    if (!merged.has(key)) merged.set(key, notification);
+  }
+  return [...merged.values()].sort((left, right) =>
+    new Date(right.createdAt || 0).getTime() - new Date(left.createdAt || 0).getTime());
+}
+function getUnreadNotificationCount() {
+  if (authSession?.access_token && (notificationStore.status === 'loading' || notificationStore.status === 'error')) return 0;
+  return Math.max(0, displayNotifications().filter((notification) => !notification.read).length);
+}
+function updateNotificationBadges() {
+  const count = getUnreadNotificationCount();
+  for (const selector of ['#notification-bell-badge', '[data-social-badge="notifications"]']) {
+    const badge = document.querySelector(selector);
+    if (!badge) continue;
+    badge.hidden = count === 0;
+    badge.textContent = count > 9 ? '9+' : String(count);
+    badge.setAttribute('aria-label', `${count} unread ${count === 1 ? 'notification' : 'notifications'}`);
+  }
+}
+function createNotificationRow(notification) {
+  const row = document.createElement('li');
+  row.className = `social-list-item notification-row${notification.read ? '' : ' unread'}`;
+  row.append(createSocialAvatar(notification.senderUsername || '?', notification.senderAvatarData));
+  const copy = document.createElement('div');
+  copy.className = 'notification-copy';
+  const strong = document.createElement('strong');
+  strong.textContent = notification.message || String(notification.type || 'Notification').replaceAll('_', ' ');
+  const meta = document.createElement('small');
+  meta.textContent = notification.senderUsername ? `@${notification.senderUsername}` : '';
+  const time = document.createElement('time');
+  const date = new Date(notification.createdAt || Date.now());
+  if (!Number.isNaN(date.getTime())) time.dateTime = date.toISOString();
+  time.textContent = Number.isNaN(date.getTime()) ? '' : date.toLocaleString();
+  copy.append(strong, meta, time);
+  row.append(copy);
+  const actions = document.createElement('span');
+  actions.className = 'social-item-actions notification-row-actions';
+  const hideButton = document.createElement('button');
+  hideButton.type = 'button';
+  hideButton.className = 'notification-hide-button';
+  hideButton.textContent = 'Hide';
+  hideButton.addEventListener('click', (event) => {
+    event.stopPropagation();
+    void hideNotification(notification);
+  });
+  actions.append(hideButton);
+  row.append(actions);
+  return row;
+}
+function renderNotificationListInto(list) {
+  if (!list) return;
   list.replaceChildren();
+  if (authSession?.access_token && notificationStore.status === 'loading' && !notificationStore.hasSnapshot) {
+    const loading = document.createElement('li');
+    loading.className = 'social-empty notification-state';
+    loading.textContent = 'Loading notifications…';
+    list.append(loading);
+    return;
+  }
+  if (authSession?.access_token && notificationStore.status === 'error') {
+    const error = document.createElement('li');
+    error.className = 'social-empty notification-state notification-state-error';
+    const message = document.createElement('span');
+    message.textContent = notificationStore.error
+      ? `Notifications are temporarily unavailable. ${notificationStore.error}`
+      : 'Notifications are temporarily unavailable.';
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.textContent = 'Retry';
+    retry.addEventListener('click', () => { void syncNotificationCenter(); });
+    error.append(message, retry);
+    list.append(error);
+    return;
+  }
+  const notifications = displayNotifications();
   if (!notifications.length) {
     const empty = document.createElement('li');
     empty.className = 'social-empty';
@@ -7735,87 +8240,387 @@ function renderTopbarNotifications() {
     list.append(empty);
     return;
   }
-  for (const notification of notifications.slice(0, 40)) {
-    const row = document.createElement('li');
-    row.className = notification.read ? '' : 'unread';
-    row.append(createSocialAvatar(notification.senderUsername || '?', notification.senderAvatarData));
-    const copy = document.createElement('div');
-    copy.className = 'notification-copy';
-    const strong = document.createElement('strong');
-    strong.textContent = notification.message || notification.type.replaceAll('_', ' ');
-    const meta = document.createElement('small');
-    meta.textContent = notification.senderUsername ? `@${notification.senderUsername}` : '';
-    const time = document.createElement('time');
-    const date = new Date(notification.createdAt || Date.now());
-    time.textContent = Number.isNaN(date.getTime()) ? '' : date.toLocaleString();
-    copy.append(strong, meta, time);
-    row.append(copy);
-    if (!notification.read) {
-      const readButton = document.createElement('button');
-      readButton.type = 'button';
-      readButton.className = 'notification-read-button';
-      readButton.textContent = 'Mark read';
-      readButton.addEventListener('click', (event) => {
-        event.stopPropagation();
-        void markNotificationRead(notification);
-      });
-      row.append(readButton);
-    }
-    row.addEventListener('click', () => {
-      void markNotificationRead(notification);
-      if (notification.challengeId) {
-        const target = String(notification.navTarget || '');
-        openMyGamesPage(target.includes('sent') ? 'sent' : target.includes('active') ? 'active' : 'received');
-      } else {
-        openMyGamesPage('history');
-      }
-      document.querySelector('#notification-dropdown').hidden = true;
-    });
-    list.append(row);
-  }
+  for (const notification of notifications) list.append(createNotificationRow(notification));
 }
-async function markNotificationRead(notification) {
+function updateNotificationPanelControls() {
+  const markAll = document.querySelector('#notification-mark-all');
+  if (!markAll) return;
+  const unread = getUnreadNotificationCount();
+  markAll.disabled = unread === 0;
+  markAll.setAttribute('aria-label', unread === 0
+    ? 'No unread notifications to mark read'
+    : `Mark ${unread} ${unread === 1 ? 'notification' : 'notifications'} read`);
+}
+function renderNotificationPanels() {
+  renderNotificationListInto(document.querySelector('#notification-list'));
+  updateNotificationBadges();
+  updateNotificationPanelControls();
+}
+function renderTopbarNotifications() {
+  renderNotificationPanels();
+}
+function renderSocialNotifications() {
+  renderNotificationPanels();
+}
+async function hideNotification(notification) {
   const key = notificationKey(notification);
-  localReadNotificationKeys.add(key);
-  saveReadNotificationKeys();
-  if (socialNotifications.length && !notification.fallbackKey) {
-    notification.read = true;
-    if (authSession?.access_token) {
-      try {
-        await requestSocialApi('/social/notifications/read', 'POST', { notificationIds: [notification.id] });
-      } catch (error) {
-        console.error('Could not mark notification read:', error);
-      }
+  const previousHidden = notification.hidden === true;
+  const previousRead = notification.read === true;
+  if (notification.local) {
+    const local = localBotNotifications.find((entry) => entry.id === notification.id);
+    if (local) {
+      local.hidden = true;
+      local.read = true;
+      saveLocalBotNotifications();
     }
+    notification.hidden = true;
+    notification.read = true;
+    renderNotificationPanels();
+    updateSocialBadges();
+    return;
   }
-  renderTopbarNotifications();
+  localHiddenNotificationKeys.add(key);
+  saveHiddenNotificationKeys();
+  notification.hidden = true;
+  notification.read = true;
+  renderNotificationPanels();
+  updateSocialBadges();
+  if (notification.fallbackKey || !notification.id || !authSession?.access_token) return;
+  try {
+    await requestSocialApi('/social/notifications/hide', 'POST', { notificationIds: [notification.id] });
+  } catch (error) {
+    console.warn('Could not hide notification:', error);
+    localHiddenNotificationKeys.delete(key);
+    saveHiddenNotificationKeys();
+    notification.hidden = previousHidden;
+    notification.read = previousRead;
+    showToast('That notification could not be hidden. Try again.');
+    renderNotificationPanels();
+    updateSocialBadges();
+  }
 }
 async function markAllNotificationsRead() {
-  for (const notification of displayNotifications()) localReadNotificationKeys.add(notificationKey(notification));
+  const remoteIds = [];
+  for (const notification of displayNotifications()) {
+    localReadNotificationKeys.add(notificationKey(notification));
+    if (notification.local) {
+      const local = localBotNotifications.find((entry) => entry.id === notification.id);
+      if (local) local.read = true;
+    } else {
+      if (!notification.fallbackKey) remoteIds.push(notification.id);
+      const stored = notificationStore.notifications.find((entry) => entry.id === notification.id);
+      if (stored) stored.read = true;
+      notification.read = true;
+    }
+  }
   saveReadNotificationKeys();
-  socialNotifications = socialNotifications.map((item) => ({ ...item, read: true }));
-  renderTopbarNotifications();
-  if (authSession?.access_token) {
+  saveLocalBotNotifications();
+  renderNotificationPanels();
+  updateSocialBadges();
+  if (authSession?.access_token && remoteIds.length) {
     try {
-      await requestSocialApi('/social/notifications/read', 'POST', { all: true });
+      await requestSocialApi('/social/notifications/read', 'POST', { notificationIds: [...new Set(remoteIds)] });
     } catch (error) {
-      console.error('Could not mark all notifications read:', error);
+      console.warn('Could not mark notifications read:', error);
     }
   }
 }
 async function refreshNotifications() {
-  if (!authSession?.access_token) {
-    socialNotifications = [];
-    renderTopbarNotifications();
+  return syncNotificationCenter();
+}
+function realtimeWebSocketUrl() {
+  const raw = String(supabaseUrl || '').trim();
+  if (!/^https?:\/\//i.test(raw) || !supabaseAnonKey) return '';
+  return `${raw.replace(/^http/i, 'ws')}/realtime/v1/websocket?apikey=${encodeURIComponent(supabaseAnonKey)}&vsn=1.0.0`;
+}
+function closeNotificationRealtimeSocket() {
+  if (notificationRealtime.heartbeatTimer) clearInterval(notificationRealtime.heartbeatTimer);
+  notificationRealtime.heartbeatTimer = null;
+  const socket = notificationRealtime.socket;
+  notificationRealtime.socket = null;
+  notificationRealtime.generation += 1;
+  if (socket) {
+    try {
+      if (socket.readyState === WebSocket.OPEN && notificationRealtime.userId) {
+        notificationRealtime.ref += 1;
+        socket.send(JSON.stringify({
+          topic: `realtime:openboard-notifications-${notificationRealtime.userId}`,
+          event: 'phx_leave',
+          payload: {},
+          ref: String(notificationRealtime.ref),
+        }));
+      }
+      socket.close();
+    } catch { /* ignore closed sockets */ }
+  }
+}
+function stopNotificationRealtime() {
+  notificationRealtime.generation += 1;
+  if (notificationRealtime.reconnectTimer) clearTimeout(notificationRealtime.reconnectTimer);
+  notificationRealtime.reconnectTimer = null;
+  if (notificationRealtime.reconcileTimer) clearTimeout(notificationRealtime.reconcileTimer);
+  notificationRealtime.reconcileTimer = null;
+  if (notificationRealtime.expiryTimer) clearTimeout(notificationRealtime.expiryTimer);
+  notificationRealtime.expiryTimer = null;
+  closeNotificationRealtimeSocket();
+  notificationRealtime.userId = '';
+  notificationRealtime.ref = 0;
+  notificationRealtime.reconnectAttempt = 0;
+}
+function scheduleNotificationReconnect() {
+  if (!authSession?.access_token || notificationRealtime.reconnectTimer) return;
+  const attempt = notificationRealtime.reconnectAttempt++;
+  const delay = Math.min(30000, 1000 * (2 ** Math.min(attempt, 5)) + Math.floor(Math.random() * 500));
+  notificationRealtime.reconnectTimer = setTimeout(() => {
+    notificationRealtime.reconnectTimer = null;
+    if (!authSession?.access_token) return;
+    closeNotificationRealtimeSocket();
+    connectNotificationRealtime();
+  }, delay);
+}
+function requestNotificationReconcile(delay = 120) {
+  if (!authSession?.access_token) return;
+  if (notificationRealtime.reconcileTimer) clearTimeout(notificationRealtime.reconcileTimer);
+  notificationRealtime.reconcileTimer = setTimeout(() => {
+    notificationRealtime.reconcileTimer = null;
+    if (!authSession?.access_token) return;
+    if (notificationStore.refreshPromise) {
+      notificationStore.reconcileQueued = true;
+      return;
+    }
+    void syncNotificationCenter();
+  }, Math.max(0, delay));
+}
+function connectNotificationRealtime() {
+  const session = authSession;
+  const userId = session?.user?.id;
+  const url = realtimeWebSocketUrl();
+  if (!session?.access_token || !userId || !url) return;
+  closeNotificationRealtimeSocket();
+  notificationRealtime.userId = userId;
+  const generation = notificationRealtime.generation;
+  let socket;
+  try {
+    socket = new WebSocket(url);
+  } catch {
+    scheduleNotificationReconnect();
     return;
   }
-  try {
-    const result = await requestSocialApi('/social/notifications');
-    if (Array.isArray(result)) socialNotifications = result;
-  } catch (error) {
-    console.warn('Persistent notification feed unavailable; using challenge feed instead.', error);
+  notificationRealtime.socket = socket;
+  socket.addEventListener('open', () => {
+    if (generation !== notificationRealtime.generation || socket !== notificationRealtime.socket) return;
+    notificationRealtime.reconnectAttempt = 0;
+    notificationRealtime.ref += 1;
+    try {
+      socket.send(JSON.stringify({
+        topic: `realtime:openboard-notifications-${userId}`,
+        event: 'phx_join',
+        payload: {
+          config: {
+            broadcast: { self: false },
+            presence: { key: '' },
+            postgres_changes: [{
+              event: '*',
+              schema: 'public',
+              table: 'notifications',
+              filter: `recipient_id=eq.${userId}`,
+            }, {
+              event: '*',
+              schema: 'public',
+              table: 'game_challenges',
+            }],
+          },
+          access_token: authSession?.access_token || session.access_token,
+        },
+        ref: String(notificationRealtime.ref),
+      }));
+    } catch { /* reconnect will retry */ }
+    if (notificationRealtime.heartbeatTimer) clearInterval(notificationRealtime.heartbeatTimer);
+    notificationRealtime.heartbeatTimer = setInterval(() => {
+      if (socket.readyState !== WebSocket.OPEN) return;
+      notificationRealtime.ref += 1;
+      try {
+        socket.send(JSON.stringify({
+          topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(notificationRealtime.ref),
+        }));
+      } catch { /* reconnect will retry */ }
+    }, 25000);
+    requestNotificationReconcile(0);
+  });
+  socket.addEventListener('message', (event) => {
+    if (generation !== notificationRealtime.generation || socket !== notificationRealtime.socket) return;
+    let message;
+    try { message = JSON.parse(event.data); } catch { return; }
+    if (message.event === 'postgres_changes') {
+      requestNotificationReconcile(80);
+    } else if ((message.event === 'phx_reply' && message.payload?.status === 'error')
+      || message.event === 'phx_error' || message.event === 'phx_close') {
+      scheduleNotificationReconnect();
+    }
+  });
+  const handleDisconnect = () => {
+    if (generation !== notificationRealtime.generation || socket !== notificationRealtime.socket) return;
+    if (notificationRealtime.heartbeatTimer) clearInterval(notificationRealtime.heartbeatTimer);
+    notificationRealtime.heartbeatTimer = null;
+    scheduleNotificationReconnect();
+  };
+  socket.addEventListener('close', handleDisconnect);
+  socket.addEventListener('error', () => { try { socket.close(); } catch { /* ignore */ } });
+}
+function ensureNotificationRealtime() {
+  const userId = authSession?.user?.id;
+  if (!authSession?.access_token || !userId || !realtimeWebSocketUrl()) return;
+  const socket = notificationRealtime.socket;
+  if (notificationRealtime.userId === userId && socket
+    && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) return;
+  if (notificationRealtime.reconnectTimer) {
+    clearTimeout(notificationRealtime.reconnectTimer);
+    notificationRealtime.reconnectTimer = null;
   }
-  renderTopbarNotifications();
+  connectNotificationRealtime();
+}
+function scheduleChallengeExpiryWatch() {
+  if (notificationRealtime.expiryTimer) clearTimeout(notificationRealtime.expiryTimer);
+  notificationRealtime.expiryTimer = null;
+  const expirations = (socialOverview.challengeNotifications || [])
+    .filter((challenge) => challenge.status === 'pending' && challenge.expiresAt)
+    .map((challenge) => new Date(challenge.expiresAt).getTime())
+    .filter((time) => Number.isFinite(time));
+  if (!expirations.length) return;
+  const delay = Math.max(1000, Math.min(Math.min(...expirations) - serverNowMs() + 500, 24 * 60 * 60 * 1000));
+  notificationRealtime.expiryTimer = setTimeout(() => {
+    notificationRealtime.expiryTimer = null;
+    requestNotificationReconcile(0);
+  }, delay);
+}
+function normalizeSocialOverview(overview) {
+  const source = overview && typeof overview === 'object' ? overview : {};
+  return {
+    friends: Array.isArray(source.friends) ? source.friends : [],
+    incomingRequests: Array.isArray(source.incomingRequests) ? source.incomingRequests : [],
+    outgoingRequests: Array.isArray(source.outgoingRequests) ? source.outgoingRequests : [],
+    challengeNotifications: Array.isArray(source.challengeNotifications) ? source.challengeNotifications : [],
+    blockedUsers: Array.isArray(source.blockedUsers) ? source.blockedUsers : [],
+    blockedBy: Array.isArray(source.blockedBy) ? source.blockedBy : [],
+  };
+}
+async function syncNotificationCenter() {
+  if (!authSession?.access_token) {
+    stopNotificationRealtime();
+    notificationStore.status = 'signed_out';
+    notificationStore.error = '';
+    notificationStore.notifications = [];
+    notificationStore.hasSnapshot = false;
+    notificationStore.serverNowOffset = 0;
+    myGamesChallengeError = '';
+    renderNotificationPanels();
+    updateSocialBadges();
+    updateChallengeBadge();
+    return false;
+  }
+  if (notificationStore.refreshPromise) {
+    return notificationStore.refreshPromise;
+  }
+  const userId = authSession.user?.id || 'session';
+  notificationStore.refreshPromise = (async () => {
+    const showLoading = !notificationStore.hasSnapshot;
+    if (showLoading) {
+      notificationStore.status = 'loading';
+      notificationStore.error = '';
+      renderNotificationPanels();
+    }
+    try {
+      const snapshot = await requestSocialApi('/social/notifications/sync');
+      if (!authSession?.access_token || (authSession.user?.id || 'session') !== userId) return false;
+      if (!snapshot || typeof snapshot !== 'object' || !snapshot.overview || !Array.isArray(snapshot.notifications)) {
+        throw new Error('The notification service returned an invalid response.');
+      }
+      const serverNow = new Date(snapshot.serverNow || '').getTime();
+      if (Number.isFinite(serverNow)) notificationStore.serverNowOffset = serverNow - Date.now();
+      const previousOverview = socialOverview;
+      const nextOverview = normalizeSocialOverview(snapshot.overview);
+      const seenKeys = new Set();
+      notificationStore.notifications = snapshot.notifications
+        .filter((notification) => notification && typeof notification === 'object')
+        .filter((notification) => {
+          if (notification.hidden === true || notification.resolved === true) return false;
+          if (notification.type === 'challenge_received' && !notification.challengeId) return false;
+          if (notification.challengeId) {
+            const challenge = nextOverview.challengeNotifications.find((entry) => entry.id === notification.challengeId);
+            if (!challenge || challenge.status !== 'pending' || challengeIsExpired(challenge)) return false;
+            if (notification.type === 'challenge_received') {
+              if (!challenge.isIncoming) return false;
+              const currentUserId = authSession?.user?.id;
+              if (currentUserId && challenge.recipientId && challenge.recipientId !== currentUserId) return false;
+            }
+          }
+          const key = notificationKey(notification);
+          if (seenKeys.has(key)) return false;
+          seenKeys.add(key);
+          return true;
+        });
+      socialOverview = nextOverview;
+      notificationStore.hasSnapshot = true;
+      notificationStore.status = 'ready';
+      notificationStore.error = '';
+      notificationStore.revision += 1;
+      myGamesChallengeError = '';
+      const previousChallenges = new Map((previousOverview.challengeNotifications || []).map((entry) => [entry.id, entry]));
+      const acceptedTransition = (socialOverview.challengeNotifications || []).some((challenge) => (
+        challenge.status === 'accepted' && previousChallenges.get(challenge.id)?.status === 'pending'
+      ));
+      handleChallengeTransitions(previousOverview, socialOverview);
+      if (acceptedTransition) {
+        void refreshServerOnlineGames().then(() => {
+          updateMyGamesBadge();
+          if (!document.querySelector('#my-games-page')?.hidden) renderMyGamesPage();
+        });
+      }
+      if (activeChallengePopup) {
+        const popupChallenge = (socialOverview.challengeNotifications || [])
+          .find((challenge) => challenge.id === activeChallengePopup.id);
+        if (!popupChallenge || popupChallenge.status !== 'pending' || challengeIsExpired(popupChallenge)) {
+          hideChallengePopup();
+        }
+      }
+      socialOverviewLoaded = true;
+      renderSocialFriends();
+      renderSocialRequests();
+      renderSocialConversations();
+      renderNotificationPanels();
+      updateSocialBadges();
+      updateMyGamesBadge();
+      updateChallengeBadge();
+      if (!document.querySelector('#my-games-page')?.hidden) renderMyGamesPage();
+      if (!document.querySelector('#challenges-page')?.hidden) renderChallengesPage();
+      scheduleChallengeExpiryWatch();
+      ensureNotificationRealtime();
+      return true;
+    } catch (error) {
+      if (!authSession?.access_token) return false;
+      console.warn('Could not synchronize notifications:', error);
+      notificationStore.status = 'error';
+      notificationStore.error = error?.message || 'Notifications are temporarily unavailable.';
+      notificationStore.notifications = [];
+      myGamesChallengeError = notificationStore.error;
+      socialOverview = { ...socialOverview, challengeNotifications: [] };
+      hideChallengePopup();
+      renderNotificationPanels();
+      updateSocialBadges();
+      updateMyGamesBadge();
+      updateChallengeBadge();
+      if (!document.querySelector('#my-games-page')?.hidden) renderMyGamesPage();
+      if (!document.querySelector('#challenges-page')?.hidden) renderChallengesPage();
+      return false;
+    } finally {
+      notificationStore.refreshPromise = null;
+      if (notificationStore.reconcileQueued) {
+        notificationStore.reconcileQueued = false;
+        requestNotificationReconcile(50);
+      }
+    }
+  })();
+  return notificationStore.refreshPromise;
 }
 function handleChallengeTransitions(previousOverview, nextOverview) {
   const previous = new Map((previousOverview.challengeNotifications || []).map((item) => [item.id, item]));
@@ -7825,7 +8630,7 @@ function handleChallengeTransitions(previousOverview, nextOverview) {
     if (challenge.isIncoming && challenge.status === 'pending' && (!old || old.status === 'pending' && old.id !== challenge.id)) {
       if (socialOverviewLoaded && !old) {
         showChallengePopup(challenge);
-        showToast(`New challenge from @${challenge.senderUsername}.`, { actionLabel: 'View', action: () => openMyGamesPage('received') });
+        showToast(`New challenge from @${challenge.senderUsername}.`, { actionLabel: 'View', action: () => openChallengesPage('received') });
       }
     }
     if (old && old.status === 'pending' && challenge.status !== 'pending' && !localReadNotificationKeys.has(key)) {
@@ -7838,28 +8643,7 @@ function handleChallengeTransitions(previousOverview, nextOverview) {
 }
 
 async function refreshSocialOverview() {
-  if (!authSession?.access_token) return;
-  const overview = await requestSocialApi('/social/overview');
-  const previousOverview = socialOverview;
-  socialOverview = {
-    friends: Array.isArray(overview.friends) ? overview.friends : [],
-    incomingRequests: Array.isArray(overview.incomingRequests) ? overview.incomingRequests : [],
-    outgoingRequests: Array.isArray(overview.outgoingRequests) ? overview.outgoingRequests : [],
-    challengeNotifications: Array.isArray(overview.challengeNotifications) ? overview.challengeNotifications : [],
-    blockedUsers: Array.isArray(overview.blockedUsers) ? overview.blockedUsers : [],
-    blockedBy: Array.isArray(overview.blockedBy) ? overview.blockedBy : [],
-  };
-  handleChallengeTransitions(previousOverview, socialOverview);
-  socialOverviewLoaded = true;
-  updateSocialBadges();
-  updateMyGamesBadge();
-  renderSocialFriends();
-  renderSocialRequests();
-  renderSocialConversations();
-  renderSocialNotifications();
-  renderTopbarNotifications();
-  if (!document.querySelector('#my-games-page')?.hidden) renderMyGamesPage();
-  void refreshNotifications();
+  return syncNotificationCenter();
 }
 
 function activeGameKey(record) {
@@ -7944,36 +8728,18 @@ function persistCurrentOnlineGame(overrides = {}) {
   const record = currentOnlineGameRecord(overrides);
   if (!record) return null;
   persistGameRecord(record, record.status !== 'active');
-  void saveOnlineGameToServer(record);
   return record;
 }
-async function saveOnlineGameToServer(record) {
-  if (!authSession?.access_token || !record?.id || !/^[0-9a-f-]{36}$/i.test(record.id)) return;
-  if (!record.whiteId) return;
-  try {
-    await requestSocialApi('/social/games', 'POST', {
-      game: {
-        id: record.id, roomCode: record.roomCode,
-        whiteId: record.whiteId, blackId: record.blackId || null,
-        status: record.status, variant: record.variant,
-        initialFen: record.initialFen, initialPieceIds: record.initialPieceIds,
-        currentFen: record.currentFen, moves: record.moves,
-        turn: record.turn, clocks: record.clocks,
-        metadata: { chessType: record.chessType, modeId: record.modeId, modeName: record.modeName, boardSize: record.boardSize, timeControl: record.timeControl },
-        result: record.result || null, termination: record.termination || null,
-        winnerId: record.winner || null,
-      },
-    });
-  } catch (error) {
-    console.warn('Could not persist online game to the account:', error);
-  }
-}
 async function refreshServerOnlineGames() {
-  if (!authSession?.access_token) { serverOnlineGames = []; return; }
+  if (!authSession?.access_token) { serverOnlineGames = []; serverOnlineGamesSyncError = ''; return; }
   try {
     const result = await requestSocialApi('/social/games');
-    if (Array.isArray(result)) serverOnlineGames = result;
+    if (Array.isArray(result)) {
+      serverOnlineGames = result;
+      serverOnlineGamesSyncError = '';
+    }
   } catch (error) {
+    serverOnlineGamesSyncError = 'Offline or the game service is unavailable. Showing the last saved games on this device; reconnect to reconcile with the server.';
     console.warn('Saved online games unavailable; using local game records.', error);
   }
 }
@@ -7981,31 +8747,50 @@ function activeGameCards() {
   const map = new Map();
   for (const record of activeOnlineGames) {
     if (record.status !== 'active') continue;
-    map.set(record.id || record.gameId || record.roomCode, { ...record });
+    map.set(record.id || record.gameId || record.roomCode, { ...record, source: 'online' });
   }
   for (const record of serverOnlineGames) {
     if (record.status !== 'active') continue;
+    for (const [key, entry] of [...map]) {
+      if (record.roomCode && entry.roomCode === record.roomCode && key !== record.id) map.delete(key);
+    }
     const key = record.id;
     const existing = map.get(key) || {};
-    const myColor = record.whiteId === authSession?.user?.id ? 'w' : 'b';
+    const myColor = record.whiteId === authSession?.user?.id ? 'w'
+      : record.blackId === authSession?.user?.id ? 'b'
+        : (existing.myColor || 'w');
+    const metadata = record.metadata && typeof record.metadata === 'object' ? record.metadata : {};
+    const moves = Array.isArray(record.moves) ? record.moves : (existing.moves || []);
     map.set(key, {
       ...existing,
+      source: 'online',
       id: record.id,
       gameId: record.id,
       roomCode: record.roomCode || existing.roomCode,
       whiteId: record.whiteId, blackId: record.blackId,
       whiteUsername: record.whiteUsername, blackUsername: record.blackUsername,
-      opponent: myColor === 'w' ? record.blackUsername : record.whiteUsername,
-      myColor: existing.myColor || myColor,
-      chessTypeLabel: record.metadata?.chessType || existing.chessTypeLabel || 'Online chess',
-      modeName: record.metadata?.modeName || existing.modeName || 'Standard',
-      boardSize: Number(record.variant?.boardSize || record.metadata?.boardSize || existing.boardSize) || 8,
-      timeControl: Number(record.metadata?.timeControl ?? existing.timeControl) || 0,
+      opponent: myColor === 'w'
+        ? (record.blackUsername || existing.opponent || 'Waiting for an opponent')
+        : (record.whiteUsername || existing.opponent || 'Opponent'),
+      myColor,
+      chessType: metadata.chessType || existing.chessType || 'normal-chess',
+      chessTypeLabel: metadata.chessTypeLabel || metadata.chessType || existing.chessTypeLabel || 'Online chess',
+      modeId: metadata.modeId || existing.modeId || '',
+      modeName: metadata.modeName || existing.modeName || 'Standard',
+      boardSize: Number(record.variant?.boardSize || metadata.boardSize || existing.boardSize) || 8,
+      timeControl: Number(metadata.timeControl ?? existing.timeControl) || 0,
       pieceCount: fenPieceCount(record.initialFen || record.currentFen) || existing.pieceCount || 32,
-      turn: record.turn || existing.turn || 'w',
+      variant: record.variant || existing.variant,
+      initialFen: record.initialFen || existing.initialFen,
+      initialPieceIds: record.initialPieceIds || existing.initialPieceIds,
       currentFen: record.currentFen || existing.currentFen,
-      moves: record.moves || existing.moves || [],
-      lastActivity: new Date(record.updatedAt || existing.lastActivity || Date.now()).getTime(),
+      moves,
+      turn: record.turn || existing.turn || 'w',
+      clocks: record.clocks || existing.clocks || {},
+      lastMove: existing.lastMove && existing.updatedAt === record.updatedAt
+        ? existing.lastMove
+        : (moves.length ? (moves.at(-1)?.san || 'Played') : 'None yet'),
+      lastActivity: new Date(record.updatedAt || record.lastMoveAt || existing.lastActivity || Date.now()).getTime(),
       createdAt: new Date(record.createdAt || existing.createdAt || Date.now()).getTime(),
       status: 'active',
     });
@@ -8014,23 +8799,29 @@ function activeGameCards() {
 }
 function completedGameCards() {
   const map = new Map();
-  for (const record of completedOnlineGames) map.set(record.id || record.gameId || record.roomCode, { ...record });
+  for (const record of completedOnlineGames) map.set(record.id || record.gameId || record.roomCode, { ...record, source: 'online' });
   for (const record of serverOnlineGames) {
     if (record.status === 'active') continue;
+    const metadata = record.metadata && typeof record.metadata === 'object' ? record.metadata : {};
     map.set(record.id, {
       id: record.id, gameId: record.id, roomCode: record.roomCode,
+      source: 'online',
       opponent: record.whiteId === authSession?.user?.id ? record.blackUsername : record.whiteUsername,
       myColor: record.whiteId === authSession?.user?.id ? 'w' : 'b',
-      chessTypeLabel: record.metadata?.chessType || 'Online chess',
-      modeName: record.metadata?.modeName || 'Standard',
-      boardSize: Number(record.variant?.boardSize || record.metadata?.boardSize) || 8,
+      chessType: metadata.chessType || 'normal-chess',
+      chessTypeLabel: metadata.chessTypeLabel || metadata.chessType || 'Online chess',
+      modeName: metadata.modeName || 'Standard',
+      boardSize: Number(record.variant?.boardSize || metadata.boardSize) || 8,
+      pgn: metadata.pgn || record.pgn || '',
       result: record.result || record.status,
       termination: record.termination || '',
       moveCount: Array.isArray(record.moves) ? record.moves.length : 0,
       currentFen: record.currentFen,
       initialFen: record.initialFen,
+      initialPieceIds: record.initialPieceIds,
       variant: record.variant,
       lastActivity: new Date(record.completedAt || record.updatedAt || Date.now()).getTime(),
+      completedAt: new Date(record.completedAt || record.updatedAt || Date.now()).getTime(),
     });
   }
   return [...map.values()].sort((a, b) => (b.completedAt || b.lastActivity || 0) - (a.completedAt || a.lastActivity || 0));
@@ -8088,76 +8879,67 @@ function createGameActionButton(label, primary, handler, disabled = false) {
   button.addEventListener('click', handler);
   return button;
 }
-function renderMyGamesPage() {
-  const list = document.querySelector('#my-games-list');
-  const status = document.querySelector('#my-games-status');
+function myGamesEmptyState(text) {
+  const paragraph = document.createElement('p');
+  paragraph.className = 'my-game-empty';
+  paragraph.textContent = text;
+  return paragraph;
+}
+function botGameMetaText(record) {
+  const name = botSessionOwnerLabel(record);
+  const opponentType = record.opponentType === 'cat-bot' ? 'Cat opponent' : record.opponentType === 'engine' ? 'Unrestricted engine' : 'Computer';
+  const moveCount = record.moveCount ?? record.moves?.length ?? 0;
+  const clockLabel = record.timeControl ? `${record.timeControl >= 60 ? `${Math.round(record.timeControl / 60)} min` : `${record.timeControl} sec`}` : 'None';
+  return [
+    `VS Bot · ${opponentType} · ${record.chessTypeLabel || 'Chess'} · ${record.modeName || 'Standard'} · ${record.boardSize || 8}×${record.boardSize || 8}`,
+    `${name} · ${record.difficulty || 'CASUAL'} · You play ${record.playerColor === 'b' ? 'Black' : 'White'}`,
+    `Clock: ${clockLabel} · ${moveCount} moves`,
+    `Last activity: ${gameCardTime(record.lastActivity || record.createdAt)}`,
+  ];
+}
+function reviewCompletedBotGame(record) {
+  const title = `${botSessionOwnerLabel(record)} · ${record.termination || record.playerResult || 'Completed'}`;
+  openHistoryReplay({
+    pgn: record.pgn || '',
+    variant: record.variant,
+    moves: record.moves,
+    positionSnapshots: record.positionSnapshots,
+    initialFen: record.initialFen,
+    createdAt: record.completedAt || record.lastActivity,
+  }, title);
+}
+function pendingChallengeLists() {
+  const challenges = socialOverview.challengeNotifications || [];
+  return {
+    incoming: challenges.filter((item) => item.isIncoming && item.status === 'pending' && !challengeIsExpired(item)),
+    outgoing: challenges.filter((item) => !item.isIncoming && item.status === 'pending' && !challengeIsExpired(item)),
+  };
+}
+function renderChallengesPage() {
+  const list = document.querySelector('#challenges-list');
   if (!list) return;
-  const incoming = (socialOverview.challengeNotifications || []).filter((item) => item.isIncoming && item.status === 'pending' && !challengeIsExpired(item));
-  const outgoing = (socialOverview.challengeNotifications || []).filter((item) => !item.isIncoming && item.status === 'pending' && !challengeIsExpired(item));
-  const active = activeGameCards();
-  const history = completedGameCards();
-  for (const [tab, count] of [['active', active.length], ['received', incoming.length], ['sent', outgoing.length], ['history', history.length]]) {
-    const countElement = document.querySelector(`#my-games-count-${tab}`);
+  const { incoming, outgoing } = pendingChallengeLists();
+  const status = document.querySelector('#challenges-status');
+  for (const [tab, count] of [['received', incoming.length], ['sent', outgoing.length]]) {
+    const countElement = document.querySelector(`#challenges-count-${tab}`);
     if (countElement) countElement.textContent = String(count);
-    const tabButton = document.querySelector(`[data-my-games-tab="${tab}"]`);
+    const tabButton = document.querySelector(`[data-challenges-tab="${tab}"]`);
     if (tabButton) {
-      const isActive = myGamesTab === tab;
+      const isActive = challengesTab === tab;
       tabButton.classList.toggle('active', isActive);
       tabButton.setAttribute('aria-selected', String(isActive));
     }
   }
-  list.replaceChildren();
-  if (!authSession?.access_token && !active.length) {
-    const empty = document.createElement('p');
-    empty.className = 'my-game-empty';
-    empty.textContent = 'Sign in to load challenges, active online games, and match history.';
-    list.append(empty);
-    if (status) status.textContent = '';
-    return;
+  if (status) {
+    status.textContent = myGamesChallengeError
+      ? `Challenges could not be synced. ${myGamesChallengeError}`
+      : authSession?.access_token
+        ? 'Pending challenges update automatically. Accept or deny received challenges here.'
+        : 'Sign in to load received and sent challenges.';
   }
-  if (status) status.textContent = 'Signed in as this account. Challenges and active games update automatically.';
-  if (myGamesTab === 'active') {
-    if (!active.length) list.append((() => { const p = document.createElement('p'); p.className = 'my-game-empty'; p.textContent = 'No active games. Create a private room and challenge a player, or accept a received challenge.'; return p; })());
-    for (const record of active) {
-      const myColor = record.myColor || 'w';
-      const turn = record.turn || 'w';
-      const isTurn = turn === myColor;
-      const opponent = record.opponent || 'Waiting for an opponent';
-      const current = onlineMode && onlineRoomCode === record.roomCode;
-      list.append(createMyGameCard({
-        title: `@${String(opponent).replace(/^@/, '')}`,
-        avatarData: record.opponentAvatar,
-        status: current ? 'Open now' : isTurn ? 'Your Turn' : 'Waiting',
-        statusWaiting: !isTurn && !current,
-        meta: [
-          `${record.chessTypeLabel || 'Online chess'} · ${record.modeName || 'Standard'} · ${record.boardSize || 8}×${record.boardSize || 8}`,
-          `${record.pieceCount || 32} pieces`,
-          `Clock: ${record.timeControl ? `${record.timeControl >= 60 ? `${Math.round(record.timeControl / 60)} min` : `${record.timeControl} sec`}` : 'None'}`,
-          `Turn: ${isTurn ? 'You' : 'Opponent'}`,
-          `Last move: ${record.lastMove || (record.moves?.length ? record.moves.at(-1).san || 'Played' : 'None yet')}`,
-          `Last activity: ${gameCardTime(record.lastActivity)}`,
-          `Room ${record.roomCode}`,
-        ],
-        actions: [createGameActionButton(current ? 'Return to board' : 'Resume Game', true, () => resumeOnlineGame(record))],
-      }));
-    }
-  } else if (myGamesTab === 'received') {
-    if (!incoming.length) list.append((() => { const p = document.createElement('p'); p.className = 'my-game-empty'; p.textContent = 'No received challenges waiting for a response.'; return p; })());
-    for (const challenge of incoming) {
-      const meta = challengeMetadataFor(challenge);
-      list.append(createMyGameCard({
-        title: `@${challenge.senderUsername}`,
-        avatarData: challenge.senderAvatarData,
-        status: 'Pending',
-        meta: [challengeModeText(challenge), `Preferred color: ${meta.colorPreference === 'w' ? 'White' : meta.colorPreference === 'b' ? 'Black' : 'Random'}`, `Sent ${gameCardTime(new Date(challenge.createdAt).getTime())}`, challenge.challengeType === 'scheduled' ? 'Scheduled challenge' : challenge.challengeType === 'rematch' ? 'Rematch request' : 'Play now'],
-        actions: [
-          createGameActionButton('Accept', true, () => acceptChallengeFromMyGames(challenge)),
-          createGameActionButton('Deny', false, () => denyChallengeFromMyGames(challenge)),
-        ],
-      }));
-    }
-  } else if (myGamesTab === 'sent') {
-    if (!outgoing.length) list.append((() => { const p = document.createElement('p'); p.className = 'my-game-empty'; p.textContent = 'No pending sent challenges.'; return p; })());
+  list.replaceChildren();
+  if (challengesTab === 'sent') {
+    if (!outgoing.length) list.append(myGamesEmptyState(authSession?.access_token ? 'No pending sent challenges.' : 'Sign in to load sent challenges.'));
     for (const challenge of outgoing) {
       const meta = challengeMetadataFor(challenge);
       list.append(createMyGameCard({
@@ -8168,9 +8950,151 @@ function renderMyGamesPage() {
         actions: [createGameActionButton('Cancel Challenge', false, () => cancelSentChallenge(challenge))],
       }));
     }
+    return;
+  }
+  if (!incoming.length) list.append(myGamesEmptyState(authSession?.access_token ? 'No received challenges waiting for a response.' : 'Sign in to load received challenges.'));
+  for (const challenge of incoming) {
+    const meta = challengeMetadataFor(challenge);
+    list.append(createMyGameCard({
+      title: `@${challenge.senderUsername}`,
+      avatarData: challenge.senderAvatarData,
+      status: 'Pending',
+      meta: [challengeModeText(challenge), `Preferred color: ${meta.colorPreference === 'w' ? 'White' : meta.colorPreference === 'b' ? 'Black' : 'Random'}`, `Sent ${gameCardTime(new Date(challenge.createdAt).getTime())}`, challenge.challengeType === 'scheduled' ? 'Scheduled challenge' : challenge.challengeType === 'rematch' ? 'Rematch request' : 'Play now'],
+      actions: [
+        createGameActionButton('Accept', true, () => acceptChallengeFromMyGames(challenge)),
+        createGameActionButton('Deny', false, () => denyChallengeFromMyGames(challenge)),
+      ],
+    }));
+  }
+}
+function renderMyGamesPage() {
+  const list = document.querySelector('#my-games-list');
+  const status = document.querySelector('#my-games-status');
+  if (!list) return;
+  const onlineActive = activeGameCards();
+  const botActive = activeBotGameCards();
+  const onlineHistory = completedGameCards();
+  const botHistory = completedBotGameCards();
+  const activeTotal = onlineActive.length + botActive.length;
+  const historyTotal = onlineHistory.length + botHistory.length;
+  for (const [tab, count] of [['active', activeTotal], ['history', historyTotal]]) {
+    const countElement = document.querySelector(`#my-games-count-${tab}`);
+    if (countElement) countElement.textContent = String(count);
+    const tabButton = document.querySelector(`[data-my-games-tab="${tab}"]`);
+    if (tabButton) {
+      const isActive = myGamesTab === tab;
+      tabButton.classList.toggle('active', isActive);
+      tabButton.setAttribute('aria-selected', String(isActive));
+    }
+  }
+  const filterWrap = document.querySelector('#my-games-filters');
+  if (filterWrap) filterWrap.hidden = !['active', 'history'].includes(myGamesTab);
+  const filterCounts = myGamesTab === 'history'
+    ? { all: historyTotal, online: onlineHistory.length, bot: botHistory.length }
+    : { all: activeTotal, online: onlineActive.length, bot: botActive.length };
+  for (const [filter, count] of Object.entries(filterCounts)) {
+    const countElement = document.querySelector(`#my-games-filter-count-${filter}`);
+    if (countElement) countElement.textContent = String(count);
+    const filterButton = document.querySelector(`[data-my-games-filter="${filter}"]`);
+    if (filterButton) {
+      const selected = myGamesFilter === filter;
+      filterButton.classList.toggle('active', selected);
+      filterButton.setAttribute('aria-pressed', String(selected));
+    }
+  }
+  list.replaceChildren();
+  const filter = ['all', 'online', 'bot'].includes(myGamesFilter) ? myGamesFilter : 'all';
+  if (status) {
+    status.textContent = serverOnlineGamesSyncError
+      || (myGamesChallengeError
+        ? `Some account features could not be synced. ${myGamesChallengeError}`
+        : authSession?.access_token
+          ? 'Signed in as this account. Online games update automatically. Bot games are saved on this device. Challenges are on the Challenges page.'
+          : 'Bot games are saved on this device. Sign in to load online games. Challenges are on the Challenges page.');
+  }
+  if (myGamesTab === 'active') {
+    const visible = [
+      ...(filter === 'bot' ? [] : onlineActive.map((record) => ({ kind: 'online', record }))),
+      ...(filter === 'online' ? [] : botActive.map((record) => ({ kind: 'bot', record }))),
+    ].sort((left, right) => (right.record.lastActivity || right.record.createdAt || 0) - (left.record.lastActivity || left.record.createdAt || 0));
+    if (!visible.length) {
+      const emptyText = filter === 'bot'
+        ? 'No games against bots yet.'
+        : filter === 'online'
+          ? (authSession?.access_token ? 'No active online games yet.' : 'Sign in to load active online games.')
+          : 'No active games yet. Start a match against a computer opponent or challenge someone online.';
+      list.append(myGamesEmptyState(emptyText));
+    }
+    for (const { kind, record } of visible) {
+      if (kind === 'bot') {
+        const isTurn = (record.turn || 'w') === (record.playerColor || 'w');
+        const current = activeBotSessionId === record.id && !onlineMode && !gameResult;
+        list.append(createMyGameCard({
+          title: `${botSessionOwnerLabel(record)}`,
+          avatarData: record.botPersonality?.portrait || '',
+          status: current ? (isTurn ? 'Your Turn' : 'Open now') : isTurn ? 'Your Turn' : 'Bot Turn',
+          statusWaiting: !isTurn && !current,
+          meta: botGameMetaText(record),
+          actions: [createGameActionButton(current ? 'Return to board' : 'Resume Game', true, () => resumeBotGame(record))],
+        }));
+        continue;
+      }
+      const myColor = record.myColor || 'w';
+      const turn = record.turn || 'w';
+      const isTurn = turn === myColor;
+      const opponent = record.opponent || 'Waiting for an opponent';
+      const current = onlineMode && (onlineRoomCode === record.roomCode
+        || (record.gameId && currentOnlineGameId === record.gameId));
+      list.append(createMyGameCard({
+        title: `@${String(opponent).replace(/^@/, '')}`,
+        avatarData: record.opponentAvatar,
+        status: current ? 'Open now' : isTurn ? 'Your Turn' : 'Waiting',
+        statusWaiting: !isTurn && !current,
+        meta: [
+          `Online · ${record.chessTypeLabel || 'Online chess'} · ${record.modeName || 'Standard'} · ${record.boardSize || 8}×${record.boardSize || 8}`,
+          `${record.pieceCount || 32} pieces`,
+          `Clock: ${record.timeControl ? `${record.timeControl >= 60 ? `${Math.round(record.timeControl / 60)} min` : `${record.timeControl} sec`}` : 'None'}`,
+          `Turn: ${isTurn ? 'You' : 'Opponent'}`,
+          `Last move: ${record.lastMove || (record.moves?.length ? record.moves.at(-1).san || 'Played' : 'None yet')}`,
+          `Last activity: ${gameCardTime(record.lastActivity)}`,
+          `Room ${record.roomCode}`,
+        ],
+        actions: [createGameActionButton(current ? 'Return to board' : 'Resume Game', true, () => resumeOnlineGame(record))],
+      }));
+    }
   } else {
-    if (!history.length) list.append((() => { const p = document.createElement('p'); p.className = 'my-game-empty'; p.textContent = 'No completed online games yet.'; return p; })());
-    for (const record of history) {
+    const visible = [
+      ...(filter === 'bot' ? [] : onlineHistory.map((record) => ({ kind: 'online', record }))),
+      ...(filter === 'online' ? [] : botHistory.map((record) => ({ kind: 'bot', record }))),
+    ].sort((left, right) => (right.record.completedAt || right.record.lastActivity || 0) - (left.record.completedAt || left.record.lastActivity || 0));
+    if (!visible.length) {
+      const emptyText = filter === 'bot'
+        ? 'No games against bots yet.'
+        : filter === 'online'
+          ? (authSession?.access_token ? 'No completed online games yet.' : 'Sign in to load completed online games.')
+          : 'No completed games yet.';
+      list.append(myGamesEmptyState(emptyText));
+    }
+    for (const { kind, record } of visible) {
+      if (kind === 'bot') {
+        const resultText = record.playerResult === 'win' ? 'Won' : record.playerResult === 'loss' ? 'Lost' : 'Draw';
+        const actions = [];
+        if (record.pgn || record.moves?.length) actions.push(createGameActionButton('Review Game', false, () => reviewCompletedBotGame(record)));
+        list.append(createMyGameCard({
+          title: `${botSessionOwnerLabel(record)}`,
+          avatarData: record.botPersonality?.portrait || '',
+          status: resultText,
+          statusWaiting: record.playerResult !== 'win',
+          meta: [
+            `VS Bot · ${record.chessTypeLabel || 'Chess'} · ${record.modeName || 'Standard'} · ${record.boardSize || 8}×${record.boardSize || 8}`,
+            `Result: ${resultText}${record.termination ? ` · ${record.termination}` : ''} · Winner: ${record.winner || 'Unknown'}`,
+            `${record.difficulty || 'CASUAL'} · You played ${record.playerColor === 'b' ? 'Black' : 'White'} · ${record.moveCount ?? record.moves?.length ?? 0} moves`,
+            `Started: ${gameCardTime(record.createdAt)} · Completed: ${gameCardTime(record.completedAt || record.lastActivity)}`,
+          ],
+          actions,
+        }));
+        continue;
+      }
       const resultText = record.result === '1-0' || record.result === '0-1' || record.result === '1/2-1/2' ? record.result : (record.result || record.status || 'completed');
       const actions = [];
       if (record.pgn) actions.push(createGameActionButton('Review game', false, () => reviewCompletedOnlineGame(record)));
@@ -8179,7 +9103,7 @@ function renderMyGamesPage() {
         status: record.termination || record.status || 'Completed',
         statusWaiting: true,
         meta: [
-          `${record.chessTypeLabel || 'Online chess'} · ${record.modeName || 'Standard'} · ${record.boardSize || 8}×${record.boardSize || 8}`,
+          `Online · ${record.chessTypeLabel || 'Online chess'} · ${record.modeName || 'Standard'} · ${record.boardSize || 8}×${record.boardSize || 8}`,
           `Result: ${resultText}${record.winner ? ` · Winner: ${record.winner}` : ''}`,
           `Completed: ${gameCardTime(record.completedAt || record.lastActivity)}`,
           `${record.moveCount ?? record.moves?.length ?? 0} moves`,
@@ -8189,37 +9113,48 @@ function renderMyGamesPage() {
     }
   }
 }
+function updateChallengeBadge() {
+  const { incoming } = pendingChallengeLists();
+  const count = incoming.length;
+  const badge = document.querySelector('#challenges-badge');
+  if (!badge) return;
+  badge.hidden = count === 0;
+  badge.textContent = count > 9 ? '9+' : String(count);
+  badge.setAttribute('aria-label', `${count} pending incoming ${count === 1 ? 'challenge' : 'challenges'}`);
+}
 function updateMyGamesBadge() {
-  const incoming = (socialOverview.challengeNotifications || []).filter((item) => item.isIncoming && item.status === 'pending' && !challengeIsExpired(item)).length;
-  const myTurn = activeGameCards().filter((record) => record.status === 'active' && (record.turn || 'w') === (record.myColor || 'w')).length;
-  const count = incoming + myTurn;
-  for (const id of ['my-games-badge']) {
-    const badge = document.querySelector(`#${id}`);
-    if (!badge) continue;
+  const onlineMyTurn = activeGameCards().filter((record) => record.status === 'active' && (record.turn || 'w') === (record.myColor || 'w')).length;
+  const botMyTurn = activeBotGameCards().filter((record) => (record.turn || 'w') === (record.playerColor || 'w')).length;
+  const count = onlineMyTurn + botMyTurn;
+  const badge = document.querySelector('#my-games-badge');
+  if (badge) {
     badge.hidden = count === 0;
     badge.textContent = count > 9 ? '9+' : String(count);
-    badge.setAttribute('aria-label', `${count} games need your attention`);
+    badge.setAttribute('aria-label', `${count} active ${count === 1 ? 'game needs' : 'games need'} your attention`);
   }
+  updateChallengeBadge();
 }
 function openMyGamesPage(tab = 'active') {
-  myGamesTab = ['active', 'received', 'sent', 'history'].includes(tab) ? tab : 'active';
+  if (['received', 'sent'].includes(tab)) {
+    openChallengesPage(tab);
+    return;
+  }
+  myGamesTab = ['active', 'history'].includes(tab) ? tab : 'active';
   const page = document.querySelector('#my-games-page');
   if (!page) return;
   gamePage.hidden = true;
   profilesPage.hidden = true;
   playerProfilePage.hidden = true;
+  const challengesPageElement = document.querySelector('#challenges-page');
+  if (challengesPageElement) challengesPageElement.hidden = true;
   page.hidden = false;
   closeSidebar();
   renderMyGamesPage();
   updateMyGamesBadge();
+  void loadBotGameSessions();
   if (authSession?.access_token) {
-    refreshSocialOverview().catch((error) => {
-      console.warn('Could not refresh challenges:', error);
-      const status = document.querySelector('#my-games-status');
-      if (status) status.textContent = error.message || 'Challenges are temporarily unavailable.';
-    });
+    void syncNotificationCenter();
     refreshServerOnlineGames().then(() => renderMyGamesPage()).catch(() => {});
-    refreshNotifications();
   }
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -8229,12 +9164,38 @@ function closeMyGamesPage() {
   renderBoard();
   renderCapturedPieces();
 }
+function openChallengesPage(tab = 'received') {
+  challengesTab = ['received', 'sent'].includes(tab) ? tab : 'received';
+  const page = document.querySelector('#challenges-page');
+  if (!page) return;
+  gamePage.hidden = true;
+  profilesPage.hidden = true;
+  playerProfilePage.hidden = true;
+  const myGamesPageElement = document.querySelector('#my-games-page');
+  if (myGamesPageElement) myGamesPageElement.hidden = true;
+  page.hidden = false;
+  closeNotificationPanel();
+  closeSidebar();
+  renderChallengesPage();
+  updateChallengeBadge();
+  if (authSession?.access_token) void syncNotificationCenter();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function closeChallengesPage() {
+  const page = document.querySelector('#challenges-page');
+  if (page) page.hidden = true;
+  gamePage.hidden = false;
+  renderBoard();
+  renderCapturedPieces();
+}
 function resumeOnlineGame(record) {
-  if (!record?.roomCode) {
-    showMessage('Game unavailable', 'This saved game does not have an active room code.');
+  const gameId = record?.gameId || record?.id || null;
+  if (!record?.roomCode && !gameId) {
+    showMessage('Game unavailable', 'This saved game does not have a room code or game ID.');
     return;
   }
-  if (onlineMode && onlineRoomCode === record.roomCode && onlineSocket?.readyState === WebSocket.OPEN) {
+  if (onlineMode && (onlineRoomCode === record.roomCode || (gameId && currentOnlineGameId === gameId))
+    && onlineSocket?.readyState === WebSocket.OPEN) {
     closeMyGamesPage();
     return;
   }
@@ -8249,8 +9210,8 @@ function resumeOnlineGame(record) {
   currentOnlineGameId = null;
   onlineGameContext = { players: {}, profiles: {}, countries: {} };
   closeMyGamesPage();
-  document.querySelector('#online-room-code').value = record.roomCode;
-  connectToOnlineRoom('join', record.roomCode);
+  if (record.roomCode) document.querySelector('#online-room-code').value = record.roomCode;
+  connectToOnlineRoom('join', record.roomCode || '', '', gameId);
 }
 async function acceptChallengeFromMyGames(challenge) {
   if (challenge.challengeType === 'now' || challenge.challengeType === 'rematch') {
@@ -8263,7 +9224,8 @@ async function acceptChallengeFromMyGames(challenge) {
     }
     onlineRoomCode = null;
     currentOnlineGameId = null;
-    closeMyGamesPage();
+    if (!document.querySelector('#challenges-page')?.hidden) closeChallengesPage();
+    else closeMyGamesPage();
     joinGameChallenge(challenge);
     return;
   }
@@ -8271,7 +9233,10 @@ async function acceptChallengeFromMyGames(challenge) {
     await requestSocialApi('/social/challenges/respond', 'POST', { challengeId: challenge.id, accept: true });
     hideChallengePopup();
     await refreshSocialOverview();
-    showToast('Challenge accepted.');
+    await refreshServerOnlineGames();
+    updateMyGamesBadge();
+    if (!document.querySelector('#my-games-page')?.hidden) renderMyGamesPage();
+    showToast('Challenge accepted. The game is in My Games → Active.');
   } catch (error) {
     console.error('Could not accept challenge:', error);
     showToast(error.message || 'Could not accept the challenge.');
@@ -8549,13 +9514,20 @@ function renderHistoryReplay() {
   renderHistoryReplayMoves();
 }
 
+function historyReplayBoardForFen(fen) {
+  const size = String(fen ?? '').split(' ')[0]?.split('/').length || 8;
+  if (size === 8) return new Chess(fen);
+  const board = new window.OpenboardLargeChess(size);
+  if (!board.load(fen)) throw new Error('The saved board size position is invalid.');
+  return board;
+}
 function setHistoryReplayPosition(index) {
   stopHistoryReplay();
   historyReplayIndex = Math.max(0, Math.min(historyReplayMoves.length, index));
   document.querySelector('#history-replay-error').textContent = '';
   if (historyReplayPositionSnapshots.length === historyReplayMoves.length + 1) {
     const snapshot = historyReplayPositionSnapshots[historyReplayIndex];
-    historyReplayGame = new Chess(snapshot.fen);
+    historyReplayGame = historyReplayBoardForFen(snapshot.fen);
     renderHistoryReplay();
     return;
   }
@@ -8594,7 +9566,7 @@ function openHistoryReplay(match, label) {
       && typeof move.san === 'string'
       && (move.color === 'w' || move.color === 'b'))) {
     try {
-      match.positionSnapshots.forEach((snapshot) => new Chess(snapshot.fen));
+      match.positionSnapshots.forEach((snapshot) => historyReplayBoardForFen(snapshot.fen));
     } catch (error) {
       document.querySelector('#history-replay-error').textContent =
         `This saved game's position history is invalid: ${error.message}`;
@@ -8605,7 +9577,7 @@ function openHistoryReplay(match, label) {
     historyReplayMoves = match.moves;
     historyReplayPositionSnapshots = match.positionSnapshots;
     historyReplayIndex = 0;
-    historyReplayGame = new Chess(historyReplayPositionSnapshots[0].fen);
+    historyReplayGame = historyReplayBoardForFen(historyReplayPositionSnapshots[0].fen);
     historyReplayInitialFen = historyReplayPositionSnapshots[0].fen;
     historyReplayFlipped = false;
     document.querySelector('#history-replay').hidden = false;
@@ -8740,8 +9712,10 @@ async function refreshSocialPanel() {
   }
   document.querySelector('#social-panel-status').textContent = 'Refreshing…';
   try {
-    await refreshSocialOverview();
-    document.querySelector('#social-panel-status').textContent = '';
+    const synced = await refreshSocialOverview();
+    document.querySelector('#social-panel-status').textContent = synced === false && notificationStore.error
+      ? notificationStore.error
+      : '';
     if (activeSocialPanel === 'messages') renderSocialConversations();
   } catch (error) {
     console.error('Could not refresh social features:', error);
@@ -8750,10 +9724,15 @@ async function refreshSocialPanel() {
 }
 
 function openSocialPanel(panelName) {
+  if (panelName === 'notifications') {
+    openNotificationPanel('sidebar');
+    return;
+  }
   if (activeSocialPanel === panelName && !socialPanel.hidden) {
     closeSocialPanel();
     return;
   }
+  closeNotificationPanel();
   showSocialView(panelName);
   socialPanel.hidden = false;
   document.querySelectorAll('[data-social-panel]').forEach((button) => {
@@ -9003,6 +9982,8 @@ document.querySelector('#site-sidebar').addEventListener('click', (event) => {
 });
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;
+  const notificationPanel = document.querySelector('#notification-dropdown');
+  if (notificationPanel && !notificationPanel.hidden) closeNotificationPanel();
   closeSidebar();
   if (drawnArrows.length || boardArrowDrag) {
     drawnArrows = [];
@@ -9142,6 +10123,10 @@ function updateOnlineChatAvailability() {
 }
 
 function setOnlineGameState(active, spectating = false, preserveVariant = false) {
+  if (active && !onlineMode) {
+    if (activeBotSessionId) persistActiveBotSession();
+    activeBotSessionId = null;
+  }
   if (active && !onlinePreviousRules) onlinePreviousRules = JSON.parse(JSON.stringify(customRules));
   if (active && onlinePreviousClock === null) {
     onlinePreviousClock = timeControlSelect.value;
@@ -9378,22 +10363,21 @@ function restoreOnlinePosition(message) {
     lobbyStartingFen = activeInitialFen;
     lobbyStartingPieceIds = structuredClone(activeInitialPieceIds);
     startNewGame();
-    if (Array.isArray(message.moves)) {
-      for (const move of message.moves) {
-        const movePromotionId = typeof move.customPromotionId === 'string' ? move.customPromotionId : null;
-        makeGameMove({
-          from: move.from,
-          to: move.to,
-          promotion: move.promotion ?? 'q',
-          ...(movePromotionId ? { customPromotionId: movePromotionId } : {}),
-        });
+    const savedActions = Array.isArray(message.actions) && message.actions.length
+      ? message.actions
+      : (Array.isArray(message.moves) && message.moves.length
+        ? message.moves.map((move) => ({ type: 'move', ...move }))
+        : null);
+    if (savedActions) {
+      for (const action of savedActions) {
+        replayGameAction(action.type === 'shot' ? { ...action, shot: true } : action);
       }
     } else if (typeof message.pgn === 'string' && message.pgn.trim() && !isCustomVariantActive()) {
       if (!game.load_pgn(message.pgn)) throw new Error('The saved online game could not be loaded.');
     } else if (typeof message.fen === 'string' && !game.load(message.fen)) {
       throw new Error('The saved online position could not be loaded.');
     }
-    if (!Array.isArray(message.moves)) configureStartingPosition();
+    if (!savedActions) configureStartingPosition();
     if (message.fen && game.fen() !== message.fen) {
       if (!(customRules.projectiles?.enabled || hasInfectionPiece() || hasCrushPiece())
         || !game.load(message.fen)) {
@@ -9549,6 +10533,7 @@ function handleOnlineMessage(socket, message) {
       : {};
     lobbyStartingPieceIds = structuredClone(activeInitialPieceIds);
     startNewGame();
+    persistCurrentOnlineGame({ keepExistingConfig: true });
     positionEditorDialog.close();
     updateOnlineStatus('Lobby starting position updated. The next player will receive this exact board.');
     return;
@@ -9906,7 +10891,7 @@ function handleOnlineMessage(socket, message) {
   }
 }
 
-async function connectToOnlineRoom(action, roomCode = null, roomPassword = '') {
+async function connectToOnlineRoom(action, roomCode = null, roomPassword = '', resumeGameId = null) {
   const isCreateAction = action === 'create' || action === 'create-public';
   if (onlineCreatePending) {
     updateOnlineStatus('Lobby creation is already in progress. Please wait for it to finish.');
@@ -9971,6 +10956,7 @@ async function connectToOnlineRoom(action, roomCode = null, roomPassword = '') {
       variant: customRules,
       initialFen: lobbySetup.fen,
       initialPieceIds: lobbySetup.pieceIds,
+      metadata: buildChallengeMetadata(),
       password: document.querySelector('#online-password-enabled').checked
         ? document.querySelector('#online-lobby-password').value
         : '',
@@ -9979,6 +10965,7 @@ async function connectToOnlineRoom(action, roomCode = null, roomPassword = '') {
     pendingRequest = {
       type: action === 'join-public' ? 'join-public-room' : action === 'watch' ? 'spectate-room' : 'join-room',
       code: roomCode ?? document.querySelector('#online-room-code').value.trim(),
+      ...(resumeGameId && /^[0-9a-f-]{36}$/i.test(resumeGameId) ? { gameId: resumeGameId } : {}),
       password: roomPassword || (
         document.querySelector('#online-password-enabled').checked
           ? document.querySelector('#online-lobby-password').value
@@ -10221,6 +11208,7 @@ function markGameResult(soundEvent = 'draw', humanScore = null, termination = 'd
   if (!onlineMode && !onlineSpectating) {
     recordOfflineRating(score);
     recordOfflineMatch(score, termination);
+    completeActiveBotSession(score, termination);
   }
   if (practiceMode) updatePracticeCoach('result');
   stopActiveSound();
@@ -10228,7 +11216,11 @@ function markGameResult(soundEvent = 'draw', humanScore = null, termination = 'd
   if (!onlineSpectating) showGameOver(score, termination);
 }
 
-function startNewGame() {
+function startNewGame(options = {}) {
+  const resumeSession = options?.resumeSession || null;
+  if (!resumeSession && !onlineMode && !onlineSpectating && activeBotSessionId) {
+    persistActiveBotSession();
+  }
   drawnArrows = [];
   updateCatBubbleVisibility();
   boardArrowDrag = null;
@@ -10255,7 +11247,12 @@ function startNewGame() {
   const customSizeFen = rawSelectedFen && fenSidesWithinPieceCap(rawSelectedFen, warPieceCap) ? rawSelectedFen : '';
   let configuredStartingFen;
   let configuredStartingPieceIds;
-  if (onlineMode) {
+  if (resumeSession) {
+    configuredStartingFen = typeof resumeSession.initialFen === 'string' && resumeSession.initialFen
+      ? resumeSession.initialFen
+      : standardStartingFen;
+    configuredStartingPieceIds = structuredClone(resumeSession.initialPieceIds ?? {});
+  } else if (onlineMode) {
     if (sizeStartingFen(activeInitialFen)) {
       configuredStartingFen = activeInitialFen;
       configuredStartingPieceIds = structuredClone(activeInitialPieceIds ?? {});
@@ -10340,10 +11337,20 @@ function startNewGame() {
   clock = { w: startingMs, b: startingMs };
   clockWarningPlayed = { w: false, b: false };
   lastClockTick = Date.now();
+  botActionLog = [];
+  lastAppliedMoveRecord = null;
+  if (!onlineMode && !onlineSpectating) activeBotSessionId = null;
+  if (resumeSession) {
+    restoreBotGameSessionState(resumeSession);
+    registerBotGameSession(resumeSession);
+  } else if (!onlineMode && !onlineSpectating && options.registerBotSession !== false) {
+    registerBotGameSession();
+  }
   updateGameState();
   renderBoard();
   if (clockInterval) window.clearInterval(clockInterval);
   clockInterval = window.setInterval(tickClock, 250);
+  if (!onlineMode && activeBotSessionId) persistActiveBotSession();
   playSound('game-start');
   const selectedOpponent = bots[difficultySelect.value];
   if (selectedOpponent?.catBot) beginCatSpeech(selectedOpponent);
@@ -10468,6 +11475,10 @@ function tickClock() {
   clock[activeColor] = Math.max(0, clock[activeColor] - (now - lastClockTick));
   lastClockTick = now;
   updateClockDisplay();
+  if (!onlineMode && !onlineSpectating && activeBotSessionId && now - lastBotClockCheckpointAt >= 5000) {
+    lastBotClockCheckpointAt = now;
+    persistActiveBotSession();
+  }
   if (clock[activeColor] <= 10000 && !clockWarningPlayed[activeColor]) {
     clockWarningPlayed[activeColor] = true;
     playSound('clock-warning');
@@ -10675,19 +11686,25 @@ document.querySelector('#undo').addEventListener('click', () => {
   updateGameState();
   renderBoard();
   resumeBotTurn();
+  if (!onlineMode && activeBotSessionId) persistActiveBotSession();
   speakCatRewind();
 });
 document.querySelector('#redo').addEventListener('click', () => {
   if (reviewPly !== null) clearMoveReview();
   if (aiThinking || redoMoves.length === 0) return;
   for (let count = 0; count < 2 && redoMoves.length; count += 1) {
-    replayGameAction(redoMoves.pop());
+    const action = redoMoves.pop();
+    replayGameAction(action);
+    if (action?.shot) noteBotAction({ type: 'shot', from: action.from, to: action.to });
+    else noteBotAction({ type: 'move', from: action.from, to: action.to, promotion: action.promotion ?? 'q', ...(action.customPromotionId ? { customPromotionId: action.customPromotionId } : {}) });
   }
   gameResult = false;
   suggestedMove = null;
+  if (!onlineMode) ensureActiveBotSession();
   updateGameState();
   renderBoard();
   resumeBotTurn();
+  if (!onlineMode && activeBotSessionId) persistActiveBotSession();
   speakCatRewind();
 });
 document.querySelector('#flip').addEventListener('click', () => {
@@ -10753,6 +11770,26 @@ difficultySelect.addEventListener('change', () => {
   else beginCatSpeech(bot);
   beginCatChatSession(bot);
   if (botDirectory.open) renderBotDirectory();
+  if (!onlineMode && !onlineSpectating && !analysisMode && !puzzleMode && !tutorialDemoGame
+    && !gameResult && game.history().length === 0) {
+    if (!activeBotSessionId) registerBotGameSession();
+    else {
+      const existing = botGameSessions.find((entry) => entry.id === activeBotSessionId);
+      if (existing?.status === 'active' && (existing.moveCount ?? existing.moves?.length ?? 0) === 0) {
+        persistActiveBotSession({
+          opponentId: difficultySelect.value,
+          opponent: bot.name,
+          opponentName: bot.name,
+          opponentDisplayName: bot.name,
+          opponentType: botOpponentType(bot),
+          botPersonality: botPersonalitySnapshot(difficultySelect.value, bot),
+          engineIdentity: botEngineConfig(bot).engine,
+          difficulty: bot.difficulty,
+          engineConfig: botEngineConfig(bot),
+        });
+      }
+    }
+  }
 });
 
 document.querySelector('#cat-chat-form')?.addEventListener('submit', (event) => {
@@ -11354,9 +12391,15 @@ function unlockAudio() {
 document.addEventListener('pointerdown', unlockAudio, { once: true });
 document.addEventListener('keydown', unlockAudio, { once: true });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) stopActiveSound();
+  if (document.hidden) {
+    stopActiveSound();
+    if (!onlineMode && !onlineSpectating && activeBotSessionId) persistActiveBotSession();
+  }
 });
-window.addEventListener('pagehide', stopActiveSound);
+window.addEventListener('pagehide', () => {
+  stopActiveSound();
+  if (!onlineMode && !onlineSpectating && activeBotSessionId) persistActiveBotSession();
+});
 window.addEventListener('beforeunload', (event) => {
   if (!onlineMode || !onlineRoomCode) return;
   event.preventDefault();
@@ -11792,7 +12835,34 @@ function refreshNotificationDropdown() {
   const bell = document.querySelector('#notification-bell');
   if (!dropdown || !bell) return;
   const open = !dropdown.hidden;
-  bell.setAttribute('aria-expanded', String(open));
+  const sidebarOpen = open && dropdown.dataset.placement === 'sidebar';
+  bell.setAttribute('aria-expanded', String(open && !sidebarOpen));
+  const dockButton = document.querySelector('[data-social-panel="notifications"]');
+  if (dockButton) dockButton.setAttribute('aria-expanded', String(sidebarOpen));
+}
+function closeNotificationPanel() {
+  const dropdown = document.querySelector('#notification-dropdown');
+  if (!dropdown) return;
+  dropdown.hidden = true;
+  dropdown.dataset.placement = 'topbar';
+  refreshNotificationDropdown();
+}
+function openNotificationPanel(placement = 'topbar') {
+  const dropdown = document.querySelector('#notification-dropdown');
+  if (!dropdown) return;
+  const targetPlacement = placement === 'sidebar' ? 'sidebar' : 'topbar';
+  if (!dropdown.hidden && dropdown.dataset.placement === targetPlacement) {
+    closeNotificationPanel();
+    return;
+  }
+  if (targetPlacement === 'sidebar') closeSocialPanel();
+  else closeSocialPanel();
+  dropdown.dataset.placement = targetPlacement;
+  dropdown.hidden = false;
+  refreshNotificationDropdown();
+  renderNotificationPanels();
+  ensureNotificationRealtime();
+  void syncNotificationCenter();
 }
 
 let hubRefreshBusy = false;
@@ -11800,8 +12870,7 @@ async function refreshOnlineHub() {
   if (!authSession?.access_token || document.hidden || hubRefreshBusy) return;
   hubRefreshBusy = true;
   try {
-    await refreshSocialOverview();
-    await refreshNotifications();
+    await syncNotificationCenter();
     if (!document.querySelector('#my-games-page')?.hidden) {
       await refreshServerOnlineGames();
       renderMyGamesPage();
@@ -11814,9 +12883,22 @@ async function refreshOnlineHub() {
 }
 
 document.querySelector('#sidebar-my-games')?.addEventListener('click', () => openMyGamesPage('active'));
+document.querySelector('#sidebar-challenges')?.addEventListener('click', () => openChallengesPage('received'));
 document.querySelectorAll('[data-my-games-tab]').forEach((button) => {
   button.addEventListener('click', () => {
     myGamesTab = button.dataset.myGamesTab;
+    renderMyGamesPage();
+  });
+});
+document.querySelectorAll('[data-challenges-tab]').forEach((button) => {
+  button.addEventListener('click', () => {
+    challengesTab = button.dataset.challengesTab;
+    renderChallengesPage();
+  });
+});
+document.querySelectorAll('[data-my-games-filter]').forEach((button) => {
+  button.addEventListener('click', () => {
+    myGamesFilter = ['all', 'online', 'bot'].includes(button.dataset.myGamesFilter) ? button.dataset.myGamesFilter : 'all';
     renderMyGamesPage();
   });
 });
@@ -11827,49 +12909,41 @@ document.querySelector('#my-games-back')?.addEventListener('click', () => {
   }
 });
 document.querySelector('#my-games-new-challenge')?.addEventListener('click', () => openOnlineDialog('friends'));
-document.querySelector('#notification-bell')?.addEventListener('click', () => {
-  const dropdown = document.querySelector('#notification-dropdown');
-  dropdown.hidden = !dropdown.hidden;
-  refreshNotificationDropdown();
-  if (!dropdown.hidden) void refreshNotifications();
+document.querySelector('#my-games-open-challenges')?.addEventListener('click', () => openChallengesPage('received'));
+document.querySelector('#challenges-new-challenge')?.addEventListener('click', () => openOnlineDialog('friends'));
+document.querySelector('#challenges-open-my-games')?.addEventListener('click', () => openMyGamesPage('active'));
+document.querySelector('#challenges-back')?.addEventListener('click', () => {
+  closeChallengesPage();
+  if (new URLSearchParams(location.search).has('page')) history.replaceState(null, '', location.pathname);
 });
-document.querySelector('#notification-dropdown-close')?.addEventListener('click', () => {
-  document.querySelector('#notification-dropdown').hidden = true;
-  refreshNotificationDropdown();
+document.querySelector('#notification-bell')?.addEventListener('click', () => openNotificationPanel('topbar'));
+document.querySelector('#notification-dropdown-close')?.addEventListener('click', closeNotificationPanel);
+document.querySelector('#notification-mark-all')?.addEventListener('click', () => { void markAllNotificationsRead(); });
+document.querySelector('#notification-view-challenges')?.addEventListener('click', () => {
+  closeNotificationPanel();
+  openChallengesPage('received');
 });
-document.querySelector('#notification-mark-all')?.addEventListener('click', () => void markAllNotificationsRead());
 document.querySelector('#notification-view-all')?.addEventListener('click', () => {
-  document.querySelector('#notification-dropdown').hidden = true;
-  refreshNotificationDropdown();
+  closeNotificationPanel();
   openMyGamesPage('active');
 });
 document.addEventListener('click', (event) => {
   const dropdown = document.querySelector('#notification-dropdown');
   if (!dropdown || dropdown.hidden) return;
-  if (event.target.closest('#notification-dropdown') || event.target.closest('#notification-bell')) return;
-  dropdown.hidden = true;
-  refreshNotificationDropdown();
+  if (event.target.closest('#notification-dropdown') || event.target.closest('#notification-bell') || event.target.closest('[data-social-panel="notifications"]')) return;
+  closeNotificationPanel();
 });
-for (const id of ['#challenge-popup-accept', '#challenge-popup-deny', '#challenge-popup-view', '#challenge-popup-close']) {
-  document.querySelector(id)?.addEventListener('click', () => {
-    const popup = document.querySelector('#challenge-popup');
-    const challenge = activeChallengePopup;
-    if (id === '#challenge-popup-close') { hideChallengePopup(); return; }
-    if (id === '#challenge-popup-view') {
-      hideChallengePopup();
-      openMyGamesPage('received');
-      return;
-    }
-    if (!challenge) { popup.hidden = true; return; }
-    if (id === '#challenge-popup-accept') void acceptChallengeFromMyGames(challenge);
-    else void denyChallengeFromMyGames(challenge);
-  });
-}
+document.querySelector('#challenge-popup-hide')?.addEventListener('click', hideChallengePopup);
 document.querySelector('#online-challenge-send')?.addEventListener('click', () => void sendOnlineChallengeFromDialog());
 playColorSelect?.addEventListener('change', updateOnlineChallengeSummary);
 timeControlSelect?.addEventListener('change', updateOnlineChallengeSummary);
 setInterval(() => void refreshOnlineHub(), 8000);
 window.addEventListener('focus', () => void refreshOnlineHub());
+window.addEventListener('online', () => {
+  ensureNotificationRealtime();
+  void refreshOnlineHub();
+});
+window.addEventListener('beforeunload', stopNotificationRealtime);
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) void refreshOnlineHub();
 });
@@ -13356,7 +14430,7 @@ function setChessTypeState(state) {
   }
 }
 
-const chessWarsArmyVersion = 22;
+const chessWarsArmyVersion = 23;
 const chaosArmySize = 18;
 // The full Chess Wars preset roster. It stays in every mode's rules so custom
 // rules, pawn promotion, saved variants, and online rooms keep working.
@@ -13375,32 +14449,32 @@ const chessWarsModes = [
   {
     id: 'war-skirmish', key: 'skirmish', name: 'Skirmish', difficulty: 'Intermediate', pace: '',
     boardSize: 10, piecesPerSide: 26, castling: 'KQkq',
-    customCount: 8, pawnCount: 10,
-    description: 'Intermediate 10×10 battle. The original back rank, 8 custom pieces in one full row, a deployment gap, and a full 10-pawn line give 26 pieces per side, 52 in total.',
+    customCount: 8, pawnCount: 10, centerGap: 8,
+    description: 'Intermediate 10×10 battle. The centered original back rank, 8 custom pieces in one full row, a full 10-pawn line, and four empty center ranks give 26 pieces per side, 52 in total.',
   },
   {
     id: 'war-vanguard', key: 'vanguard', name: 'Vanguard', difficulty: 'Tactical', pace: '',
     boardSize: 12, piecesPerSide: 32, castling: 'KQkq',
-    customCount: 12, pawnCount: 12,
-    description: 'Tactical 12×12 battle. The original back rank, 12 custom pieces in one full row, a deployment gap, and a full 12-pawn line give 32 pieces per side, 64 in total.',
+    customCount: 12, pawnCount: 12, centerGap: 8,
+    description: 'Tactical 12×12 battle. The centered original back rank, 12 custom pieces in one full row, a full 12-pawn line, and six empty center ranks give 32 pieces per side, 64 in total.',
   },
   {
     id: 'war-battalion', key: 'battalion', name: 'Battalion', difficulty: 'Strategic', pace: '',
     boardSize: 14, piecesPerSide: 38, castling: 'KQkq',
-    customCount: 16, pawnCount: 14,
-    description: 'Strategic 14×14 battle. The original back rank, 16 custom pieces in rows of 14 and 2 centered, a deployment gap, and a full 14-pawn line give 38 pieces per side, 76 in total.',
+    customCount: 16, pawnCount: 14, centerGap: 8,
+    description: 'Strategic 14×14 battle. The centered original back rank, 16 custom pieces in rows of 14 and 2 centered, a full 14-pawn line, and six empty center ranks give 38 pieces per side, 76 in total.',
   },
   {
     id: 'war-siege', key: 'siege', name: 'Siege', difficulty: 'Heavy', pace: '',
     boardSize: 16, piecesPerSide: 48, castling: 'KQkq',
-    customCount: 24, pawnCount: 16,
-    description: 'Heavy 16×16 battle. The original back rank, 24 custom pieces in rows of 16 and 8 centered, a deployment gap, and a full 16-pawn line give 48 pieces per side, 96 in total.',
+    customCount: 24, pawnCount: 16, centerGap: 8,
+    description: 'Heavy 16×16 battle. The centered original back rank, 24 custom pieces in rows of 16 and 8 centered, a full 16-pawn line on rank 4, and eight empty center ranks 5–12 give 48 pieces per side, 96 in total.',
   },
   {
     id: 'war-conquest', key: 'conquest', name: 'Conquest', difficulty: 'Flagship', pace: 'Max',
     boardSize: 18, piecesPerSide: 74, castling: 'KQkq',
-    customCount: 48, pawnCount: 18, pawnRank: 8,
-    description: 'Flagship 18×18 battle. The original back rank, 48 special pieces in rows of 18, 18, and 12 centered, a clear deployment gap, and a full 18-pawn line give 74 pieces per side, 148 in total.',
+    customCount: 48, pawnCount: 18, centerGap: 8,
+    description: 'Flagship 18×18 battle. The centered original back rank, 48 special pieces in rows of 18, 18, and 12 centered, a full 18-pawn line on rank 5, and eight empty center ranks 6–13 give 74 pieces per side, 148 in total.',
   },
 ];
 const chessWarsModeById = new Map(chessWarsModes.map((mode) => [mode.id, mode]));
@@ -13443,9 +14517,10 @@ function chessWarsSpecialRosterForMode(mode) {
   return roster.slice(0, count);
 }
 
-// Reusable starting-formation generator. It accepts any board size, back rank,
-// special-piece roster, pawn count, and color. Special rows fill from left to
-// right; only the last partial row is centered.
+// Reusable starting-formation generator. It accepts the board dimensions, the
+// original back rank, the ordered special-piece roster, the pawn count, color,
+// and the preferred/minimum center gap. Special rows fill from left to right at
+// full board width; only the final incomplete row is centered.
 function buildChessWarsFormation({
   boardWidth,
   boardHeight = boardWidth,
@@ -13453,8 +14528,8 @@ function buildChessWarsFormation({
   specialPieces = [],
   pawnCount = boardWidth,
   color = 'w',
-  pawnRank = null,
-  minimumGapRows = 1,
+  centerGap = 8,
+  minimumCenterGap = 6,
 }) {
   const width = Number(boardWidth);
   const height = Number(boardHeight);
@@ -13466,14 +14541,22 @@ function buildChessWarsFormation({
   if (Number(pawnCount) !== width) {
     throw new Error('The pawn line must occupy every file.');
   }
-  const specialRows = Math.ceil(specialPieces.length / width);
-  const lastSpecialRank = 1 + specialRows;
-  const gapRows = Math.max(1, Number(minimumGapRows) || 1);
-  const requiredPawnRank = lastSpecialRank + gapRows + 1;
-  const resolvedPawnRank = Math.max(requiredPawnRank, Number(pawnRank) || 0);
+  const orderedSpecialPieces = Array.isArray(specialPieces) ? specialPieces.slice() : [];
+  if (orderedSpecialPieces.some((slug) => typeof slug !== 'string' || !slug)) {
+    throw new Error('Every special-piece entry must be a registered piece.');
+  }
+  const specialRows = Math.ceil(orderedSpecialPieces.length / width);
+  const resolvedPawnRank = 1 + specialRows + 1;
   const blackPawnRank = height - resolvedPawnRank + 1;
-  if (resolvedPawnRank >= blackPawnRank - 1) {
-    throw new Error('The formation leaves no playable central area between the pawn lines.');
+  const actualCenterGap = height - 2 * (specialRows + 2);
+  const targetGap = Math.max(0, Number(centerGap) || 0);
+  const minGap = Math.max(0, Number(minimumCenterGap) || 0);
+  if (actualCenterGap < 0 || resolvedPawnRank >= blackPawnRank) {
+    throw new Error(`This formation needs ${specialRows} special row${specialRows === 1 ? '' : 's'} for ${orderedSpecialPieces.length} special pieces on a ${width}×${height} board. With a full pawn line on each side it leaves no valid center gap.`);
+  }
+  const maxSpecialRowsForMinGap = Math.floor((height - minGap - 4) / 2);
+  if (minGap > 0 && maxSpecialRowsForMinGap >= 1 && actualCenterGap < minGap) {
+    throw new Error(`This ${width}×${height} formation needs ${specialRows} special rows for ${orderedSpecialPieces.length} special pieces. That leaves ${actualCenterGap} empty center ranks, below the minimum of ${minGap}. At most ${maxSpecialRowsForMinGap * width} special pieces fit while keeping a ${minGap}-rank center gap.`);
   }
   const placements = [];
   const whiteSpecialRanks = [];
@@ -13488,7 +14571,7 @@ function buildChessWarsFormation({
   backRank.forEach((slug, index) => place(slug, 1, backStart + index));
   const specialRowSizes = [];
   for (let rowOffset = 0; rowOffset < specialRows; rowOffset += 1) {
-    const rowPieces = specialPieces.slice(rowOffset * width, (rowOffset + 1) * width);
+    const rowPieces = orderedSpecialPieces.slice(rowOffset * width, (rowOffset + 1) * width);
     if (!rowPieces.length) continue;
     const whiteRank = 2 + rowOffset;
     whiteSpecialRanks.push(whiteRank);
@@ -13502,11 +14585,15 @@ function buildChessWarsFormation({
     boardHeight: height,
     color,
     backRank: backRank.slice(),
+    specialPieceCount: orderedSpecialPieces.length,
     specialRows,
     specialRowSizes,
     pawnCount: width,
     pawnRank: resolvedPawnRank,
     blackPawnRank,
+    centerGap: actualCenterGap,
+    centerGapTarget: targetGap,
+    minimumCenterGap: minGap,
     specialRanks: {
       w: whiteSpecialRanks.slice(),
       b: whiteSpecialRanks.map((rank) => height - rank + 1),
@@ -13631,26 +14718,30 @@ function chessWarsArmySetup(modeId = 'war-conquest') {
   };
   // Reusable formation generator: pack special pieces into full rows from
   // left to right, center only the final partial row, keep the back rank
-  // centered, add a deployment gap, then place one pawn on every file.
+  // centered, then place one pawn on every file. Black uses the exact vertical
+  // mirror of the white placements from the same generator result.
   const specialPieces = chessWarsSpecialRosterForMode(requestedMode);
+  if (specialPieces.length !== requestedMode.customCount) {
+    throw new Error(`${requestedMode.name} requires ${requestedMode.customCount} special pieces, but the registered roster supplies ${specialPieces.length}.`);
+  }
   const formation = buildChessWarsFormation({
     boardWidth: size,
     boardHeight: size,
     backRank: chessWarsBackRank,
     specialPieces,
     pawnCount: requestedMode.pawnCount,
-    pawnRank: requestedMode.pawnRank,
     color: 'w',
+    centerGap: requestedMode.centerGap,
+    minimumCenterGap: 6,
   });
-  const blackFormation = buildChessWarsFormation({
-    boardWidth: size,
-    boardHeight: size,
-    backRank: chessWarsBackRank,
-    specialPieces,
-    pawnCount: requestedMode.pawnCount,
-    pawnRank: requestedMode.pawnRank,
+  const blackFormation = {
+    ...formation,
     color: 'b',
-  });
+    placements: formation.placements.map((placement) => ({
+      ...placement,
+      rank: size - placement.whiteRank + 1,
+    })),
+  };
   for (const [color, placements] of [['w', formation.placements], ['b', blackFormation.placements]]) {
     for (const placement of placements) {
       const whiteRow = size - placement.rank;
@@ -13714,10 +14805,15 @@ function chessWarsArmySetup(modeId = 'war-conquest') {
       warPawnStartRows,
     },
     formation: {
+      originalPieceCount: chessWarsBackRank.length,
+      specialPieceCount: formation.specialPieceCount,
       specialRows: formation.specialRows,
       specialRowSizes: formation.specialRowSizes,
       pawnRank: formation.pawnRank,
       blackPawnRank: formation.blackPawnRank,
+      centerGap: formation.centerGap,
+      centerGapTarget: formation.centerGapTarget,
+      minimumCenterGap: formation.minimumCenterGap,
       specialRanks: formation.specialRanks,
     },
   };
@@ -16050,7 +17146,8 @@ if (!game) {
 } else {
   updateGameState();
   renderBoard();
-  startNewGame();
+  startNewGame({ registerBotSession: false });
+  void loadBotGameSessions();
 }
 
 updateAnnouncementBadge();
