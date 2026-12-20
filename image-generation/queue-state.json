@@ -1,0 +1,59 @@
+{
+ "schemaVersion": 1,
+ "updatedAt": "2026-12-20T19:01:43Z",
+ "total": 5952,
+ "completed": 0,
+ "pending": 5947,
+ "failed": 5,
+ "remaining": 5952,
+ "progressPercent": 0.0,
+ "maxFailedAttempts": 3,
+ "nextUnfinished": {
+  "id": "forest-spirit/White/king",
+  "index": 0,
+  "theme": "forest-spirit",
+  "piece": "king",
+  "color": "White",
+  "output": "image-generation/output/forest-spirit/White/white-king.png"
+ },
+ "failures": [
+  {
+   "id": "forest-spirit/White/king",
+   "attempts": 1,
+   "error": "generate_image tool returned: Image generation is very busy, so no image was made.",
+   "updatedAt": "2026-12-20T19:01:42Z"
+  },
+  {
+   "id": "forest-spirit/Black/king",
+   "attempts": 1,
+   "error": "generate_image tool returned: Image generation is very busy, so no image was made.",
+   "updatedAt": "2026-12-20T19:01:42Z"
+  },
+  {
+   "id": "forest-spirit/White/queen",
+   "attempts": 1,
+   "error": "generate_image tool returned: Image generation is very busy, so no image was made.",
+   "updatedAt": "2026-12-20T19:01:42Z"
+  },
+  {
+   "id": "forest-spirit/Black/queen",
+   "attempts": 1,
+   "error": "generate_image tool returned: Image generation is very busy, so no image was made.",
+   "updatedAt": "2026-12-20T19:01:43Z"
+  },
+  {
+   "id": "forest-spirit/White/rook",
+   "attempts": 1,
+   "error": "generate_image tool returned: Image generation is very busy, so no image was made.",
+   "updatedAt": "2026-12-20T19:01:43Z"
+  }
+ ],
+ "lastBatch": {
+  "failedAt": "2026-12-20T19:01:43Z",
+  "failed": [
+   "forest-spirit/White/rook"
+  ],
+  "reason": "generate_image tool returned: Image generation is very busy, so no image was made."
+ },
+ "lastCompleted": []
+}

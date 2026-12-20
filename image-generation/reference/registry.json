@@ -1,0 +1,1278 @@
+{
+ "generatedAt": "2026-12-20T19:01:05Z",
+ "sourceArchive": "OpenBoard-Chess-main.zip",
+ "pieceCount": 48,
+ "pieceSlugs": [
+  "king",
+  "queen",
+  "rook",
+  "bishop",
+  "knight",
+  "pawn",
+  "archbishop",
+  "chancellor",
+  "paladin",
+  "star",
+  "dragon",
+  "pegasus",
+  "camel",
+  "elephant",
+  "unicorn",
+  "griffin",
+  "lion",
+  "hound",
+  "ram",
+  "centaur",
+  "catapult",
+  "cannon",
+  "automaton",
+  "clocktower",
+  "bastion",
+  "ship",
+  "anvil",
+  "chariot",
+  "clocktower_alt",
+  "ballista",
+  "spearpawn",
+  "witch",
+  "halberdier",
+  "astral_globe",
+  "archer",
+  "jester",
+  "noble",
+  "angel",
+  "phoenix",
+  "serpent",
+  "grim_reaper",
+  "monk",
+  "viking",
+  "sea_serpent",
+  "valkyrie",
+  "samurai",
+  "gargoyle",
+  "templar"
+ ],
+ "pieceRegistry": [
+  {
+   "slug": "king",
+   "name": "King"
+  },
+  {
+   "slug": "queen",
+   "name": "Queen"
+  },
+  {
+   "slug": "rook",
+   "name": "Rook"
+  },
+  {
+   "slug": "bishop",
+   "name": "Bishop"
+  },
+  {
+   "slug": "knight",
+   "name": "Knight"
+  },
+  {
+   "slug": "pawn",
+   "name": "Pawn"
+  },
+  {
+   "slug": "archbishop",
+   "name": "Archbishop"
+  },
+  {
+   "slug": "chancellor",
+   "name": "Chancellor"
+  },
+  {
+   "slug": "paladin",
+   "name": "Paladin"
+  },
+  {
+   "slug": "star",
+   "name": "Star"
+  },
+  {
+   "slug": "dragon",
+   "name": "Dragon"
+  },
+  {
+   "slug": "pegasus",
+   "name": "Pegasus"
+  },
+  {
+   "slug": "camel",
+   "name": "Camel"
+  },
+  {
+   "slug": "elephant",
+   "name": "Elephant"
+  },
+  {
+   "slug": "unicorn",
+   "name": "Unicorn"
+  },
+  {
+   "slug": "griffin",
+   "name": "Griffin"
+  },
+  {
+   "slug": "lion",
+   "name": "Lion"
+  },
+  {
+   "slug": "hound",
+   "name": "Hound"
+  },
+  {
+   "slug": "ram",
+   "name": "Ram"
+  },
+  {
+   "slug": "centaur",
+   "name": "Centaur"
+  },
+  {
+   "slug": "catapult",
+   "name": "Catapult"
+  },
+  {
+   "slug": "cannon",
+   "name": "Cannon"
+  },
+  {
+   "slug": "automaton",
+   "name": "Automaton"
+  },
+  {
+   "slug": "clocktower",
+   "name": "Clocktower"
+  },
+  {
+   "slug": "bastion",
+   "name": "Bastion"
+  },
+  {
+   "slug": "ship",
+   "name": "Ship"
+  },
+  {
+   "slug": "anvil",
+   "name": "Anvil"
+  },
+  {
+   "slug": "chariot",
+   "name": "Chariot"
+  },
+  {
+   "slug": "clocktower_alt",
+   "name": "Clocktower Alt"
+  },
+  {
+   "slug": "ballista",
+   "name": "Ballista"
+  },
+  {
+   "slug": "spearpawn",
+   "name": "Spearpawn"
+  },
+  {
+   "slug": "witch",
+   "name": "Witch"
+  },
+  {
+   "slug": "halberdier",
+   "name": "Halberdier"
+  },
+  {
+   "slug": "astral_globe",
+   "name": "Astral Globe"
+  },
+  {
+   "slug": "archer",
+   "name": "Archer"
+  },
+  {
+   "slug": "jester",
+   "name": "Jester"
+  },
+  {
+   "slug": "noble",
+   "name": "Noble"
+  },
+  {
+   "slug": "angel",
+   "name": "Angel"
+  },
+  {
+   "slug": "phoenix",
+   "name": "Phoenix"
+  },
+  {
+   "slug": "serpent",
+   "name": "Serpent"
+  },
+  {
+   "slug": "grim_reaper",
+   "name": "Grim Reaper"
+  },
+  {
+   "slug": "monk",
+   "name": "Monk"
+  },
+  {
+   "slug": "viking",
+   "name": "Viking"
+  },
+  {
+   "slug": "sea_serpent",
+   "name": "Sea Serpent"
+  },
+  {
+   "slug": "valkyrie",
+   "name": "Valkyrie"
+  },
+  {
+   "slug": "samurai",
+   "name": "Samurai"
+  },
+  {
+   "slug": "gargoyle",
+   "name": "Gargoyle"
+  },
+  {
+   "slug": "templar",
+   "name": "Templar"
+  }
+ ],
+ "themes": [
+  {
+   "index": 0,
+   "id": "forest-spirit",
+   "name": "Forest Spirit",
+   "category": "themed",
+   "description": "Leaf surface treatment; coordinated #e0e6c8 / #477a52 board palette",
+   "surface": "Leaf surface treatment",
+   "palette": [
+    "#e0e6c8",
+    "#477a52"
+   ],
+   "boardThemes": {
+    "light": "board-themes/forest-spirit-light.png",
+    "dark": "board-themes/forest-spirit-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 1,
+   "id": "alabaster",
+   "name": "Alabaster",
+   "category": "themed",
+   "description": "Stone surface treatment; coordinated #eee7d7 / #a9a397 board palette",
+   "surface": "Stone surface treatment",
+   "palette": [
+    "#eee7d7",
+    "#a9a397"
+   ],
+   "boardThemes": {
+    "light": "board-themes/alabaster-light.png",
+    "dark": "board-themes/alabaster-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 2,
+   "id": "amber-resin",
+   "name": "Amber Resin",
+   "category": "materials",
+   "description": "Honey amber, warm cream, and dark resin outlines. Derived from the original Openboard artwork.",
+   "surface": "",
+   "palette": [],
+   "boardThemes": {
+    "light": null,
+    "dark": null,
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 3,
+   "id": "ancient-oak",
+   "name": "Ancient Oak",
+   "category": "themed",
+   "description": "Wood surface treatment; coordinated #e5d0ad / #79593c board palette",
+   "surface": "Wood surface treatment",
+   "palette": [
+    "#e5d0ad",
+    "#79593c"
+   ],
+   "boardThemes": {
+    "light": "board-themes/ancient-oak-light.png",
+    "dark": "board-themes/ancient-oak-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 4,
+   "id": "arctic-glass",
+   "name": "Arctic Glass",
+   "category": "themed",
+   "description": "Ice surface treatment; coordinated #e4f1f5 / #6998ad board palette",
+   "surface": "Ice surface treatment",
+   "palette": [
+    "#e4f1f5",
+    "#6998ad"
+   ],
+   "boardThemes": {
+    "light": "board-themes/arctic-glass-light.png",
+    "dark": "board-themes/arctic-glass-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 5,
+   "id": "aurora-borealis",
+   "name": "Aurora Borealis",
+   "category": "materials",
+   "description": "Cool sea-glass teal, aurora mint, and deep blue-green outlines. Derived from the original Openboard artwork.",
+   "surface": "",
+   "palette": [],
+   "boardThemes": {
+    "light": null,
+    "dark": null,
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 6,
+   "id": "bamboo-zen",
+   "name": "Bamboo Zen",
+   "category": "themed",
+   "description": "Bamboo surface treatment; coordinated #ede8cb / #8b9a61 board palette",
+   "surface": "Bamboo surface treatment",
+   "palette": [
+    "#ede8cb",
+    "#8b9a61"
+   ],
+   "boardThemes": {
+    "light": "board-themes/bamboo-zen-light.png",
+    "dark": "board-themes/bamboo-zen-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 7,
+   "id": "blood-moon",
+   "name": "Blood Moon",
+   "category": "themed",
+   "description": "Moon surface treatment; coordinated #e8c9c5 / #672a3d board palette",
+   "surface": "Moon surface treatment",
+   "palette": [
+    "#e8c9c5",
+    "#672a3d"
+   ],
+   "boardThemes": {
+    "light": "board-themes/blood-moon-light.png",
+    "dark": "board-themes/blood-moon-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 8,
+   "id": "blueprint",
+   "name": "Blueprint",
+   "category": "themed",
+   "description": "Blueprint surface treatment; coordinated #d2e4f0 / #346d9b board palette",
+   "surface": "Blueprint surface treatment",
+   "palette": [
+    "#d2e4f0",
+    "#346d9b"
+   ],
+   "boardThemes": {
+    "light": "board-themes/blueprint-light.png",
+    "dark": "board-themes/blueprint-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 9,
+   "id": "candy-pop",
+   "name": "Candy Pop",
+   "category": "themed",
+   "description": "Confetti surface treatment; coordinated #f5e0ee / #9463a8 board palette",
+   "surface": "Confetti surface treatment",
+   "palette": [
+    "#f5e0ee",
+    "#9463a8"
+   ],
+   "boardThemes": {
+    "light": "board-themes/candy-pop-light.png",
+    "dark": "board-themes/candy-pop-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 10,
+   "id": "celestial",
+   "name": "Celestial",
+   "category": "themed",
+   "description": "Stars surface treatment; coordinated #d5d9ed / #454b83 board palette",
+   "surface": "Stars surface treatment",
+   "palette": [
+    "#d5d9ed",
+    "#454b83"
+   ],
+   "boardThemes": {
+    "light": "board-themes/celestial-light.png",
+    "dark": "board-themes/celestial-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 11,
+   "id": "clockwork-copper",
+   "name": "Clockwork Copper",
+   "category": "themed",
+   "description": "Gear surface treatment; coordinated #e5cfb6 / #86533b board palette",
+   "surface": "Gear surface treatment",
+   "palette": [
+    "#e5cfb6",
+    "#86533b"
+   ],
+   "boardThemes": {
+    "light": "board-themes/clockwork-copper-light.png",
+    "dark": "board-themes/clockwork-copper-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 12,
+   "id": "cobalt-enamel",
+   "name": "Cobalt Enamel",
+   "category": "materials",
+   "description": "Deep cobalt blue, porcelain, and clear steel-blue linework. Derived from the original Openboard artwork.",
+   "surface": "",
+   "palette": [],
+   "boardThemes": {
+    "light": null,
+    "dark": null,
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 13,
+   "id": "coral-reef",
+   "name": "Coral Reef",
+   "category": "themed",
+   "description": "Coral surface treatment; coordinated #f1d8c9 / #ad6671 board palette",
+   "surface": "Coral surface treatment",
+   "palette": [
+    "#f1d8c9",
+    "#ad6671"
+   ],
+   "boardThemes": {
+    "light": "board-themes/coral-reef-light.png",
+    "dark": "board-themes/coral-reef-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 14,
+   "id": "crimson-lacquer",
+   "name": "Crimson Lacquer",
+   "category": "materials",
+   "description": "Deep lacquer red, muted scarlet, and pale warm highlights. Derived from the original Openboard artwork.",
+   "surface": "",
+   "palette": [],
+   "boardThemes": {
+    "light": null,
+    "dark": null,
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 15,
+   "id": "cyber-neon",
+   "name": "Cyber Neon",
+   "category": "themed",
+   "description": "Circuit surface treatment; coordinated #d2f2ec / #173c4a board palette",
+   "surface": "Circuit surface treatment",
+   "palette": [
+    "#d2f2ec",
+    "#173c4a"
+   ],
+   "boardThemes": {
+    "light": "board-themes/cyber-neon-light.png",
+    "dark": "board-themes/cyber-neon-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 16,
+   "id": "damascus-steel",
+   "name": "Damascus Steel",
+   "category": "themed",
+   "description": "Damascus surface treatment; coordinated #e5e1d7 / #606b72 board palette",
+   "surface": "Damascus surface treatment",
+   "palette": [
+    "#e5e1d7",
+    "#606b72"
+   ],
+   "boardThemes": {
+    "light": "board-themes/damascus-steel-light.png",
+    "dark": "board-themes/damascus-steel-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 17,
+   "id": "deep-sea",
+   "name": "Deep Sea",
+   "category": "themed",
+   "description": "Water surface treatment; coordinated #c5dedf / #164d67 board palette",
+   "surface": "Water surface treatment",
+   "palette": [
+    "#c5dedf",
+    "#164d67"
+   ],
+   "boardThemes": {
+    "light": "board-themes/deep-sea-light.png",
+    "dark": "board-themes/deep-sea-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 18,
+   "id": "desert-sandstone",
+   "name": "Desert Sandstone",
+   "category": "themed",
+   "description": "Sand surface treatment; coordinated #f0dfbd / #ad8751 board palette",
+   "surface": "Sand surface treatment",
+   "palette": [
+    "#f0dfbd",
+    "#ad8751"
+   ],
+   "boardThemes": {
+    "light": "board-themes/desert-sandstone-light.png",
+    "dark": "board-themes/desert-sandstone-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 19,
+   "id": "dragon-ember",
+   "name": "Dragon Ember",
+   "category": "themed",
+   "description": "Scales surface treatment; coordinated #f0d2b3 / #873d2c board palette",
+   "surface": "Scales surface treatment",
+   "palette": [
+    "#f0d2b3",
+    "#873d2c"
+   ],
+   "boardThemes": {
+    "light": "board-themes/dragon-ember-light.png",
+    "dark": "board-themes/dragon-ember-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 20,
+   "id": "emerald-court",
+   "name": "Emerald Court",
+   "category": "themed",
+   "description": "Stone surface treatment; coordinated #d6e4c8 / #3a765e board palette",
+   "surface": "Stone surface treatment",
+   "palette": [
+    "#d6e4c8",
+    "#3a765e"
+   ],
+   "boardThemes": {
+    "light": "board-themes/emerald-court-light.png",
+    "dark": "board-themes/emerald-court-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 21,
+   "id": "frosted-slate",
+   "name": "Frosted Slate",
+   "category": "materials",
+   "description": "Glacier blue, slate, and icy silver highlights. Derived from the original Openboard artwork.",
+   "surface": "",
+   "palette": [],
+   "boardThemes": {
+    "light": null,
+    "dark": null,
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 22,
+   "id": "frostfire",
+   "name": "Frostfire",
+   "category": "themed",
+   "description": "Ice surface treatment; coordinated #e7f3f5 / #477f9d board palette",
+   "surface": "Ice surface treatment",
+   "palette": [
+    "#e7f3f5",
+    "#477f9d"
+   ],
+   "boardThemes": {
+    "light": "board-themes/frostfire-light.png",
+    "dark": "board-themes/frostfire-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 23,
+   "id": "garnet-velvet",
+   "name": "Garnet Velvet",
+   "category": "materials",
+   "description": "Garnet, muted wine, rose, and warm ivory highlights. Derived from the original Openboard artwork.",
+   "surface": "",
+   "palette": [],
+   "boardThemes": {
+    "light": null,
+    "dark": null,
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 24,
+   "id": "gothic-cathedral",
+   "name": "Gothic Cathedral",
+   "category": "themed",
+   "description": "Stained surface treatment; coordinated #d9d2d8 / #59445f board palette",
+   "surface": "Stained surface treatment",
+   "palette": [
+    "#d9d2d8",
+    "#59445f"
+   ],
+   "boardThemes": {
+    "light": "board-themes/gothic-cathedral-light.png",
+    "dark": "board-themes/gothic-cathedral-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 25,
+   "id": "granite-monument",
+   "name": "Granite Monument",
+   "category": "themed",
+   "description": "Stone surface treatment; coordinated #dddcd3 / #6f7771 board palette",
+   "surface": "Stone surface treatment",
+   "palette": [
+    "#dddcd3",
+    "#6f7771"
+   ],
+   "boardThemes": {
+    "light": "board-themes/granite-monument-light.png",
+    "dark": "board-themes/granite-monument-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 26,
+   "id": "haunted-ivory",
+   "name": "Haunted Ivory",
+   "category": "themed",
+   "description": "Smoke surface treatment; coordinated #e7e0d2 / #4d5253 board palette",
+   "surface": "Smoke surface treatment",
+   "palette": [
+    "#e7e0d2",
+    "#4d5253"
+   ],
+   "boardThemes": {
+    "light": "board-themes/haunted-ivory-light.png",
+    "dark": "board-themes/haunted-ivory-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 27,
+   "id": "holographic-prism",
+   "name": "Holographic Prism",
+   "category": "themed",
+   "description": "Prism surface treatment; coordinated #e7e3ef / #5d5f84 board palette",
+   "surface": "Prism surface treatment",
+   "palette": [
+    "#e7e3ef",
+    "#5d5f84"
+   ],
+   "boardThemes": {
+    "light": "board-themes/holographic-prism-light.png",
+    "dark": "board-themes/holographic-prism-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 28,
+   "id": "imperial-gold",
+   "name": "Imperial Gold",
+   "category": "themed",
+   "description": "Marble surface treatment; coordinated #e8d6b1 / #30465a board palette",
+   "surface": "Marble surface treatment",
+   "palette": [
+    "#e8d6b1",
+    "#30465a"
+   ],
+   "boardThemes": {
+    "light": "board-themes/imperial-gold-light.png",
+    "dark": "board-themes/imperial-gold-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 29,
+   "id": "industrial-carbon",
+   "name": "Industrial Carbon",
+   "category": "themed",
+   "description": "Carbon surface treatment; coordinated #d7dddf / #4a5860 board palette",
+   "surface": "Carbon surface treatment",
+   "palette": [
+    "#d7dddf",
+    "#4a5860"
+   ],
+   "boardThemes": {
+    "light": "board-themes/industrial-carbon-light.png",
+    "dark": "board-themes/industrial-carbon-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 30,
+   "id": "jade-pavilion",
+   "name": "Jade Pavilion",
+   "category": "themed",
+   "description": "Bamboo surface treatment; coordinated #e3e6ce / #63866c board palette",
+   "surface": "Bamboo surface treatment",
+   "palette": [
+    "#e3e6ce",
+    "#63866c"
+   ],
+   "boardThemes": {
+    "light": "board-themes/jade-pavilion-light.png",
+    "dark": "board-themes/jade-pavilion-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 31,
+   "id": "laser-chrome",
+   "name": "Laser Chrome",
+   "category": "themed",
+   "description": "Brushed surface treatment; coordinated #e2e8ec / #657d8b board palette",
+   "surface": "Brushed surface treatment",
+   "palette": [
+    "#e2e8ec",
+    "#657d8b"
+   ],
+   "boardThemes": {
+    "light": "board-themes/laser-chrome-light.png",
+    "dark": "board-themes/laser-chrome-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 32,
+   "id": "lichen-stone",
+   "name": "Lichen Stone",
+   "category": "materials",
+   "description": "Muted stone, moss green, and natural mineral highlights. Derived from the original Openboard artwork.",
+   "surface": "",
+   "palette": [],
+   "boardThemes": {
+    "light": null,
+    "dark": null,
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 33,
+   "id": "mahogany-carved",
+   "name": "Mahogany Carved",
+   "category": "themed",
+   "description": "Wood surface treatment; coordinated #ebd4b5 / #7c3e2c board palette",
+   "surface": "Wood surface treatment",
+   "palette": [
+    "#ebd4b5",
+    "#7c3e2c"
+   ],
+   "boardThemes": {
+    "light": "board-themes/mahogany-carved-light.png",
+    "dark": "board-themes/mahogany-carved-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 34,
+   "id": "marble-palace",
+   "name": "Marble Palace",
+   "category": "themed",
+   "description": "Marble surface treatment; coordinated #eee8dc / #858d9a board palette",
+   "surface": "Marble surface treatment",
+   "palette": [
+    "#eee8dc",
+    "#858d9a"
+   ],
+   "boardThemes": {
+    "light": "board-themes/marble-palace-light.png",
+    "dark": "board-themes/marble-palace-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 35,
+   "id": "monochrome-ink",
+   "name": "Monochrome Ink",
+   "category": "themed",
+   "description": "Ink surface treatment; coordinated #e6e4dc / #55585c board palette",
+   "surface": "Ink surface treatment",
+   "palette": [
+    "#e6e4dc",
+    "#55585c"
+   ],
+   "boardThemes": {
+    "light": "board-themes/monochrome-ink-light.png",
+    "dark": "board-themes/monochrome-ink-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 36,
+   "id": "moonstone-silver",
+   "name": "Moonstone Silver",
+   "category": "materials",
+   "description": "Pearl silver, cool lavender shadows, and graphite outlines. Derived from the original Openboard artwork.",
+   "surface": "",
+   "palette": [],
+   "boardThemes": {
+    "light": null,
+    "dark": null,
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 37,
+   "id": "mossy-ruins",
+   "name": "Mossy Ruins",
+   "category": "themed",
+   "description": "Stone surface treatment; coordinated #ddd7bd / #7c8660 board palette",
+   "surface": "Stone surface treatment",
+   "palette": [
+    "#ddd7bd",
+    "#7c8660"
+   ],
+   "boardThemes": {
+    "light": "board-themes/mossy-ruins-light.png",
+    "dark": "board-themes/mossy-ruins-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 38,
+   "id": "obsidian-citadel",
+   "name": "Obsidian Citadel",
+   "category": "themed",
+   "description": "Stone surface treatment; coordinated #b7b4ae / #272a35 board palette",
+   "surface": "Stone surface treatment",
+   "palette": [
+    "#b7b4ae",
+    "#272a35"
+   ],
+   "boardThemes": {
+    "light": "board-themes/obsidian-citadel-light.png",
+    "dark": "board-themes/obsidian-citadel-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 39,
+   "id": "oceanic-pearl",
+   "name": "Oceanic Pearl",
+   "category": "themed",
+   "description": "Water surface treatment; coordinated #d6e9e6 / #478c8c board palette",
+   "surface": "Water surface treatment",
+   "palette": [
+    "#d6e9e6",
+    "#478c8c"
+   ],
+   "boardThemes": {
+    "light": "board-themes/oceanic-pearl-light.png",
+    "dark": "board-themes/oceanic-pearl-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 40,
+   "id": "onyx-marble",
+   "name": "Onyx Marble",
+   "category": "themed",
+   "description": "Marble surface treatment; coordinated #c5c2bd / #393f4b board palette",
+   "surface": "Marble surface treatment",
+   "palette": [
+    "#c5c2bd",
+    "#393f4b"
+   ],
+   "boardThemes": {
+    "light": "board-themes/onyx-marble-light.png",
+    "dark": "board-themes/onyx-marble-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 41,
+   "id": "opal-mist",
+   "name": "Opal Mist",
+   "category": "materials",
+   "description": "Soft opal lilac, pale rose, and misty blue undertones. Derived from the original Openboard artwork.",
+   "surface": "",
+   "palette": [],
+   "boardThemes": {
+    "light": null,
+    "dark": null,
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 42,
+   "id": "pastel-dream",
+   "name": "Pastel Dream",
+   "category": "themed",
+   "description": "Pastel surface treatment; coordinated #f3e8e1 / #aaa5c5 board palette",
+   "surface": "Pastel surface treatment",
+   "palette": [
+    "#f3e8e1",
+    "#aaa5c5"
+   ],
+   "boardThemes": {
+    "light": "board-themes/pastel-dream-light.png",
+    "dark": "board-themes/pastel-dream-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 43,
+   "id": "phoenix-flame",
+   "name": "Phoenix Flame",
+   "category": "themed",
+   "description": "Flame surface treatment; coordinated #f3dfc1 / #aa563c board palette",
+   "surface": "Flame surface treatment",
+   "palette": [
+    "#f3dfc1",
+    "#aa563c"
+   ],
+   "boardThemes": {
+    "light": "board-themes/phoenix-flame-light.png",
+    "dark": "board-themes/phoenix-flame-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 44,
+   "id": "pixel-arcade",
+   "name": "Pixel Arcade",
+   "category": "themed",
+   "description": "Pixel surface treatment; coordinated #c8e6eb / #244f79 board palette",
+   "surface": "Pixel surface treatment",
+   "palette": [
+    "#c8e6eb",
+    "#244f79"
+   ],
+   "boardThemes": {
+    "light": "board-themes/pixel-arcade-light.png",
+    "dark": "board-themes/pixel-arcade-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 45,
+   "id": "plasma-grid",
+   "name": "Plasma Grid",
+   "category": "themed",
+   "description": "Grid surface treatment; coordinated #e7d9f5 / #45256a board palette",
+   "surface": "Grid surface treatment",
+   "palette": [
+    "#e7d9f5",
+    "#45256a"
+   ],
+   "boardThemes": {
+    "light": "board-themes/plasma-grid-light.png",
+    "dark": "board-themes/plasma-grid-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 46,
+   "id": "rose-quartz",
+   "name": "Rose Quartz",
+   "category": "themed",
+   "description": "Stone surface treatment; coordinated #f5e4e4 / #b9859d board palette",
+   "surface": "Stone surface treatment",
+   "palette": [
+    "#f5e4e4",
+    "#b9859d"
+   ],
+   "boardThemes": {
+    "light": "board-themes/rose-quartz-light.png",
+    "dark": "board-themes/rose-quartz-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 47,
+   "id": "rosewood-porcelain",
+   "name": "Rosewood Porcelain",
+   "category": "materials",
+   "description": "Rosewood brown, warm porcelain, and muted blush accents. Derived from the original Openboard artwork.",
+   "surface": "",
+   "palette": [],
+   "boardThemes": {
+    "light": null,
+    "dark": null,
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 48,
+   "id": "royal-amethyst",
+   "name": "Royal Amethyst",
+   "category": "themed",
+   "description": "Marble surface treatment; coordinated #e8d9ec / #5d3f72 board palette",
+   "surface": "Marble surface treatment",
+   "palette": [
+    "#e8d9ec",
+    "#5d3f72"
+   ],
+   "boardThemes": {
+    "light": "board-themes/royal-amethyst-light.png",
+    "dark": "board-themes/royal-amethyst-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 49,
+   "id": "ruby-dynasty",
+   "name": "Ruby Dynasty",
+   "category": "themed",
+   "description": "Marble surface treatment; coordinated #f0d0ce / #81384d board palette",
+   "surface": "Marble surface treatment",
+   "palette": [
+    "#f0d0ce",
+    "#81384d"
+   ],
+   "boardThemes": {
+    "light": "board-themes/ruby-dynasty-light.png",
+    "dark": "board-themes/ruby-dynasty-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 50,
+   "id": "sakura-blossom",
+   "name": "Sakura Blossom",
+   "category": "themed",
+   "description": "Blossom surface treatment; coordinated #f4e1e3 / #b7839a board palette",
+   "surface": "Blossom surface treatment",
+   "palette": [
+    "#f4e1e3",
+    "#b7839a"
+   ],
+   "boardThemes": {
+    "light": "board-themes/sakura-blossom-light.png",
+    "dark": "board-themes/sakura-blossom-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 51,
+   "id": "sapphire-regent",
+   "name": "Sapphire Regent",
+   "category": "themed",
+   "description": "Water surface treatment; coordinated #d5e2ed / #315c85 board palette",
+   "surface": "Water surface treatment",
+   "palette": [
+    "#d5e2ed",
+    "#315c85"
+   ],
+   "boardThemes": {
+    "light": "board-themes/sapphire-regent-light.png",
+    "dark": "board-themes/sapphire-regent-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 52,
+   "id": "solar-brass",
+   "name": "Solar Brass",
+   "category": "materials",
+   "description": "Brushed brass, pale gold, and dark bronze detailing. Derived from the original Openboard artwork.",
+   "surface": "",
+   "palette": [],
+   "boardThemes": {
+    "light": null,
+    "dark": null,
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 53,
+   "id": "steampunk-brass",
+   "name": "Steampunk Brass",
+   "category": "themed",
+   "description": "Gear surface treatment; coordinated #dfc49a / #765236 board palette",
+   "surface": "Gear surface treatment",
+   "palette": [
+    "#dfc49a",
+    "#765236"
+   ],
+   "boardThemes": {
+    "light": "board-themes/steampunk-brass-light.png",
+    "dark": "board-themes/steampunk-brass-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 54,
+   "id": "synthwave",
+   "name": "Synthwave",
+   "category": "themed",
+   "description": "Wave surface treatment; coordinated #f2d5e5 / #46305f board palette",
+   "surface": "Wave surface treatment",
+   "palette": [
+    "#f2d5e5",
+    "#46305f"
+   ],
+   "boardThemes": {
+    "light": "board-themes/synthwave-light.png",
+    "dark": "board-themes/synthwave-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 55,
+   "id": "terracotta",
+   "name": "Terracotta",
+   "category": "themed",
+   "description": "Clay surface treatment; coordinated #efd7c2 / #b56b52 board palette",
+   "surface": "Clay surface treatment",
+   "palette": [
+    "#efd7c2",
+    "#b56b52"
+   ],
+   "boardThemes": {
+    "light": "board-themes/terracotta-light.png",
+    "dark": "board-themes/terracotta-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 56,
+   "id": "titanium-forge",
+   "name": "Titanium Forge",
+   "category": "themed",
+   "description": "Brushed surface treatment; coordinated #e0e5e8 / #657987 board palette",
+   "surface": "Brushed surface treatment",
+   "palette": [
+    "#e0e5e8",
+    "#657987"
+   ],
+   "boardThemes": {
+    "light": "board-themes/titanium-forge-light.png",
+    "dark": "board-themes/titanium-forge-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 57,
+   "id": "toy-blocks",
+   "name": "Toy Blocks",
+   "category": "themed",
+   "description": "Blocks surface treatment; coordinated #f0e3c9 / #7388ba board palette",
+   "surface": "Blocks surface treatment",
+   "palette": [
+    "#f0e3c9",
+    "#7388ba"
+   ],
+   "boardThemes": {
+    "light": "board-themes/toy-blocks-light.png",
+    "dark": "board-themes/toy-blocks-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 58,
+   "id": "verdigris-bronze",
+   "name": "Verdigris Bronze",
+   "category": "materials",
+   "description": "Aged bronze with restrained oxidized teal accents. Derived from the original Openboard artwork.",
+   "surface": "",
+   "palette": [],
+   "boardThemes": {
+    "light": null,
+    "dark": null,
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 59,
+   "id": "volcanic-obsidian",
+   "name": "Volcanic Obsidian",
+   "category": "themed",
+   "description": "Lava surface treatment; coordinated #e2c9b6 / #5f3734 board palette",
+   "surface": "Lava surface treatment",
+   "palette": [
+    "#e2c9b6",
+    "#5f3734"
+   ],
+   "boardThemes": {
+    "light": "board-themes/volcanic-obsidian-light.png",
+    "dark": "board-themes/volcanic-obsidian-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 60,
+   "id": "walnut-classic",
+   "name": "Walnut Classic",
+   "category": "themed",
+   "description": "Wood surface treatment; coordinated #e8d4b6 / #986744 board palette",
+   "surface": "Wood surface treatment",
+   "palette": [
+    "#e8d4b6",
+    "#986744"
+   ],
+   "boardThemes": {
+    "light": "board-themes/walnut-classic-light.png",
+    "dark": "board-themes/walnut-classic-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  },
+  {
+   "index": 61,
+   "id": "watercolor-garden",
+   "name": "Watercolor Garden",
+   "category": "themed",
+   "description": "Watercolor surface treatment; coordinated #ece8d4 / #7d9e87 board palette",
+   "surface": "Watercolor surface treatment",
+   "palette": [
+    "#ece8d4",
+    "#7d9e87"
+   ],
+   "boardThemes": {
+    "light": "board-themes/watercolor-garden-light.png",
+    "dark": "board-themes/watercolor-garden-dark.png",
+    "localPrefix": "image-generation/reference/board-themes/"
+   }
+  }
+ ],
+ "originalArtwork": "image-generation/reference/original/pieces/<White|Black>/<color>-<piece>.png",
+ "boardThemeReferences": "image-generation/reference/board-themes/<theme>-<light|dark>.png",
+ "themePieceReferences": "image-generation/reference/forest-spirit/ and pieces/themes/<theme>/<White|Black>/",
+ "extractedReferences": {
+  "originalArtwork": 96,
+  "boardThemes": 100,
+  "themePreviews": 62,
+  "forestSpiritArtwork": 96
+ }
+}
