@@ -686,6 +686,7 @@ let historyReplayVariant = null;
 let historyReplayIndex = 0;
 let historyReplayTimer = null;
 let historyReplayFlipped = false;
+let historyReplayFromMyGames = false;
 let profileChallengeUsername = '';
 let joiningGameChallengeId = '';
 let currentViewedProfile = null;
@@ -8747,6 +8748,7 @@ function botGameMetaText(record) {
 }
 function reviewCompletedBotGame(record) {
   const title = `${botSessionOwnerLabel(record)} · ${record.termination || record.playerResult || 'Completed'}`;
+  historyReplayFromMyGames = true;
   openHistoryReplay({
     pgn: record.pgn || '',
     variant: record.variant,
@@ -9112,8 +9114,7 @@ async function cancelSentChallenge(challenge) {
   }
 }
 function reviewCompletedOnlineGame(record) {
-  const dialog = document.querySelector('#history-dialog');
-  if (!dialog.open) dialog.showModal();
+  historyReplayFromMyGames = true;
   openHistoryReplay({
     pgn: record.pgn,
     variant: record.variant,
@@ -9249,12 +9250,23 @@ function stopHistoryReplay() {
   }
 }
 
+function restoreHistoryDialogChrome() {
+  const tabs = document.querySelector('#history-dialog .history-tabs');
+  if (tabs) tabs.hidden = false;
+  const status = document.querySelector('#history-status');
+  if (status) status.hidden = false;
+  const signIn = document.querySelector('#history-signin');
+  if (signIn && !signIn.dataset.keepHidden) signIn.hidden = signIn.dataset.wasHidden === 'true';
+  const list = document.querySelector('#history-list');
+  if (list) list.hidden = false;
+}
+
 function closeHistoryReplay() {
   stopHistoryReplay();
   const replay = document.querySelector('#history-replay');
   if (replay) replay.hidden = true;
-  const list = document.querySelector('#history-list');
-  if (list) list.hidden = false;
+  restoreHistoryDialogChrome();
+  historyReplayFromMyGames = false;
   historyReplayGame = null;
   historyReplayInitialFen = '';
   historyReplayMoves = [];
@@ -9392,6 +9404,17 @@ function setHistoryReplayPosition(index) {
 
 function openHistoryReplay(match, label) {
   stopHistoryReplay();
+  const dialog = document.querySelector('#history-dialog');
+  if (dialog && !dialog.open) dialog.showModal();
+  const tabs = document.querySelector('#history-dialog .history-tabs');
+  if (tabs) tabs.hidden = true;
+  const status = document.querySelector('#history-status');
+  if (status) status.hidden = true;
+  const signInButton = document.querySelector('#history-signin');
+  if (signInButton) {
+    signInButton.dataset.wasHidden = String(signInButton.hidden);
+    signInButton.hidden = true;
+  }
   historyReplayMoves = [];
   historyReplayGame = null;
   historyReplayInitialFen = '';
@@ -9470,7 +9493,15 @@ function playHistoryReplay() {
     }
     if (historyReplayPositionSnapshots.length === historyReplayMoves.length + 1) {
       historyReplayIndex += 1;
-      historyReplayGame = new Chess(historyReplayPositionSnapshots[historyReplayIndex].fen);
+      try {
+        historyReplayGame = historyReplayBoardForFen(historyReplayPositionSnapshots[historyReplayIndex].fen);
+      } catch (error) {
+        stopHistoryReplay();
+        document.querySelector('#history-replay-error').textContent =
+          `Could not replay move ${historyReplayIndex} (${historyReplayMoves[historyReplayIndex - 1]?.san ?? ''}). ${error.message}`;
+        renderHistoryReplay();
+        return;
+      }
       if (historyReplayIndex === historyReplayMoves.length) stopHistoryReplay();
       renderHistoryReplay();
       return;
@@ -12431,7 +12462,14 @@ document.querySelector('#challenge-schedule-toggle').addEventListener('click', (
 document.querySelector('#challenge-schedule-form').addEventListener('submit', sendScheduledProfileChallenge);
 document.querySelector('#history-close').addEventListener('click', () => document.querySelector('#history-dialog').close());
 document.querySelector('#history-dialog').addEventListener('close', closeHistoryReplay);
-document.querySelector('#history-replay-close').addEventListener('click', closeHistoryReplay);
+document.querySelector('#history-replay-close').addEventListener('click', () => {
+  const dialog = document.querySelector('#history-dialog');
+  if (historyReplayFromMyGames && dialog?.open) {
+    dialog.close();
+    return;
+  }
+  closeHistoryReplay();
+});
 document.querySelector('#history-replay-first').addEventListener('click', () => setHistoryReplayPosition(0));
 document.querySelector('#history-replay-previous').addEventListener('click', () => setHistoryReplayPosition(historyReplayIndex - 1));
 document.querySelector('#history-replay-next').addEventListener('click', () => setHistoryReplayPosition(historyReplayIndex + 1));

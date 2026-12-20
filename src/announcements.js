@@ -2,6 +2,16 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-20-review-game-from-my-games',
+    date: 'December 20, 2026',
+    title: 'Review Game now opens from My Games',
+    changes: [
+      'The Review Game button on a finished bot game in My Games → History now opens the replay board in a dialog.',
+      'Chess Wars and large-board bot games replay from their saved positions, so the replay board uses the right board size and pieces.',
+      'The Play button works for large boards too, and the replay hides the match list tabs while you watch.',
+    ],
+  },
+  {
     id: '2026-12-20-stronger-move-suggestions',
     date: 'December 20, 2026',
     title: 'Move suggestions now use Stockfish and avoid short mates',
