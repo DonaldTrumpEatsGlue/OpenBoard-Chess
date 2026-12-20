@@ -3421,6 +3421,8 @@ function shutdown() {
   for (const socket of websocketServer.clients) socket.close(1001, 'Server is shutting down.');
   websocketServer.close();
   server.close(() => process.exit(0));
+  // Do not let a stuck WebSocket close handshake keep the process alive.
+  setTimeout(() => process.exit(0), 1500);
 }
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);

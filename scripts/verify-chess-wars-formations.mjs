@@ -155,6 +155,25 @@ for (const [mode, exp] of Object.entries(modes)) {
   const shot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { ...rect, scale: 1 } });
   if (shot.result?.data) writeFileSync(resolve(previewDir, `${mode.replace('war-', '')}.png`), Buffer.from(shot.result.data, 'base64'));
 }
+report['generator-8x8'] = await evaluate(`(() => {
+  const specials = chessWarsPresetRanks.flat().slice(0, 8);
+  const white = buildChessWarsFormation({ boardWidth: 8, boardHeight: 8, backRank: chessWarsBackRank, specialPieces: specials, pawnCount: 8, color: 'w', centerGap: 8 });
+  const black = buildChessWarsFormation({ boardWidth: 8, boardHeight: 8, backRank: chessWarsBackRank, specialPieces: specials, pawnCount: 8, color: 'b', centerGap: 8 });
+  const errs = [];
+  const check = (ok, msg) => { if (!ok) errs.push(msg); };
+  check(white.specialRows === 1, '8x8 specialRows');
+  check(white.specialRowSizes.join(',') === '8', '8x8 full special row');
+  check(white.pawnRank === 3 && white.blackPawnRank === 6, '8x8 pawn ranks');
+  check(white.centerGap === 2, '8x8 center gap');
+  for (let c = 0; c < 8; c += 1) check(white.placements.filter((p) => p.whiteRank === 2 && p.column === c).length === 1, '8x8 special col ' + c);
+  for (let c = 0; c < 8; c += 1) check(white.placements.filter((p) => p.whiteRank === 3 && p.column === c).length === 1, '8x8 pawn col ' + c);
+  for (const p of white.placements) {
+    const mirror = black.placements.find((q) => q.slug === p.slug && q.column === p.column && q.rank === 8 - p.whiteRank + 1);
+    check(Boolean(mirror), '8x8 mirror missing for ' + p.slug + '@' + p.column + ',' + p.whiteRank);
+  }
+  check(black.placements.length === white.placements.length, '8x8 mirror count');
+  return { ok: errs.length === 0, errors: errs, boardWidth: 8, specialPieceCount: specials.length, specialRows: white.specialRows, specialRowSizes: white.specialRowSizes, pawnRank: white.pawnRank, blackPawnRank: white.blackPawnRank, centerGap: white.centerGap };
+})()`);
 console.log(JSON.stringify(report, null, 2));
 ws.close(); chrome.kill(); server.close();
 process.exit(Object.values(report).every((entry) => entry.ok) ? 0 : 1);

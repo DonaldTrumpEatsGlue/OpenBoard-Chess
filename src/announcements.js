@@ -2,6 +2,18 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-20-chess-wars-full-width-formations',
+    date: 'December 20, 2026',
+    title: 'Chess Wars full-width formations are live',
+    changes: [
+      'Conquest now starts with 48 special pieces in rows of 18, 18, and 12 centered on ranks 2–4, White pawns on rank 5, and Black pawns on rank 14 with the exact mirrored rows on ranks 15–17.',
+      'Siege now starts with 24 special pieces in rows of 16 and 8 centered on ranks 2–3, White pawns on rank 4, and Black pawns on rank 13 with the mirrored rows on ranks 14–15.',
+      'Ranks 6–13 in Conquest and ranks 5–12 in Siege stay empty. The original eight-piece back rank stays centered on rank 1 and rank 18 or 16.',
+      'Every Chess Wars mode uses the same generator: full special rows across the board, only the final partial row centered, one uninterrupted pawn line, and Black as an exact vertical mirror of White.',
+      'Older saved Chess Wars armies are reset once so browsers do not keep the old narrow formations. Saved games in progress keep their current position.',
+    ],
+  },
+  {
     id: '2026-12-19-chess-wars-packed-formations',
     date: 'December 19, 2026',
     title: 'Chess Wars automatic packed formations',
@@ -9,7 +21,7 @@ window.OpenboardAnnouncements = [
       'Chess Wars now packs special pieces into full horizontal rows from left to right. Only the final incomplete row is centered.',
       'Every mode keeps a centered original back rank, a clear deployment gap, and one full uninterrupted pawn line across the board.',
       'Skirmish has 8 special pieces in one row. Vanguard has 12 in one full row. Battalion has 16 in rows of 14 and 2 centered. Siege has 24 in rows of 16 and 8 centered.',
-      'Conquest has 48 special pieces in rows of 18, 18, and 12 centered on ranks 2–4, pawns on rank 8, and 74 pieces per side (148 total). Black mirrors the formation on ranks 15–18 with pawns on rank 11.',
+      'Conquest has 48 special pieces in rows of 18, 18, and 12 centered on ranks 2–4, pawns on rank 5, and 74 pieces per side (148 total). Black mirrors the formation on ranks 15–18 with pawns on rank 14.',
       'Saved positions and games in progress keep their current pieces. Only new matches use the new packed formations.',
     ],
   },

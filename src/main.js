@@ -14430,7 +14430,7 @@ function setChessTypeState(state) {
   }
 }
 
-const chessWarsArmyVersion = 23;
+const chessWarsArmyVersion = 24;
 const chaosArmySize = 18;
 // The full Chess Wars preset roster. It stays in every mode's rules so custom
 // rules, pawn promotion, saved variants, and online rooms keep working.
