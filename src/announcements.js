@@ -67,7 +67,6 @@ window.OpenboardAnnouncements = [
       'Click Piece collections in the play panel or the settings dock to search, filter by category, and preview any set with White and Black examples.',
       'Auto match picks a matching collection for all 50 board themes. When you pick a collection by hand, it stays selected when you change the board.',
       'The partial Enchanted Carving set keeps the original artwork for its missing piece types. The original Openboard collection stays as the default.',
-      'The cat chat panel is back for cat opponents, alongside their speech bubbles and game reactions.',
     ],
   },
   {

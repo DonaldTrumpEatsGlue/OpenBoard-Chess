@@ -98,25 +98,22 @@
               <p class="eyebrow">PLAY THE COMPUTER</p>
               <h1>Choose your opponent.</h1>
             </div>
-            <label class="difficulty-control">
-                <span>Computer opponent · estimated Elo</span>
-              <select id="difficulty" aria-label="AI difficulty">
-                <option value="pip">Pip · Beginner · ≈250 Elo</option>
-                <option value="juniper">Juniper · Beginner · ≈400 Elo</option>
-                <option value="scout">Scout · Casual · ≈600 Elo</option>
-                <option value="moss">Moss · Casual · ≈800 Elo</option>
-                <option value="sage" selected>Sage · Intermediate · ≈1,000 Elo</option>
-                <option value="ember">Ember · Intermediate · ≈1,200 Elo</option>
-                <option value="rook">Rook · Advanced · ≈1,400 Elo</option>
-                <option value="lyra">Lyra · Advanced · ≈1,600 Elo</option>
-                <option value="vale">Vale · Expert · ≈1,800 Elo</option>
-                <option value="atlas">Atlas · Expert · ≈2,000 Elo</option>
-                <option value="nyx">Nyx · Master · ≈2,200 Elo</option>
-                <option value="sol">Sol · Master · ≈2,400 Elo</option>
-                <option value="quartz">Quartz · Elite · ≈2,600 Elo</option>
-                <option value="max">MAX ENGINE · Unrestricted · ≈3,200+ Elo</option>
-              </select>
-            </label>
+            <select id="difficulty" aria-label="AI difficulty" hidden>
+              <option value="pip">Pip · Beginner</option>
+              <option value="juniper">Juniper · Beginner</option>
+              <option value="scout">Scout · Casual</option>
+              <option value="moss">Moss · Casual</option>
+              <option value="sage" selected>Sage · Intermediate</option>
+              <option value="ember">Ember · Intermediate</option>
+              <option value="rook">Rook · Advanced</option>
+              <option value="lyra">Lyra · Advanced</option>
+              <option value="vale">Vale · Expert</option>
+              <option value="atlas">Atlas · Expert</option>
+              <option value="nyx">Nyx · Master</option>
+              <option value="sol">Sol · Master</option>
+              <option value="quartz">Quartz · Elite</option>
+              <option value="max">MAX ENGINE · Unrestricted</option>
+            </select>
           </div>
 
           <div class="match-settings" aria-label="Game settings">
@@ -137,7 +134,7 @@
 
           <div class="player-row opponent-row">
             <div class="avatar computer-avatar" aria-hidden="true">✦</div>
-            <div class="player-details"><strong id="opponent-name">Sage</strong><span id="opponent-description">A measured player who develops carefully and prefers sound trades.</span><span id="opponent-strength">≈1,000 estimated Openboard Elo</span><span class="captured-pieces" id="opponent-captured-pieces" aria-label="Pieces captured by your opponent" hidden></span></div>
+            <div class="player-details"><strong id="opponent-name">Sage</strong><span id="opponent-description">A measured player who develops carefully and prefers sound trades.</span><span id="opponent-strength">Positional style</span><span class="captured-pieces" id="opponent-captured-pieces" aria-label="Pieces captured by your opponent" hidden></span></div>
             <div class="player-tag" id="opponent-color-tag">BLACK</div>
             <time class="clock" id="opponent-clock" hidden>05:00</time>
           </div>
@@ -217,21 +214,6 @@
               <img id="cat-bot-reaction-image" src="./assets/cat-opponents/cat-reaction-loop.gif" alt="" loading="lazy" />
               <p id="cat-bot-dialogue-text"></p>
             </div>
-            <section class="cat-chat-panel" id="cat-chat-panel" aria-label="Chat with your cat opponent" hidden>
-              <div class="cat-chat-heading"><strong id="cat-chat-title">Chat with your opponent</strong><span>LOCAL CHARACTER CHAT</span></div>
-              <div class="cat-chat-log" id="cat-chat-log" role="log" aria-live="polite" aria-relevant="additions"></div>
-              <div class="cat-chat-prompts" aria-label="Quick messages">
-                <button type="button" data-cat-chat-prompt="Nice move!">Nice move</button>
-                <button type="button" data-cat-chat-prompt="Do you think I can win?">Can I win?</button>
-                <button type="button" data-cat-chat-prompt="Would you like a rematch?">Rematch?</button>
-              </div>
-              <form class="cat-chat-form" id="cat-chat-form">
-                <label class="sr-only" for="cat-chat-input">Message your cat opponent</label>
-                <input id="cat-chat-input" name="message" type="text" maxlength="160" autocomplete="off" placeholder="Say something to your opponent…" />
-                <button type="submit" class="secondary-button">Send</button>
-              </form>
-              <small class="cat-chat-note">Character dialogue is local and scripted; it does not affect legal moves.</small>
-            </section>
             <div class="bot-rating"><span>PLAY STYLE</span><strong id="bot-profile-rating">Positional style</strong></div>
           </div>
 
@@ -1106,7 +1088,7 @@
         <button class="directory-close" id="close-display-settings" type="button" aria-label="Close display settings">×</button>
       </div>
       <div class="sound-settings-controls">
-        <label class="rule-toggle"><input type="checkbox" id="show-opponent-card" checked /><span><strong>Opponent card</strong><small>Hides the bot name, difficulty, and estimated Elo card.</small></span></label>
+        <label class="rule-toggle"><input type="checkbox" id="show-opponent-card" checked /><span><strong>Opponent card</strong><small>Hides the bot name, difficulty, and play style card.</small></span></label>
         <label class="rule-toggle"><input type="checkbox" id="show-move-list" checked /><span><strong>Move list</strong><small>Hides the move history beside the board.</small></span></label>
         <label class="rule-toggle"><input type="checkbox" id="show-opening-insights" checked /><span><strong>Opening &amp; move notes</strong><small>Hides the opening name and quick move feedback card.</small></span></label>
         <label class="rule-toggle"><input type="checkbox" id="show-panel-footer" checked /><span><strong>Info footer</strong><small>Hides the privacy note, engine note, and sound controls.</small></span></label>
@@ -1197,8 +1179,8 @@
     <script defer src="./src/premove-moves.js?v=3"></script>
     <script defer src="./src/visual-themes.js?v=1"></script>
     <script defer src="./src/piece-styles.js?v=2"></script>
-    <script defer src="./src/announcements.js?v=53"></script>
+    <script defer src="./src/announcements.js?v=54"></script>
     <script defer src="./src/game-sessions.js?v=1"></script>
-    <script defer src="./src/main.js?v=175"></script>
+    <script defer src="./src/main.js?v=177"></script>
   </body>
 </html>

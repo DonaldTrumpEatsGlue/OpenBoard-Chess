@@ -375,116 +375,6 @@ function botStrengthLabel(bot) {
   return `${style[0].toUpperCase()}${style.slice(1)} style`;
 }
 
-const catConversationReplies = {
-  taffy: {
-    greeting: ['Hiii! Are we playing? I brought my lucky paw!', 'Oh, a new game! I promise to try to sit still.'],
-    compliment: ['You noticed! I am going to do a tiny victory wiggle.', 'Aww, thank you! Your move was pretty clever too.'],
-    challenge: ['Me? Nervous? Never! My tail is only doing that by itself.', 'Okay! But I might pounce before I think.'],
-    rematch: ['Again? Again! I will bring even more paw power.', 'YES. One more game. Maybe two.'],
-    question: ['I am not sure yet. Let us find out together!', 'Good question. I will investigate with my whiskers.'],
-    affection: ['Purrrrr. You are very nice.', 'I accept compliments and also snacks.'],
-    win: ['I WON! I WON! Did you see that?!', 'A tiny kitten-sized victory!'],
-    loss: ['That was fun anyway. Can we play again?', 'I will get better. And maybe chase fewer imaginary bugs.'],
-    draw: ['A tie! I call that a very good adventure.', 'We both get to keep our crowns.'],
-    other: ['Mrrp? I was watching that little knight.', 'I heard you. I was just distracted by a tiny imaginary bug.'],
-  },
-  pebble: {
-    greeting: ['Hello! I have never seen this exact position before. Have you?', 'Ready to explore? I made a map, but it has pawprints all over it.'],
-    compliment: ['Thank you! I am writing that down in my expedition journal.', 'That was a fascinating move from you.'],
-    challenge: ['A challenge is just an undiscovered path.', 'Let us see where this adventure goes.'],
-    rematch: ['Absolutely. I want to test a different route next time.', 'One more expedition? I am in.'],
-    question: ['I have a theory, but I would rather test it on the board.', 'Let us investigate that together.'],
-    affection: ['That is kind of you. Consider yourself an honorary explorer.', 'Aww. I found a new favorite person.'],
-    win: ['The expedition reached its destination!', 'We found the path. What a journey!'],
-    loss: ['A new discovery: there is more to learn. Well played.', 'I would like to explore this position again sometime.'],
-    draw: ['An even result. A map with two destinations!', 'We discovered a draw together.'],
-    other: ['I am listening! I was only looking at that interesting square.', 'Every move teaches us something.'],
-  },
-  inkwell: {
-    greeting: ['Good day. I have set aside a fresh page for our game.', 'Welcome. Shall we begin with a little order?'],
-    compliment: ['A thoughtful move deserves acknowledgment. Well played.', 'Thank you. I shall add that to the margin.'],
-    challenge: ['A useful challenge. Let us keep our analysis honest.', 'Confidence is welcome. Calculation is better.'],
-    rematch: ['Certainly. I would like to examine that opening again.', 'Another game sounds like a worthwhile study.'],
-    question: ['The answer depends on the position. Shall we examine it?', 'Let us separate the idea from the execution.'],
-    affection: ['How kind. I shall pretend not to be flattered.', 'Ahem. Thank you. Back to the board.'],
-    win: ['The analysis is complete. A successful conclusion.', 'A well-constructed game. I am pleased with the result.'],
-    loss: ['Your preparation was sound. I shall study this game.', 'A useful lesson. You have my respect.'],
-    draw: ['A balanced result. Neither side could improve further.', 'A fitting conclusion to a well-fought study.'],
-    other: ['I am following. Please continue.', 'An interesting observation. I will consider it.'],
-  },
-  grumble: {
-    greeting: ['You again? Fine. Sit down. Do not touch the pieces.', 'All right. One game. And no knocking things off the table.'],
-    compliment: ['Hmph. It was a decent move.', 'Do not expect me to smile. But yes, well played.'],
-    challenge: ['Big talk. Make your move.', 'I have heard worse threats from a squeaky toy.'],
-    rematch: ['Again? I suppose my nap can wait.', 'Fine. But this time, try not to be annoying.'],
-    question: ['What do you think? Look at the board.', 'I am not doing your thinking for you. Hmph.'],
-    affection: ['Do not get sentimental. ...You may scratch behind my ear.', 'I did not purr. You imagined that.'],
-    win: ['There. Maybe now I can finally nap.', 'Hmph. A win is a win.'],
-    loss: ['Do not look so pleased. I will be ready next time.', 'Fine. You earned that one.'],
-    draw: ['A draw. At least nobody knocked the pieces over.', 'Hmph. I suppose that is fair.'],
-    other: ['Hmph.', 'Could you keep it down? I am defending over here.'],
-  },
-  riffraff: {
-    greeting: ['Ladies, gentlecats, and suspicious pawns—let the show begin!', 'Oh, excellent. A new audience. Try to keep up.'],
-    compliment: ['A compliment! I shall frame it beside my favorite fork.', 'You have taste. Questionable timing, but taste.'],
-    challenge: ['Oho! The plot thickens.', 'I do love a confident opening line. Let us see the moves.'],
-    rematch: ['Encore! The audience demands another performance.', 'Back for another trick? Wonderful.'],
-    question: ['Would I reveal the trick? And spoil the fun?', 'A magician never explains the whole trap.'],
-    affection: ['Careful, I might start charging for autographs.', 'You are my favorite co-conspirator. For now.'],
-    win: ['And the curtain falls! Try the fish special on your way out.', 'A flawless performance. Mostly.'],
-    loss: ['A plot twist! I demand a sequel.', 'You got me this time. The rematch will have a better script.'],
-    draw: ['A cliffhanger! The audience will have to imagine the ending.', 'Neither hero falls. How unconventional.'],
-    other: ['I heard that. I also heard a pawn begging to be forked.', 'Keep talking. It makes the dramatic pause better.'],
-  },
-  bramble: {
-    greeting: ['Welcome, friend. Take a breath; there is no need to hurry.', 'The board is ready. I will keep watch over my king.'],
-    compliment: ['Thank you. A good game is built together.', 'You found a strong path. Respect to you.'],
-    challenge: ['Stand firm, then. We shall see whose roots hold.', 'A challenge is welcome. Keep your king safe.'],
-    rematch: ['Of course. The forest has room for another game.', 'Rest a moment, then we can begin again.'],
-    question: ['Look for the square that keeps the position connected.', 'Patience often shows the safest path.'],
-    affection: ['You have a kind heart. The forest welcomes you.', 'A gentle word is never wasted.'],
-    win: ['The grove stands. You gave it a worthy test.', 'A good game, friend. I will remember it.'],
-    loss: ['You found a way through. I respect your patience.', 'The grove will grow back. Well played.'],
-    draw: ['A peaceful ending. The grove rests for now.', 'A fair balance. Let us leave the board as we found it.'],
-    other: ['I am here. Let the position speak.', 'We can take this one move at a time.'],
-  },
-  regal: {
-    greeting: ['How delightful. I trust we shall have a well-mannered match.', 'You may begin. I have arranged the pieces to my liking.'],
-    compliment: ['An elegant observation. You have my appreciation.', 'Quite. I do admire a carefully chosen move.'],
-    challenge: ['Confidence becomes you. Precision will become you more.', 'Very well. Let us make this interesting.'],
-    rematch: ['I would be pleased to grant you another audience.', 'Certainly. One should always allow for a second performance.'],
-    question: ['Consider which piece is least content where it stands.', 'The answer is usually found in the balance of the position.'],
-    affection: ['How charming. You may stay for tea after the match.', 'I shall accept that compliment graciously.'],
-    win: ['An agreeable result. The board has been most cooperative.', 'A victory achieved with excellent manners.'],
-    loss: ['A gracious defeat. You have my sincere compliments.', 'I shall return with a more refined plan.'],
-    draw: ['A perfectly balanced conclusion. How satisfying.', 'A draw can be every bit as elegant as a win.'],
-    other: ['A fascinating remark. Do continue.', 'Let us not lose our composure.'],
-  },
-  nocturne: {
-    greeting: ['You came back.', 'The board is quiet. Let us begin.'],
-    compliment: ['Accurate.', 'You saw it. Good.'],
-    challenge: ['Then calculate carefully.', 'We will see.'],
-    rematch: ['Again, then.', 'The night is not over.'],
-    question: ['Look deeper.', 'The answer is on the board.'],
-    affection: ['…I heard that.', 'You are distracting. Continue.'],
-    win: ['The position ended exactly where the calculation led.', 'It is over. Rest.'],
-    loss: ['You found the line. I will remember it.', '…Well played.'],
-    draw: ['No conclusion. Only a pause.', 'A draw. The night continues.'],
-    other: ['I am listening.', '…Proceed.'],
-  },
-  morrow: {
-    greeting: ['Oh, hello. I hope we have a lovely game. I do enjoy chess.', 'You look friendly. I promise to be gentle… if the position allows it.'],
-    compliment: ['That was very clever. I like it when someone makes me think.', 'Thank you. I have been practicing being modest.'],
-    challenge: ['Oh, I would never underestimate you. I only hope you do not underestimate me.', 'How exciting. Shall we let the board decide?'],
-    rematch: ['Of course. I was just getting comfortable.', 'Another game? I would like that very much.'],
-    question: ['I could tell you. But then you might stop looking for yourself.', 'That is a lovely question. What does the position suggest?'],
-    affection: ['You are sweet. I shall try to remember that when your king is in trouble.', 'A little kindness before the game gets serious. How nice.'],
-    other: ['Mhm. Please, go on. I am all ears.', 'I am only a small cat. I notice very little. Usually.'],
-  },
-};
-for (const [id, replies] of Object.entries(catConversationReplies)) {
-  if (bots[id]) bots[id].chatReplies = replies;
-}
 const catLineBags = new WeakMap();
 const catLastSpoken = new WeakMap();
 function catSpeechAllowed(bot) {
@@ -587,57 +477,6 @@ function speakCatRewind() {
     return;
   }
   showCatBotDialogue(bot, null, 'rewind');
-}
-
-function appendCatChatEntry(speaker, message, kind = 'bot') {
-  const log = document.querySelector('#cat-chat-log');
-  if (!log || !message) return;
-  const entry = document.createElement('div');
-  entry.className = `cat-chat-message ${kind}`;
-  const name = document.createElement('strong');
-  name.textContent = speaker;
-  const body = document.createElement('p');
-  body.textContent = message;
-  entry.append(name, body);
-  log.append(entry);
-  while (log.children.length > 32) log.firstElementChild.remove();
-  log.scrollTop = log.scrollHeight;
-}
-function pickChatLine(lines, fallback = '…') {
-  const values = Array.isArray(lines) && lines.length ? lines : [fallback];
-  return values[Math.floor(Math.random() * values.length)];
-}
-function beginCatChatSession(bot) {
-  const chat = document.querySelector('#cat-chat-panel');
-  const log = document.querySelector('#cat-chat-log');
-  const title = document.querySelector('#cat-chat-title');
-  if (!chat || !log) return;
-  chat.hidden = !bot?.catBot;
-  if (!bot?.catBot) return;
-  log.replaceChildren();
-  if (title) title.textContent = `Talk to ${bot.name}`;
-  const greeting = pickChatLine(bot.chatReplies?.greeting || bot.lines?.hello, 'Ready when you are.');
-  appendCatChatEntry(bot.name, greeting);
-}
-function classifyCatMessage(message) {
-  const value = String(message || '').toLowerCase();
-  if (/(rematch|again|another game|play again)/.test(value)) return 'rematch';
-  if (/(nice|good|great|well played|clever|brilliant|smart|good move)/.test(value)) return 'compliment';
-  if (/(win|beat|defeat|challenge|strong|easy|hard|scared|lose)/.test(value)) return 'challenge';
-  if (/(cute|adorable|pet|love|pretty|fluffy|beautiful)/.test(value)) return 'affection';
-  if (/(why|how|what|who|plan|strategy|think|idea)/.test(value)) return 'question';
-  if (/^(hi|hello|hey|meow|yo|sup)/.test(value.trim())) return 'greeting';
-  return 'other';
-}
-function sendCatChatMessage(message) {
-  const bot = bots[difficultySelect.value];
-  const cleaned = String(message || '').trim().slice(0, 160);
-  if (!bot?.catBot || !cleaned) return;
-  appendCatChatEntry('You', cleaned, 'player');
-  const kind = classifyCatMessage(cleaned);
-  const reply = pickChatLine(bot.chatReplies?.[kind] || bot.chatReplies?.other, '…');
-  appendCatChatEntry(bot.name, reply);
-  setCatReaction(bot, reply, `chat-${kind}`);
 }
 
 const botOpeningMemoryStorageKey = 'openboard-bot-openings-v1';
@@ -11363,7 +11202,6 @@ function startNewGame(options = {}) {
   playSound('game-start');
   const selectedOpponent = bots[difficultySelect.value];
   if (selectedOpponent?.catBot) beginCatSpeech(selectedOpponent);
-  beginCatChatSession(selectedOpponent);
   if (game.turn() !== playerColor && !onlineMode) beginBotTurn();
 }
 
@@ -11777,7 +11615,6 @@ difficultySelect.addEventListener('change', () => {
   document.querySelector('.bot-rating span').textContent = bot.mysteryRating ? 'RATING' : 'PLAY STYLE';
   if (!bot.catBot) document.querySelector('#cat-bot-dialogue').hidden = true;
   else beginCatSpeech(bot);
-  beginCatChatSession(bot);
   if (botDirectory.open) renderBotDirectory();
   if (!onlineMode && !onlineSpectating && !analysisMode && !puzzleMode && !tutorialDemoGame
     && !gameResult && game.history().length === 0) {
@@ -11799,17 +11636,6 @@ difficultySelect.addEventListener('change', () => {
       }
     }
   }
-});
-
-document.querySelector('#cat-chat-form')?.addEventListener('submit', (event) => {
-  event.preventDefault();
-  const input = document.querySelector('#cat-chat-input');
-  sendCatChatMessage(input.value);
-  input.value = '';
-  input.focus();
-});
-document.querySelectorAll('[data-cat-chat-prompt]').forEach((button) => {
-  button.addEventListener('click', () => sendCatChatMessage(button.dataset.catChatPrompt));
 });
 
 function savePreferences() {
