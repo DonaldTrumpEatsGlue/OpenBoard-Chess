@@ -10528,6 +10528,11 @@ function showGameOver(score, termination) {
   if (!gameOverDialog.open) gameOverDialog.showModal();
 }
 
+function hideGameOverOverlay() {
+  if (gameOverDialog.open) gameOverDialog.close();
+  document.querySelector('#game-over-dock').hidden = true;
+}
+
 function setGameOverStatus(message) {
   const status = document.querySelector('#game-over-status');
   status.textContent = message;
@@ -11113,6 +11118,7 @@ document.querySelector('#undo').addEventListener('click', () => {
   insightGeneration += 1;
   moveInsights.length = game.history().length;
   gameResult = false;
+  hideGameOverOverlay();
   suggestedMove = null;
   selectedSquare = null;
   legalTargets = [];
@@ -11132,6 +11138,7 @@ document.querySelector('#redo').addEventListener('click', () => {
     else noteBotAction({ type: 'move', from: action.from, to: action.to, promotion: action.promotion ?? 'q', ...(action.customPromotionId ? { customPromotionId: action.customPromotionId } : {}) });
   }
   gameResult = false;
+  hideGameOverOverlay();
   suggestedMove = null;
   if (!onlineMode) ensureActiveBotSession();
   updateGameState();
