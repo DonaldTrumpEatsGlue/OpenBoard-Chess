@@ -94,7 +94,6 @@ function stockfishFiles() {
         )),
         cp(resolve('node_modules/flag-icons/flags/4x3'), outputFlags, { recursive: true }),
         cp(resolve('pieces'), resolve('dist/pieces'), { recursive: true }),
-        cp(resolve('piece-styles'), resolve('dist/piece-styles'), { recursive: true }),
         cp(resolve('piece-skins'), resolve('dist/piece-skins'), { recursive: true }),
         cp(resolve('board-themes'), resolve('dist/board-themes'), { recursive: true }),
         cp(resolve('Classifications'), resolve('dist/Classifications'), { recursive: true }),

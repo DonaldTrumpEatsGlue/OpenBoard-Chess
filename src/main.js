@@ -97,7 +97,8 @@ const bots = {
   // Original cat opponents. Their portrait, playing style, and dialogue are independent of the chess rules.
   taffy: {
     name: 'Taffy', elo: 300, depth: 0, variety: 12, difficulty: 'BEGINNER', style: 'attacking', catBot: true,
-    trait: 'The impulsive kitten', color: '#e7a05a',
+    trait: 'The impulsive kitten',
+    portrait: './assets/cat-opponents/taffy.png', idleGif: './assets/cat-opponents/taffy-idle.gif', color: '#e7a05a',
     description: 'A scarf-wearing kitten who pounces on tempting captures and sometimes forgets to check the whole board.',
     lines: {
       thinking: ['Hold on… that square looks suspicious.', 'I need to inspect this with my paw.', 'One tiny think. Then: pounce.', 'My brain is doing its little gears thing.'],
@@ -116,7 +117,8 @@ const bots = {
   },
   pebble: {
     name: 'Pebble', elo: 550, depth: 1, variety: 8, difficulty: 'CASUAL', style: 'positional', catBot: true,
-    trait: 'The curious explorer', color: '#c89c55',
+    trait: 'The curious explorer',
+    portrait: './assets/cat-opponents/pebble.png', idleGif: './assets/cat-opponents/pebble-idle.gif', color: '#c89c55',
     description: 'A bright-eyed explorer who likes discovering new squares, testing ideas, and learning from every exchange.',
     lines: {
       thinking: ['What is over on that square?', 'I have a theory. It involves this knight.', 'Let us see what happens if I go this way.', 'Maybe this square has a secret path.'],
@@ -135,7 +137,8 @@ const bots = {
   },
   inkwell: {
     name: 'Inkwell', elo: 750, depth: 1, variety: 5, difficulty: 'CASUAL', style: 'positional', catBot: true,
-    trait: 'The quiet scholar', color: '#a58e6d',
+    trait: 'The quiet scholar',
+    portrait: './assets/cat-opponents/inkwell.png', idleGif: './assets/cat-opponents/inkwell-idle.gif', color: '#a58e6d',
     description: 'A bespectacled book cat who prefers careful development, tidy positions, and a moment to consider every move.',
     lines: {
       thinking: ['One moment. I am checking my notes.', 'There is a line here worth studying.', 'Patience. The board will explain itself.', 'I should like to check one more page first.'],
@@ -154,7 +157,8 @@ const bots = {
   },
   grumble: {
     name: 'Grumble', elo: 950, depth: 2, variety: 4, difficulty: 'INTERMEDIATE', style: 'defensive', catBot: true,
-    trait: 'The stubborn defender', color: '#92a0a2',
+    trait: 'The stubborn defender',
+    portrait: './assets/cat-opponents/grumble.png', idleGif: './assets/cat-opponents/grumble-idle.gif', color: '#92a0a2',
     description: 'A permanently unimpressed gray cat who builds a stubborn defense and would rather hold ground than chase glory.',
     lines: {
       thinking: ['Must I do everything myself?', 'I am considering my options. Quietly.', 'This position is becoming a nuisance.', 'I was having a perfectly nice nap before this.'],
@@ -173,7 +177,8 @@ const bots = {
   },
   riffraff: {
     name: 'Riffraff', elo: 1150, depth: 2, variety: 4, difficulty: 'INTERMEDIATE', style: 'tactical', catBot: true,
-    trait: 'The cheeky trickster', color: '#a78ad4',
+    trait: 'The cheeky trickster',
+    portrait: './assets/cat-opponents/riffraff.png', idleGif: './assets/cat-opponents/riffraff-idle.gif', color: '#a78ad4',
     description: 'A theatrical troublemaker who loves forks, sneaky checks, and making perfectly respectable positions feel suspicious.',
     lines: {
       thinking: ['I wonder what you are not watching.', 'A little mischief may be in order.', 'Look over there! Just kidding.', 'Every good trick needs a dramatic pause.'],
@@ -192,7 +197,8 @@ const bots = {
   },
   bramble: {
     name: 'Bramble', elo: 1450, depth: 3, thinkMs: 750, variety: 3, difficulty: 'ADVANCED', style: 'defensive', catBot: true,
-    trait: 'The forest guardian', color: '#86a879',
+    trait: 'The forest guardian',
+    portrait: './assets/cat-opponents/bramble.png', idleGif: './assets/cat-opponents/bramble-idle.gif', color: '#86a879',
     description: 'A steady Maine Coon guardian who protects the king, values sturdy squares, and waits for opponents to overreach.',
     lines: {
       thinking: ['Let the position settle.', 'My king stays under my protection.', 'There is no need to rush.', 'Slow steps keep the roots strong.'],
@@ -211,7 +217,8 @@ const bots = {
   },
   regal: {
     name: 'Duchess Mallow', elo: 1750, depth: 3, thinkMs: 950, variety: 2, difficulty: 'EXPERT', style: 'positional', catBot: true,
-    trait: 'The composed strategist', color: '#d8c28d',
+    trait: 'The composed strategist',
+    portrait: './assets/cat-opponents/regal.png', idleGif: './assets/cat-opponents/regal-idle.gif', color: '#d8c28d',
     description: 'A poised Persian who prefers elegant development, long-term pressure, and moves that leave no loose ends.',
     lines: {
       thinking: ['A moment. I prefer a considered answer.', 'The position calls for a little refinement.', 'Let us avoid anything inelegant.', 'One should never hurry a good plan.'],
@@ -230,7 +237,8 @@ const bots = {
   },
   nocturne: {
     name: 'Nocturne', elo: 2200, depth: 5, thinkMs: 1400, variety: 1, difficulty: 'MASTER', style: 'tactical', catBot: true,
-    trait: 'The midnight tactician', color: '#7c9bd6',
+    trait: 'The midnight tactician',
+    portrait: './assets/cat-opponents/nocturne.png', idleGif: './assets/cat-opponents/nocturne-idle.gif', color: '#7c9bd6',
     description: 'A silent night hunter who calculates forcing lines, notices loose pieces, and rarely gives a second chance.',
     lines: {
       thinking: ['…', 'I have already looked three moves ahead.', 'The quiet move is often the sharpest.', '…Quiet. I am counting.'],
@@ -251,7 +259,8 @@ const bots = {
   morrow: {
     name: 'Morrow', elo: 1, depth: 20, thinkMs: 5000, variety: 1, difficulty: 'MYSTERY',
     style: 'tactical', catBot: true, unrestricted: true, mysteryRating: true,
-    trait: 'The sweet-faced enigma', color: '#61b9ad',
+    trait: 'The sweet-faced enigma',
+    portrait: './assets/cat-opponents/morrow.png', idleGif: './assets/cat-opponents/morrow-idle.gif', color: '#61b9ad',
     description: 'A soft-spoken calico who claims to be a beginner. She is unfailingly polite, strangely calm under pressure, and far more dangerous than her displayed rating suggests.',
     lines: {
       thinking: ['I am still learning. I think.', 'Please, take your time. I already have.', 'Oh, that is an interesting square. I have been looking at it for a while.', 'Let me look at this a little longer. I like to be sure.'],

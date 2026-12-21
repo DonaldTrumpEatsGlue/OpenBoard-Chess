@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#17231f" />
     <meta name="description" content="A free, original chess game with a built-in local AI opponent." />
     <title>Openboard — Play Chess</title>
-    <link rel="stylesheet" href="./src/style.css?v=99" />
+    <link rel="stylesheet" href="./src/style.css?v=100" />
   </head>
   <body>
     <div id="app">
@@ -211,7 +211,7 @@
               <p><strong>Voice</strong><span id="cat-personality-voice"></span></p>
             </div>
             <div class="cat-bot-dialogue" id="cat-bot-dialogue" role="status" aria-live="polite" hidden>
-              <span class="cat-bot-reaction-icon" aria-hidden="true">🐈</span>
+              <img id="cat-bot-reaction-image" src="./assets/cat-opponents/cat-reaction-loop.gif" alt="" loading="lazy" />
               <p id="cat-bot-dialogue-text"></p>
             </div>
             <div class="bot-rating"><span>PLAY STYLE</span><strong id="bot-profile-rating">Positional style</strong></div>
@@ -1181,6 +1181,6 @@
     <script defer src="./src/piece-styles.js?v=4"></script>
     <script defer src="./src/announcements.js?v=57"></script>
     <script defer src="./src/game-sessions.js?v=1"></script>
-    <script defer src="./src/main.js?v=183"></script>
+    <script defer src="./src/main.js?v=184"></script>
   </body>
 </html>
