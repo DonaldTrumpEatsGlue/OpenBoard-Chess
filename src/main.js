@@ -722,6 +722,7 @@ let authUsername = '';
 let sidebarProfileRequestFor = '';
 let sidebarProfileRequestId = 0;
 let sidebarProfileIdentity = null;
+let ownPlayerProfile = null;
 let authMode = 'signup';
 let passwordRecoveryMode = false;
 let passwordRecoveryCodeMode = false;
@@ -5912,6 +5913,10 @@ async function loadPlayerProfile(username = '') {
       };
     }
     if (!username) authUsername = profile.username;
+    if (!username || isCurrentUserProfile(profile)) {
+      ownPlayerProfile = profile;
+      renderHumanPlayerRow();
+    }
     renderPlayerProfile(profile, !username || profile.isOwnProfile === true);
     status.textContent = username
       ? `Public profile for @${profile.username}.`
@@ -6038,6 +6043,8 @@ function updateSidebarAccountControls(isSignedIn) {
     sidebarProfileRequestId += 1;
     sidebarProfileRequestFor = '';
     sidebarProfileIdentity = null;
+    ownPlayerProfile = null;
+    renderHumanPlayerRow();
     return;
   }
 
@@ -6054,6 +6061,7 @@ function updateSidebarAccountControls(isSignedIn) {
   if (sidebarProfileIdentity?.userId === userId) {
     const flag = createCountryFlag(sidebarProfileIdentity.countryCode);
     if (flag) profileFlag.append(flag);
+    renderHumanPlayerRow();
     return;
   }
   if (sidebarProfileRequestFor === userId) return;
@@ -6066,6 +6074,8 @@ function updateSidebarAccountControls(isSignedIn) {
       || (authSession.user?.id || authSession.access_token) !== userId) return;
     authUsername = profile.username;
     sidebarProfileIdentity = { userId, countryCode: profile.countryCode };
+    ownPlayerProfile = profile;
+    renderHumanPlayerRow();
     profileName.textContent = `@${profile.username}`;
     profileFlag.replaceChildren();
     const flag = createCountryFlag(profile.countryCode);
@@ -6075,6 +6085,20 @@ function updateSidebarAccountControls(isSignedIn) {
   }).catch((error) => {
     if (requestId === sidebarProfileRequestId) {
       console.error('Could not load sidebar profile details:', error);
+      if (authSession?.access_token && (authUsername || authSession.user?.user_metadata?.username)) {
+        const metadataCountryCode = authSession.user?.user_metadata?.country_code || '';
+        ownPlayerProfile = {
+          id: authSession.user?.id || '',
+          username: authUsername || authSession.user.user_metadata.username,
+          countryCode: sidebarProfileIdentity?.countryCode
+            || (/^[A-Za-z]{2}$/.test(metadataCountryCode) ? metadataCountryCode.toUpperCase() : null),
+          onlineElo: null,
+          onlineGames: 0,
+          onlineChaosElo: null,
+          onlineChaosGames: 0,
+        };
+        renderHumanPlayerRow();
+      }
     }
   });
 }
@@ -10513,6 +10537,7 @@ function handleOnlineMessage(socket, message) {
       const opponentColor = playerColor === 'w' ? 'b' : 'w';
       renderOnlineOpponentProfile(message.playerProfiles[opponentColor], opponentColor);
     }
+    refreshOwnPlayerProfile();
     updateOnlineStatus('Game result saved. Your online Elo estimate and profile record are updated.');
     if (!playerProfilePage.hidden) loadPlayerProfile(
       new URLSearchParams(location.search).get('username') || '',
@@ -11236,6 +11261,49 @@ function startNewGame(options = {}) {
   if (game.turn() !== playerColor && !onlineMode) beginBotTurn();
 }
 
+function renderHumanPlayerRow() {
+  if (onlineSpectating) return;
+  const row = document.querySelector('.human-row');
+  if (!row) return;
+  const nameElement = row.querySelector('.player-details strong');
+  const avatar = row.querySelector('.avatar');
+  const eloElement = row.querySelector('#human-elo');
+  const profile = authSession?.access_token ? ownPlayerProfile : null;
+  if (!profile?.username) {
+    nameElement.textContent = 'You';
+    avatar.textContent = 'Y';
+    eloElement.textContent = '';
+    eloElement.hidden = true;
+    row.dataset.playerId = '';
+    return;
+  }
+  nameElement.replaceChildren(createOnlinePlayerName(profile));
+  avatar.textContent = [...profile.username][0].toUpperCase();
+  row.dataset.playerId = profile.id || '';
+  const normal = onlineMode
+    ? (Number.isInteger(profile.onlineElo) && Number(profile.onlineGames) > 0
+      ? Number(profile.onlineElo).toLocaleString() : 'Unrated')
+    : getOfflineRating().rating.toLocaleString();
+  const chaos = onlineMode
+    ? (Number.isInteger(profile.onlineChaosElo) && Number(profile.onlineChaosGames) > 0
+      ? Number(profile.onlineChaosElo).toLocaleString() : 'Unrated')
+    : getOfflineRating('chaos').rating.toLocaleString();
+  eloElement.textContent = `Normal Elo ${normal} · Chess Wars Elo ${chaos}`;
+  eloElement.hidden = false;
+}
+
+async function refreshOwnPlayerProfile() {
+  if (!authSession?.access_token) return;
+  try {
+    const profile = await requestPlayerProfile();
+    if (!authSession?.access_token) return;
+    ownPlayerProfile = profile;
+    renderHumanPlayerRow();
+  } catch (error) {
+    console.error('Could not refresh your profile Elo:', error);
+  }
+}
+
 function updateColorLabels() {
   if (onlineSpectating) {
     document.querySelector('#human-color-tag').textContent = 'WHITE';
@@ -11252,8 +11320,7 @@ function updateColorLabels() {
   document.querySelector('#opponent-captured-pieces').setAttribute('aria-label', 'Pieces captured by your opponent');
   document.querySelector('#human-color-tag').textContent = playerColor === 'w' ? 'WHITE' : 'BLACK';
   document.querySelector('#opponent-color-tag').textContent = playerColor === 'w' ? 'BLACK' : 'WHITE';
-  document.querySelector('.human-row .player-details strong').textContent = 'You';
-  document.querySelector('.human-row .avatar').textContent = 'Y';
+  renderHumanPlayerRow();
   const isHumanOpponent = onlineMode;
   document.querySelector('#opponent-description').hidden = isHumanOpponent;
   document.querySelector('#opponent-strength').hidden = false;
@@ -11296,9 +11363,13 @@ function renderOnlineOpponentProfile(profile, color) {
   nameElement.replaceChildren(createOnlinePlayerName(profile));
   document.querySelector('.opponent-row .avatar').textContent = [...profile.username][0].toUpperCase();
   document.querySelector('.opponent-row').dataset.playerId = profile.id || '';
-  strength.textContent = Number.isInteger(profile.onlineElo)
-    ? `ELO: ${profile.onlineElo.toLocaleString()}`
-    : 'Unrated';
+  const normalElo = Number.isInteger(profile.onlineElo)
+    ? `Normal Elo ${profile.onlineElo.toLocaleString()}`
+    : 'Normal Elo Unrated';
+  const chaosElo = Number.isInteger(profile.onlineChaosElo)
+    ? `Chess Wars Elo ${profile.onlineChaosElo.toLocaleString()}`
+    : 'Chess Wars Elo Unrated';
+  strength.textContent = `${normalElo} · ${chaosElo}`;
   document.querySelector('#opponent-color-tag').textContent = color === 'w' ? 'WHITE' : 'BLACK';
 }
 

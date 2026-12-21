@@ -27,6 +27,7 @@ body[data-interface-theme="light"] .topbar-note, body[data-interface-theme="ligh
 body[data-interface-theme="light"] .game-panel, body[data-interface-theme="light"] .difficulty-control select, body[data-interface-theme="light"] .match-settings select { color: #27382d; border-color: #21382620; background: #fffefa; }
 body[data-interface-theme="light"] .opponent-card { border-color: #223b2720; background: #ffffffa8; }
 body[data-interface-theme="light"] .player-details span, body[data-interface-theme="light"] .opponent-card > p, body[data-interface-theme="light"] .section-title span { color: #68796d; }
+body[data-interface-theme="light"] .player-details .player-elo { color: #58751b; }
 body[data-interface-theme="light"] .icon-button, body[data-interface-theme="light"] .secondary-actions button { color: #304337; border-color: #233c2c26; background: #ffffff9e; }
 body[data-interface-theme="light"] .clock { color: #24352b; background: #fff; }
 body[data-interface-theme="light"] .game-message { color: #46603f; }
@@ -147,6 +148,8 @@ h1 { margin-bottom: 0; font-family: Manrope, sans-serif; font-size: clamp(25px, 
 .player-details { display: grid; min-width: 0; gap: 3px; }
 .player-details strong { font-size: 12px; font-weight: 600; }
 .player-details span { color: #b3c0b5; font-size: clamp(12px, .85vw, 14px); line-height: 1.5; }
+.player-details .player-elo { color: var(--lime); font-size: clamp(11px, .78vw, 13px); font-weight: 600; }
+.player-details .player-elo[hidden] { display: none; }
 .captured-pieces { display: flex; min-height: 16px; flex-wrap: wrap; align-items: center; gap: 1px; }
 .captured-pieces[hidden] { display: none; }
 .captured-pieces .captured-piece { display: inline-grid; width: 15px; height: 16px; place-items: center; font-family: "DejaVu Sans", "Segoe UI Symbol", serif; font-size: 15px; line-height: 1; }
