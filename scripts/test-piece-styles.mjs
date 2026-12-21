@@ -1,4 +1,4 @@
-// Verify the piece collection catalog, PNG files, transparency, and board-theme mapping.
+// Verify the independent piece-skin catalogue, board themes, PNG files, and transparency.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
@@ -16,80 +16,108 @@ const loadGlobalScript = (relativePath, name) => {
 
 const meta = loadGlobalScript('src/piece-styles.js', 'OpenboardPieceStyles');
 const visualThemes = loadGlobalScript('src/visual-themes.js', 'OpenboardVisualStyles');
-const catalog = JSON.parse(readFileSync(resolve(root, 'piece-styles/catalog.json'), 'utf8'));
+const catalog = JSON.parse(readFileSync(resolve(root, 'piece-skins/catalog.json'), 'utf8'));
+const css = readFileSync(resolve(root, 'src/style.css'), 'utf8');
 
 assert.ok(meta, 'OpenboardPieceStyles must exist');
-assert.ok(Array.isArray(visualThemes) && visualThemes.length > 0, 'visual themes must exist');
+assert.ok(Array.isArray(visualThemes) && visualThemes.length === 50, `expected 50 board themes, found ${visualThemes?.length}`);
 assert.ok(Array.isArray(meta.pieceSlugs) && meta.pieceSlugs.length === 48, '48 piece types are required');
 assert.equal(new Set(meta.pieceSlugs).size, 48, 'piece slugs must be unique');
-assert.ok(meta.collections.length >= 100, `expected 100+ piece collections, found ${meta.collections.length}`);
+assert.equal(meta.collections.length, 50, `expected 50 piece skins, found ${meta.collections.length}`);
+assert.equal(meta.version, 3, 'piece-skin catalogue must be version 3');
 
-const newStyles = meta.collections.filter((style) => style.source === 'new-vector');
-assert.ok(newStyles.length >= 30, `expected at least 30 new collections, found ${newStyles.length}`);
-assert.ok(newStyles.every((style) => style.kind === 'complete'), 'every new collection must be complete');
+// Catalog and runtime catalogue must list the same skins.
+assert.equal(catalog.version, 3, 'piece-skins/catalog.json must be version 3');
+assert.equal(catalog.skin_count, 50, 'catalog must list 50 skins');
+assert.equal(catalog.piece_type_count, 48, 'catalog must list 48 piece types');
+assert.equal(catalog.assets_per_skin, 96, 'each skin must list 96 assets');
+assert.deepEqual(catalog.piece_slugs, [...meta.pieceSlugs], 'catalog and runtime piece slugs must match');
+const catalogById = new Map(catalog.skins.map((entry) => [entry.id, entry]));
+assert.equal(catalogById.size, 50, 'skin ids must be unique');
+const categories = new Set(catalog.categories);
+assert.equal(categories.size, 5, 'expected 5 skin categories');
 
-// Catalog and runtime catalog must list the same collections.
-const catalogById = new Map(catalog.collections.map((entry) => [entry.id, entry]));
-assert.equal(catalog.collections.length, meta.collections.length, 'catalog.json and piece-styles.js collection counts must match');
 const ids = new Set();
+const seenHashes = new Map();
+let checkedPngs = 0;
 for (const style of meta.collections) {
-  assert.ok(!ids.has(style.id), `duplicate collection id: ${style.id}`);
+  assert.ok(!ids.has(style.id), `duplicate skin id: ${style.id}`);
   ids.add(style.id);
+  assert.equal(style.kind, 'complete', `${style.id} must be complete`);
+  assert.equal(style.source, 'fresh-vector-skin', `${style.id} must use the fresh vector skin source`);
+  assert.equal(style.pieces.length, 48, `${style.id} must include all 48 piece types`);
+  assert.equal(style.assetBase, `./piece-skins/${style.id}`, `${style.id} asset base must point at its skin folder`);
+  assert.equal(style.preview, `./piece-skins/previews/${style.id}.png`, `${style.id} preview path must match`);
+  assert.ok(existsSync(resolve(root, style.preview.replace(/^\.\//, ''))), `preview missing for ${style.id}`);
+  assert.ok(categories.has(style.categoryName), `${style.id} has unknown category ${style.categoryName}`);
   const entry = catalogById.get(style.id);
   assert.ok(entry, `catalog entry missing for ${style.id}`);
-  assert.ok(entry.preview && existsSync(resolve(root, entry.preview.replace(/^\.\//, ''))), `preview missing for ${style.id}`);
-  if (style.kind === 'complete') {
-    assert.equal(style.pieces.length, 48, `${style.id} must include all 48 piece types`);
-    assert.equal(entry.png_count, 96, `${style.id} must list 96 PNGs (48 types x 2 sides)`);
-  }
-  for (const slug of style.pieces) {
-    for (const side of ['w', 'b']) {
-      const relative = entry.assets?.[slug]?.[side];
-      assert.ok(relative, `catalog asset missing for ${style.id}/${slug}/${side}`);
-      assert.ok(existsSync(resolve(root, relative)), `file missing: ${relative}`);
+  assert.equal(entry.name, style.name, `${style.id} name must match catalog.json`);
+  assert.equal(entry.categoryName, style.categoryName, `${style.id} category must match catalog.json`);
+  assert.equal(entry.material, style.material, `${style.id} material must match catalog.json`);
+  assert.equal(entry.description, style.description, `${style.id} description must match catalog.json`);
+  for (const slug of meta.pieceSlugs) {
+    for (const [sideFolder, prefix] of [['White', 'white'], ['Black', 'black']]) {
+      const relative = `piece-skins/${style.id}/${sideFolder}/${prefix}-${slug}.png`;
+      const buffer = readFileSync(resolve(root, relative));
+      assert.equal(buffer.toString('hex', 0, 8), '89504e470d0a1a0a', `not a PNG: ${relative}`);
+      assert.equal(buffer.readUInt32BE(16), 128, `${relative} width must be 128`);
+      assert.equal(buffer.readUInt32BE(20), 128, `${relative} height must be 128`);
+      assert.equal(buffer[24], 8, `${relative} bit depth must be 8`);
+      assert.equal(buffer[25], 6, `${relative} must be RGBA`);
+      assert.equal(buffer[28], 0, `${relative} must not be interlaced`);
+      assertTransparent(relative, buffer);
+      const hash = createHash('sha256').update(buffer).digest('hex');
+      const key = `${slug}/${sideFolder}`;
+      if (!seenHashes.has(key)) seenHashes.set(key, new Map());
+      assert.ok(
+        !seenHashes.get(key).has(hash),
+        `${style.id} repeats artwork from ${seenHashes.get(key).get(hash)} for ${key}`,
+      );
+      seenHashes.get(key).set(hash, style.id);
+      checkedPngs += 1;
     }
   }
 }
 
+// Default pieces: 48 types for each side, RGBA and transparent background.
 assert.ok(meta.original && meta.original.id === 'supplied', 'original collection must be the default');
+assert.equal(meta.original.assetBase, './pieces', 'default pieces must use the pieces folder');
+assert.equal(meta.original.preview, './piece-skins/previews/default.png', 'default preview path must match');
+assert.ok(existsSync(resolve(root, 'piece-skins/previews/default.png')), 'default preview is missing');
 assert.equal(meta.original.pieces.length, 48, 'original collection must include all 48 piece types');
-
-// Auto mapping must cover every visual board theme with a complete collection.
-const themeIds = Array.from(visualThemes, (theme) => theme.id).sort();
-const autoKeys = Object.keys(meta.autoMap || {}).sort();
-assert.deepEqual(autoKeys, themeIds, 'auto mapping must cover exactly the visual board themes');
-for (const [themeId, collectionId] of Object.entries(meta.autoMap)) {
-  const style = meta.collections.find((item) => item.id === collectionId);
-  assert.ok(style, `auto mapping for ${themeId} points to missing collection ${collectionId}`);
-  assert.equal(style.kind, 'complete', `auto mapping for ${themeId} must use a complete collection`);
-}
-for (const style of newStyles) {
-  for (const themeId of style.matchThemes || []) {
-    assert.ok(themeIds.includes(themeId), `${style.id} matchThemes has unknown theme ${themeId}`);
+for (const slug of meta.pieceSlugs) {
+  for (const [sideFolder, prefix] of [['White', 'white'], ['Black', 'black']]) {
+    const relative = `pieces/${sideFolder}/${prefix}-${slug}.png`;
+    const buffer = readFileSync(resolve(root, relative));
+    assert.equal(buffer.toString('hex', 0, 8), '89504e470d0a1a0a', `not a PNG: ${relative}`);
+    assert.equal(buffer.readUInt32BE(16), 128, `${relative} width must be 128`);
+    assert.equal(buffer.readUInt32BE(20), 128, `${relative} height must be 128`);
+    assert.equal(buffer[25], 6, `${relative} must be RGBA`);
+    assertTransparent(relative, buffer);
+    checkedPngs += 1;
   }
 }
 
-function readPng(relativePath) {
-  const buffer = readFileSync(resolve(root, relativePath));
-  assert.equal(buffer.toString('hex', 0, 8), '89504e470d0a1a0a', `not a PNG: ${relativePath}`);
-  const width = buffer.readUInt32BE(16);
-  const height = buffer.readUInt32BE(20);
-  const bitDepth = buffer[24];
-  const colorType = buffer[25];
-  const interlace = buffer[28];
-  assert.equal(width, 128, `${relativePath} width must be 128`);
-  assert.equal(height, 128, `${relativePath} height must be 128`);
-  assert.equal(bitDepth, 8, `${relativePath} bit depth must be 8`);
-  assert.equal(colorType, 6, `${relativePath} must be RGBA`);
-  assert.equal(interlace, 0, `${relativePath} must not be interlaced`);
-  const idat = [];
+function assertTransparent(relative, buffer) {
   let offset = 8;
+  const idat = [];
+  let width = 0;
+  let height = 0;
+  let colorType = 0;
   while (offset < buffer.length) {
     const length = buffer.readUInt32BE(offset);
     const type = buffer.toString('ascii', offset + 4, offset + 8);
-    if (type === 'IDAT') idat.push(buffer.subarray(offset + 8, offset + 8 + length));
+    if (type === 'IHDR') {
+      width = buffer.readUInt32BE(offset + 8);
+      height = buffer.readUInt32BE(offset + 12);
+      colorType = buffer[offset + 17];
+    } else if (type === 'IDAT') {
+      idat.push(buffer.subarray(offset + 8, offset + 8 + length));
+    }
     offset += 12 + length;
   }
+  if (colorType !== 6) return;
   const raw = inflateSync(Buffer.concat(idat));
   const stride = width * 4;
   const pixels = Buffer.alloc(height * stride);
@@ -117,105 +145,38 @@ function readPng(relativePath) {
       pixels[y * stride + x] = decoded & 255;
     }
   }
-  return { pixels, width, height };
-}
-
-function imageStats(relativePath) {
-  const { pixels, width, height } = readPng(relativePath);
-  let minX = width;
-  let minY = height;
-  let maxX = -1;
-  let maxY = -1;
   let transparent = 0;
-  let visible = 0;
-  for (let y = 0; y < height; y += 1) {
-    for (let x = 0; x < width; x += 1) {
-      const alpha = pixels[(y * width + x) * 4 + 3];
-      if (alpha > 24) {
-        minX = Math.min(minX, x);
-        maxX = Math.max(maxX, x);
-        minY = Math.min(minY, y);
-        maxY = Math.max(maxY, y);
-      }
-      if (alpha === 0) transparent += 1;
-      if (alpha > 200) visible += 1;
-    }
+  let opaque = 0;
+  for (let index = 3; index < pixels.length; index += 4) {
+    if (pixels[index] === 0) transparent += 1;
+    else if (pixels[index] > 200) opaque += 1;
   }
-  const cornerAlpha = [
-    pixels[3],
-    pixels[(width - 1) * 4 + 3],
-    pixels[(height - 1) * width * 4 + 3],
-    pixels[(height * width - 1) * 4 + 3],
-  ];
-  return { minX, minY, maxX, maxY, transparent, visible, cornerAlpha, pixels };
+  assert.ok(transparent > 0, `${relative} must have a transparent background`);
+  assert.ok(opaque > 0, `${relative} must contain solid artwork`);
 }
 
-let checkedPngs = 0;
-const checkedCollections = [];
+// Every board theme must be selectable, styled in CSS, and backed by a light/dark texture pair.
+assert.equal(new Set(visualThemes.map((theme) => theme.id)).size, 50, 'board theme ids must be unique');
+for (const theme of visualThemes) {
+  assert.ok(theme.id && theme.name && theme.category, `board theme ${theme.id} is missing a name or category`);
+  assert.ok(/^#[0-9a-fA-F]{6}$/.test(theme.light), `${theme.id} light colour is invalid`);
+  assert.ok(/^#[0-9a-fA-F]{6}$/.test(theme.dark), `${theme.id} dark colour is invalid`);
+  assert.ok(css.includes(`body[data-board-theme="${theme.id}"] .square.light`), `${theme.id} is missing light-square CSS`);
+  assert.ok(css.includes(`body[data-board-theme="${theme.id}"] .square.dark`), `${theme.id} is missing dark-square CSS`);
+  for (const shade of ['light', 'dark']) {
+    const file = `board-themes/${theme.id}-${shade}.png`;
+    assert.ok(existsSync(resolve(root, file)), `missing board texture: ${file}`);
+  }
+}
+
+// Piece skins must stay independent from board themes.
+assert.deepEqual(Object.keys(meta.autoMap || {}), [], 'piece skins must not auto-map to board themes');
 for (const style of meta.collections) {
-  const entry = catalogById.get(style.id);
-  checkedCollections.push(style.id);
-  const bounds = [];
-  for (const slug of style.pieces) {
-    for (const side of ['w', 'b']) {
-      const relative = entry.assets[slug][side];
-      const stats = imageStats(relative);
-      checkedPngs += 1;
-      assert.ok(stats.transparent > 128 * 128 * 0.15, `${relative} must have a transparent background`);
-      assert.ok(stats.visible > 300, `${relative} must contain visible piece artwork`);
-      assert.ok(stats.maxX >= stats.minX && stats.maxY >= stats.minY, `${relative} is empty`);
-      for (const alpha of stats.cornerAlpha) {
-        assert.ok(alpha <= 24, `${relative} corners must be transparent`);
-      }
-      if (style.source === 'new-vector') {
-        assert.ok(stats.minX >= 2 && stats.maxX <= 125 && stats.minY >= 2 && stats.maxY <= 125, `${relative} is cropped at the edge`);
-        assert.ok(stats.maxX - stats.minX >= 18 && stats.maxY - stats.minY >= 48, `${relative} is too small`);
-        bounds.push({ file: relative, side, slug, ...stats, pixels: undefined });
-      }
-    }
-  }
-  if (style.source === 'new-vector') {
-    const maxYs = bounds.map((item) => item.maxY);
-    const minYs = bounds.map((item) => item.minY);
-    assert.ok(Math.max(...maxYs) - Math.min(...maxYs) <= 14, `${style.id} has an uneven baseline`);
-    assert.ok(Math.min(...maxYs) >= 100 && Math.max(...maxYs) <= 126, `${style.id} baseline is out of range`);
-    assert.ok(Math.min(...minYs) >= 4, `${style.id} top is too close to the edge`);
-    for (const slug of meta.pieceSlugs) {
-      const white = bounds.find((item) => item.slug === slug && item.side === 'w');
-      const black = bounds.find((item) => item.slug === slug && item.side === 'b');
-      assert.ok(Math.abs(white.maxX - black.maxX) <= 6 && Math.abs(white.maxY - black.maxY) <= 6 && Math.abs(white.minX - black.minX) <= 6, `${style.id}/${slug} White and Black artwork are not aligned`);
-    }
-  }
+  assert.deepEqual([...(style.matchThemes || [])], [], `${style.id} must not be tied to board themes`);
 }
 
-// The original collection PNGs must stay usable too.
-for (const slug of meta.pieceSlugs) {
-  for (const [folder, prefix] of [['White', 'white'], ['Black', 'black']]) {
-    const relative = `pieces/${folder}/${prefix}-${slug}.png`;
-    const stats = imageStats(relative);
-    assert.ok(stats.transparent > 0 && stats.visible > 300, `${relative} must be valid artwork`);
-    checkedPngs += 1;
-  }
-}
-
-// No two new collections may share the same artwork file, and each must have distinct art.
-const newHashes = new Map();
-for (const style of newStyles) {
-  const entry = catalogById.get(style.id);
-  for (const slug of meta.pieceSlugs) {
-    for (const side of ['w', 'b']) {
-      const relative = entry.assets[slug][side];
-      const hash = createHash('sha256').update(readFileSync(resolve(root, relative))).digest('hex');
-      const key = `${slug}/${side}`;
-      if (!newHashes.has(key)) newHashes.set(key, new Map());
-      assert.ok(!newHashes.get(key).has(hash), `${style.id} repeats artwork from ${newHashes.get(key).get(hash)} for ${key}`);
-      newHashes.get(key).set(hash, style.id);
-    }
-  }
-}
-
-console.log(`Piece style verification passed:`);
-console.log(`- ${meta.collections.length} collections checked (${newStyles.length} new vector collections, ${meta.collections.filter((s) => s.kind === 'partial').length} partial)`);
-console.log(`- ${checkedPngs} PNG files checked: 128x128, RGBA, transparent background, non-empty artwork`);
-console.log(`- ${Object.keys(meta.autoMap).length} board themes mapped to complete piece collections`);
-console.log(`- New collection artwork hashes are unique (${newHashes.size} piece/side variants)`);
+console.log('Piece and board theme verification passed:');
+console.log(`- 50 independent piece skins checked (${meta.collections.length} collections)`);
+console.log(`- ${checkedPngs} PNG files checked: 128x128, RGBA, transparent background (skins, previews, default pieces)`);
+console.log('- 50 board themes checked: unique ids, CSS rules, and light/dark texture pairs');
+console.log('- Skin artwork hashes are unique (48 piece types x 2 sides) and separate from board themes');

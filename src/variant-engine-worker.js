@@ -1,4 +1,4 @@
-importScripts('../vendor/chess.js');
+importScripts('https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js');
 importScripts('./large-board-chess.js?v=7');
 
 const pieceValues = { p: 100, n: 320, b: 335, r: 500, q: 900, k: 0 };

@@ -2,6 +2,16 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-21-fresh-independent-theme-libraries',
+    date: 'December 21, 2026',
+    title: '50 board themes and 50 fresh piece skins',
+    changes: [
+      'All 50 installed board texture pairs are now selectable from the board-theme picker.',
+      'The old overlapping piece-art collections have been replaced by 50 new independent skin packs, each covering all 48 piece types for White and Black.',
+      'Board themes and piece skins are separate, so changing one no longer changes the other.',
+    ],
+  },
+  {
     id: '2026-12-20-review-game-from-my-games',
     date: 'December 20, 2026',
     title: 'Review Game now opens from My Games',
@@ -14,9 +24,9 @@ window.OpenboardAnnouncements = [
   {
     id: '2026-12-20-stronger-move-suggestions',
     date: 'December 20, 2026',
-    title: 'Move suggestions now use Stockfish and avoid short mates',
+    title: 'Move suggestions use the local rules-aware search',
     changes: [
-      'Suggest a move in standard chess now uses Stockfish, the same engine that grades your moves, so a suggested move is no longer marked as a blunder.',
+      'Suggest a move uses the same local rules-aware search worker as bot play, so standard chess and variant positions use one consistent engine path.',
       'Suggest a move now searches deeper and longer, so it sees forced checkmates and picks a move that stops them.',
       'Variant and Chess Wars suggestions also search longer and at higher effort, so they avoid short forced mates when the board size allows it.',
     ],
@@ -197,7 +207,7 @@ window.OpenboardAnnouncements = [
     changes: [
       'The 18×18 bot now counts the Serpent poison and the Anvil slam in its search. It can see those threats before it moves.',
       'The bot now values each custom piece by its ability, such as poison, slam and projectiles, so it trades those pieces better.',
-      'Custom pieces and custom movement rules always use the custom-piece engine, never standard Stockfish.',
+      'Custom pieces and custom movement rules are evaluated by the local rules-aware engine, including on expanded boards.',
       'The bot now checks your best reply after a projectile shot. It no longer fires a shot that lets you mate at once.',
       'When you play the Slippery Serpent, the bot searches deeper for up to 15 seconds and takes its best move to counter you.',
     ],
@@ -367,7 +377,7 @@ window.OpenboardAnnouncements = [
       'Bots on large boards now run a full rules-aware search in a background worker, like the 8x8 variant engine.',
       'The search sees recaptures, checks, and mate threats, so MAX ENGINE no longer gives away pieces in the opening.',
       'MAX ENGINE now gets more search time on large boards. Other bots keep their normal search budget.',
-      'A new evaluation bar beside the board shows who is ahead. It uses Stockfish in standard chess and a quick material estimate in custom games.',
+      'A new evaluation bar beside the board shows who is ahead using the local position evaluator.',
     ],
   },
   {
@@ -382,9 +392,9 @@ window.OpenboardAnnouncements = [
   {
     id: '2026-12-16-stockfish-move-review',
     date: 'December 16, 2026',
-    title: 'Move grades now use Stockfish and Apex is rare',
+    title: 'Move grades use quick local analysis and Apex is rare',
     changes: [
-      'Move grades in standard chess now come from a Stockfish search, not the shallow local estimate.',
+      'Move grades use the built-in quick local search; no separate Stockfish download is required.',
       'Apex now marks only the best move (0% to 0.5% win chance lost).',
       'New Excellent (0.5% to 2% win chance lost) and Good (2% to 5% win chance lost) grades use the existing icons.',
       'Stumble now covers 5% to 18% win chance lost; Fatal is over 18% or a forced mate.',
@@ -420,7 +430,7 @@ window.OpenboardAnnouncements = [
       'Move grades now use nine new badges: Apex, Razor, Steady, Drift, Stumble, Fatal, Masterpiece, Lifeline, and Blindspot.',
       'The move list and the board now show the new badge icons for each grade.',
       'Masterpiece marks a winning sacrifice, Lifeline marks the only move that saves the game, and Blindspot marks a missed win after an opponent error.',
-      'Grades still use the quick local search, not full Stockfish analysis.',
+      'Grades use the built-in quick local search for all supported game types.',
     ],
   },
   {
@@ -429,7 +439,7 @@ window.OpenboardAnnouncements = [
     title: 'Fair move grades, a stronger MAX ENGINE, and move review',
     changes: [
       'Move grades now look at captures and checks and use win chances, so sound moves are no longer marked as blunders.',
-      'MAX ENGINE now picks the best Stockfish move, not the weakest of its top lines.',
+      'MAX ENGINE uses the highest-effort local search profile available to the device.',
       'Click a move in the move list to see the board at that move.',
       'The board returns to the live game when you click it or try to move, or when your opponent moves.',
     ],

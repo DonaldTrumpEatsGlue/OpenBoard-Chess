@@ -20,11 +20,7 @@ const pieceStyleCollections = Array.isArray(pieceStyleCatalog.collections) ? pie
 const pieceStyleById = pieceStyleCatalog.byId instanceof Map ? pieceStyleCatalog.byId : new Map(pieceStyleCollections.map((style) => [style.id, style]));
 function selectedPieceCollection() {
   const selected = pieceSetSelect?.value || 'supplied';
-  if (selected === 'supplied') return pieceStyleCatalog.original || null;
-  if (selected === 'auto') {
-    const autoId = pieceStyleCatalog.autoMap?.[boardThemeSelect?.value] || pieceStyleCollections[0]?.id;
-    return pieceStyleById.get(autoId) || pieceStyleCollections[0] || null;
-  }
+  if (selected === 'supplied' || selected === 'auto') return pieceStyleCatalog.original || null;
   return pieceStyleById.get(selected) || null;
 }
 function pieceCollectionAssetUrl(style, sideFolder, prefix, slug, version) {
@@ -96,13 +92,12 @@ const bots = {
     thinkMs: 30000,
     difficulty: 'UNRESTRICTED',
     unrestricted: true,
-    description: 'Full Stockfish 19 strength with no skill restriction. Its effective strength varies with search time and device.',
+    description: 'The highest-effort local search profile. Its effective strength varies with search time and device.',
   },
   // Original cat opponents. Their portrait, playing style, and dialogue are independent of the chess rules.
   taffy: {
     name: 'Taffy', elo: 300, depth: 0, variety: 12, difficulty: 'BEGINNER', style: 'attacking', catBot: true,
-    trait: 'The impulsive kitten',
-    portrait: './assets/cat-opponents/taffy.png', idleGif: './assets/cat-opponents/taffy-idle.gif', color: '#e7a05a',
+    trait: 'The impulsive kitten', color: '#e7a05a',
     description: 'A scarf-wearing kitten who pounces on tempting captures and sometimes forgets to check the whole board.',
     lines: {
       thinking: ['Hold on… that square looks suspicious.', 'I need to inspect this with my paw.', 'One tiny think. Then: pounce.', 'My brain is doing its little gears thing.'],
@@ -121,8 +116,7 @@ const bots = {
   },
   pebble: {
     name: 'Pebble', elo: 550, depth: 1, variety: 8, difficulty: 'CASUAL', style: 'positional', catBot: true,
-    trait: 'The curious explorer',
-    portrait: './assets/cat-opponents/pebble.png', idleGif: './assets/cat-opponents/pebble-idle.gif', color: '#c89c55',
+    trait: 'The curious explorer', color: '#c89c55',
     description: 'A bright-eyed explorer who likes discovering new squares, testing ideas, and learning from every exchange.',
     lines: {
       thinking: ['What is over on that square?', 'I have a theory. It involves this knight.', 'Let us see what happens if I go this way.', 'Maybe this square has a secret path.'],
@@ -141,8 +135,7 @@ const bots = {
   },
   inkwell: {
     name: 'Inkwell', elo: 750, depth: 1, variety: 5, difficulty: 'CASUAL', style: 'positional', catBot: true,
-    trait: 'The quiet scholar',
-    portrait: './assets/cat-opponents/inkwell.png', idleGif: './assets/cat-opponents/inkwell-idle.gif', color: '#a58e6d',
+    trait: 'The quiet scholar', color: '#a58e6d',
     description: 'A bespectacled book cat who prefers careful development, tidy positions, and a moment to consider every move.',
     lines: {
       thinking: ['One moment. I am checking my notes.', 'There is a line here worth studying.', 'Patience. The board will explain itself.', 'I should like to check one more page first.'],
@@ -161,8 +154,7 @@ const bots = {
   },
   grumble: {
     name: 'Grumble', elo: 950, depth: 2, variety: 4, difficulty: 'INTERMEDIATE', style: 'defensive', catBot: true,
-    trait: 'The stubborn defender',
-    portrait: './assets/cat-opponents/grumble.png', idleGif: './assets/cat-opponents/grumble-idle.gif', color: '#92a0a2',
+    trait: 'The stubborn defender', color: '#92a0a2',
     description: 'A permanently unimpressed gray cat who builds a stubborn defense and would rather hold ground than chase glory.',
     lines: {
       thinking: ['Must I do everything myself?', 'I am considering my options. Quietly.', 'This position is becoming a nuisance.', 'I was having a perfectly nice nap before this.'],
@@ -181,8 +173,7 @@ const bots = {
   },
   riffraff: {
     name: 'Riffraff', elo: 1150, depth: 2, variety: 4, difficulty: 'INTERMEDIATE', style: 'tactical', catBot: true,
-    trait: 'The cheeky trickster',
-    portrait: './assets/cat-opponents/riffraff.png', idleGif: './assets/cat-opponents/riffraff-idle.gif', color: '#a78ad4',
+    trait: 'The cheeky trickster', color: '#a78ad4',
     description: 'A theatrical troublemaker who loves forks, sneaky checks, and making perfectly respectable positions feel suspicious.',
     lines: {
       thinking: ['I wonder what you are not watching.', 'A little mischief may be in order.', 'Look over there! Just kidding.', 'Every good trick needs a dramatic pause.'],
@@ -201,8 +192,7 @@ const bots = {
   },
   bramble: {
     name: 'Bramble', elo: 1450, depth: 3, thinkMs: 750, variety: 3, difficulty: 'ADVANCED', style: 'defensive', catBot: true,
-    trait: 'The forest guardian',
-    portrait: './assets/cat-opponents/bramble.png', idleGif: './assets/cat-opponents/bramble-idle.gif', color: '#86a879',
+    trait: 'The forest guardian', color: '#86a879',
     description: 'A steady Maine Coon guardian who protects the king, values sturdy squares, and waits for opponents to overreach.',
     lines: {
       thinking: ['Let the position settle.', 'My king stays under my protection.', 'There is no need to rush.', 'Slow steps keep the roots strong.'],
@@ -221,8 +211,7 @@ const bots = {
   },
   regal: {
     name: 'Duchess Mallow', elo: 1750, depth: 3, thinkMs: 950, variety: 2, difficulty: 'EXPERT', style: 'positional', catBot: true,
-    trait: 'The composed strategist',
-    portrait: './assets/cat-opponents/regal.png', idleGif: './assets/cat-opponents/regal-idle.gif', color: '#d8c28d',
+    trait: 'The composed strategist', color: '#d8c28d',
     description: 'A poised Persian who prefers elegant development, long-term pressure, and moves that leave no loose ends.',
     lines: {
       thinking: ['A moment. I prefer a considered answer.', 'The position calls for a little refinement.', 'Let us avoid anything inelegant.', 'One should never hurry a good plan.'],
@@ -241,8 +230,7 @@ const bots = {
   },
   nocturne: {
     name: 'Nocturne', elo: 2200, depth: 5, thinkMs: 1400, variety: 1, difficulty: 'MASTER', style: 'tactical', catBot: true,
-    trait: 'The midnight tactician',
-    portrait: './assets/cat-opponents/nocturne.png', idleGif: './assets/cat-opponents/nocturne-idle.gif', color: '#7c9bd6',
+    trait: 'The midnight tactician', color: '#7c9bd6',
     description: 'A silent night hunter who calculates forcing lines, notices loose pieces, and rarely gives a second chance.',
     lines: {
       thinking: ['…', 'I have already looked three moves ahead.', 'The quiet move is often the sharpest.', '…Quiet. I am counting.'],
@@ -263,8 +251,7 @@ const bots = {
   morrow: {
     name: 'Morrow', elo: 1, depth: 20, thinkMs: 5000, variety: 1, difficulty: 'MYSTERY',
     style: 'tactical', catBot: true, unrestricted: true, mysteryRating: true,
-    trait: 'The sweet-faced enigma',
-    portrait: './assets/cat-opponents/morrow.png', idleGif: './assets/cat-opponents/morrow-idle.gif', color: '#61b9ad',
+    trait: 'The sweet-faced enigma', color: '#61b9ad',
     description: 'A soft-spoken calico who claims to be a beginner. She is unfailingly polite, strangely calm under pressure, and far more dangerous than her displayed rating suggests.',
     lines: {
       thinking: ['I am still learning. I think.', 'Please, take your time. I already have.', 'Oh, that is an interesting square. I have been looking at it for a while.', 'Let me look at this a little longer. I like to be sure.'],
@@ -353,7 +340,7 @@ for (const option of practiceBotOptions) {
   element.textContent = option.label;
   practiceBotSelect.append(element);
 }
-const stockfishSkillByDifficulty = {
+const localEngineSkillByDifficulty = {
   BEGINNER: 0,
   CASUAL: 3,
   INTERMEDIATE: 6,
@@ -365,12 +352,12 @@ const stockfishSkillByDifficulty = {
   LEGEND: 20,
   MYTHIC: 20,
 };
-function stockfishSkillLevel(bot) {
-  return stockfishSkillByDifficulty[bot.difficulty] ?? 10;
+function localEngineSkillLevel(bot) {
+  return localEngineSkillByDifficulty[bot.difficulty] ?? 10;
 }
 function botStrengthLabel(bot) {
-  if (bot.mysteryRating) return 'Displayed rating 1 · full engine strength';
-  if (bot.unrestricted) return 'Full engine strength · varies by device/search time';
+  if (bot.mysteryRating) return 'Displayed rating 1 · maximum local search';
+  if (bot.unrestricted) return 'Maximum local search · varies by device/time';
   const style = String(bot.style || 'casual');
   return `${style[0].toUpperCase()}${style.slice(1)} style`;
 }
@@ -562,7 +549,6 @@ const botAvatarColors = ['#d3a771', '#9dbea4', '#91a5d5', '#81ad91', '#d2bd75', 
 let selectedSquare = null;
 let legalTargets = [];
 let premoveQueue = [];
-let premoveShot = null;
 let applyingPremove = false;
 let drawnArrows = [];
 let boardArrowDrag = null;
@@ -2443,8 +2429,8 @@ function renderBoard() {
       if (!tutorialDemoGame && !reviewing && fireMode && selectedSquare === square) button.classList.add('fire-source');
       if (!tutorialDemoGame && !reviewing && fireMode && selectedSquare
         && legalProjectileTargets(selectedSquare).has(square)) button.classList.add('projectile-target');
-      if (premoveShot?.from === square || premoveQueue.some((move) => move.from === square)) button.classList.add('premove-from');
-      if (premoveShot?.to === square || premoveQueue.some((move) => move.to === square)) button.classList.add('premove-to');
+      if (premoveQueue.some((action) => action.from === square)) button.classList.add('premove-from');
+      if (premoveQueue.some((action) => action.to === square)) button.classList.add('premove-to');
       if (currentCheck && checkedKingSquares.includes(square)) button.classList.add('in-check');
       if (isLegalDestination) {
         const target = document.createElement('span');
@@ -3273,7 +3259,6 @@ function fireProjectile(from, to) {
   fireMode = false;
   selectedSquare = null;
   if (!applyingPremove) premoveQueue = [];
-  premoveShot = null;
   legalTargets = [];
   if (onlineMode) onlineSocket.send(JSON.stringify({ type: 'shot', from, to }));
   playSound('capture');
@@ -3824,271 +3809,13 @@ function recordMoveInsight(move, quality) {
     theme: context.theme,
     ...(checkmate ? { evalWhite: move.color === 'w' ? 100000 : -100000 } : {}),
   };
-  if (!checkmate && !book && quality?.fenBefore && isStandardQualitySearch()) {
-    scheduleStockfishGrade({
-      ply,
-      fenBefore: quality.fenBefore,
-      move: { from: move.from, to: move.to, promotion: move.promotion ?? null },
-      generation: insightGeneration,
-    });
-  }
 }
 
-// Stockfish move review. The quick local grade shows first, then a real engine
-// search replaces it with a proper grade. This makes Apex mean the best move.
-const GRADE_SEARCH_DEPTH = 12;
-const GRADE_SEARCH_MOVETIME = 450;
-const GRADE_MULTIPV = 5;
-const GRADE_IDLE_MS = 20000;
-const GRADE_MAX_PENDING = 6;
-
-let gradeEngine = null;
-let gradeQueue = Promise.resolve();
-let gradePending = 0;
-let gradeIdleTimer = 0;
 let insightGeneration = 0;
 
 function resetMoveInsights() {
   insightGeneration += 1;
   moveInsights = [];
-}
-
-function stopGradeEngine() {
-  if (gradeIdleTimer) {
-    window.clearTimeout(gradeIdleTimer);
-    gradeIdleTimer = 0;
-  }
-  if (gradeEngine) {
-    try {
-      gradeEngine.worker.terminate();
-    } catch (error) {
-      console.error('Could not stop the move review engine:', error);
-    }
-    gradeEngine = null;
-  }
-}
-
-function scheduleGradeEngineStop() {
-  if (gradeIdleTimer) window.clearTimeout(gradeIdleTimer);
-  gradeIdleTimer = window.setTimeout(() => {
-    gradeIdleTimer = 0;
-    if (gradePending === 0) stopGradeEngine();
-  }, GRADE_IDLE_MS);
-}
-
-function getGradeEngine() {
-  if (gradeEngine) return gradeEngine;
-  const worker = new Worker(new URL('./stockfish/stockfish-19-single.js', document.baseURI));
-  const engine = { worker, ready: null, onLine: null };
-  engine.ready = new Promise((resolve, reject) => {
-    let ready = false;
-    worker.onmessage = ({ data }) => {
-      const line = String(data).trim();
-      if (!ready) {
-        if (line === 'uciok') {
-          worker.postMessage('setoption name Threads value 1');
-          worker.postMessage('setoption name Hash value 16');
-          worker.postMessage(`setoption name MultiPV value ${GRADE_MULTIPV}`);
-          worker.postMessage('isready');
-        } else if (line === 'readyok') {
-          ready = true;
-          resolve();
-        }
-        return;
-      }
-      if (engine.onLine) engine.onLine(line);
-    };
-    worker.onerror = (error) => {
-      if (gradeEngine === engine) gradeEngine = null;
-      reject(error);
-    };
-  });
-  engine.ready.catch(() => {});
-  gradeEngine = engine;
-  worker.postMessage('uci');
-  return engine;
-}
-
-function runGradeSearch(engine, fen) {
-  return new Promise((resolve, reject) => {
-    const lines = new Map();
-    let settled = false;
-    let timer = 0;
-    const orderedLines = () => [...lines.entries()]
-      .sort((left, right) => left[0] - right[0])
-      .map(([, entry]) => entry);
-    const finish = (value) => {
-      if (settled) return;
-      settled = true;
-      engine.onLine = null;
-      window.clearTimeout(timer);
-      resolve(value);
-    };
-    timer = window.setTimeout(() => {
-      if (settled) return;
-      try {
-        engine.worker.terminate();
-      } catch (error) {
-        // The worker may already be gone.
-      }
-      if (gradeEngine === engine) gradeEngine = null;
-      finish({ lines: orderedLines() });
-    }, GRADE_SEARCH_MOVETIME + 5000);
-    engine.onLine = (line) => {
-      if (line.startsWith('info ')) {
-        const depthMatch = line.match(/\bdepth (\d+)\b/);
-        const multipvMatch = line.match(/\bmultipv (\d+)\b/);
-        const scoreMatch = line.match(/\bscore (cp|mate) (-?\d+)\b/);
-        const pvMatch = line.match(/\bpv (\S+)/);
-        if (!depthMatch || !scoreMatch || !pvMatch || /\b(lowerbound|upperbound)\b/.test(line)) return;
-        lines.set(Number(multipvMatch?.[1] ?? 1), {
-          depth: Number(depthMatch[1]),
-          scoreType: scoreMatch[1],
-          scoreValue: Number(scoreMatch[2]),
-          uci: pvMatch[1],
-        });
-        return;
-      }
-      const bestMove = line.match(/^bestmove (\S+)/);
-      if (bestMove) finish({ bestMove: bestMove[1], lines: orderedLines() });
-    };
-    try {
-      engine.worker.postMessage(`position fen ${fen}`);
-      engine.worker.postMessage(`go depth ${GRADE_SEARCH_DEPTH} movetime ${GRADE_SEARCH_MOVETIME}`);
-    } catch (error) {
-      window.clearTimeout(timer);
-      engine.onLine = null;
-      reject(error);
-    }
-  });
-}
-
-function gradeScoreValue(line) {
-  if (!line) return null;
-  if (line.scoreType === 'mate') {
-    return line.scoreValue > 0
-      ? 100000 - line.scoreValue * 100
-      : -100000 + Math.abs(line.scoreValue) * 100;
-  }
-  return line.scoreValue;
-}
-
-function isSacrificeInFen(fen, move) {
-  try {
-    const chess = new Chess(fen);
-    const piece = chess.get(move.from);
-    if (!piece) return false;
-    let captured = chess.get(move.to);
-    if (!captured && piece.type === 'p' && move.from[0] !== move.to[0]) {
-      captured = chess.get(`${move.to[0]}${move.from[1]}`);
-    }
-    const movedValue = pieceValues[piece.type] ?? 0;
-    const capturedValue = captured ? (pieceValues[captured.type] ?? 0) : 0;
-    if (movedValue <= capturedValue) return false;
-    const request = { from: move.from, to: move.to };
-    if (move.promotion) request.promotion = move.promotion;
-    if (!chess.move(request)) return false;
-    return chess.moves({ verbose: true }).some((reply) => reply.captured && reply.to === move.to);
-  } catch (error) {
-    return false;
-  }
-}
-
-async function gradeMoveWithStockfish(engine, { ply, fenBefore, move, generation }) {
-  const beforeChess = new Chess(fenBefore);
-  const uci = `${move.from}${move.to}${move.promotion ?? ''}`;
-  const applied = beforeChess.move({ from: move.from, to: move.to, promotion: move.promotion ?? 'q' });
-  if (!applied) return;
-  const fenAfter = beforeChess.fen();
-  const beforeResult = await runGradeSearch(engine, fenBefore);
-  const bestLine = beforeResult.lines[0];
-  const bestScore = gradeScoreValue(bestLine);
-  if (!Number.isFinite(bestScore)) return;
-  const secondBestScore = beforeResult.lines[1] ? gradeScoreValue(beforeResult.lines[1]) : null;
-  const chosenLine = beforeResult.lines.find((line) => line.uci === uci);
-  let scoreAfter;
-  if (chosenLine) {
-    scoreAfter = gradeScoreValue(chosenLine);
-  } else {
-    const afterChess = new Chess(fenAfter);
-    if (afterChess.in_checkmate()) scoreAfter = 100000;
-    else if (afterChess.in_stalemate() || afterChess.in_draw()) scoreAfter = 0;
-    else {
-      const afterResult = await runGradeSearch(engine, fenAfter);
-      const replyLine = afterResult.lines[0];
-      const replyScore = gradeScoreValue(replyLine);
-      if (!Number.isFinite(replyScore)) return;
-      scoreAfter = -replyScore;
-    }
-  }
-  if (!Number.isFinite(scoreAfter)) return;
-  if (generation !== insightGeneration) return;
-  if (game.history()[ply] !== applied.san) return;
-  const loss = Math.max(0, bestScore - scoreAfter);
-  const previousGrade = moveInsights[ply - 1]?.grade ?? null;
-  const opponentBlundered = ['fumble', 'fatal', 'blindspot'].includes(previousGrade?.id ?? '');
-  const grade = window.OpenboardGameInsights.classifyMove({
-    loss,
-    bestGap: Number.isFinite(secondBestScore) ? bestScore - secondBestScore : 0,
-    soundSacrifice: false,
-    scoreBefore: bestScore,
-    scoreAfter,
-    secondBestScore,
-    isTopMove: loss <= 0.5,
-    sacrifice: isSacrificeInFen(fenBefore, move),
-    opponentBlundered,
-    forcedMateAllowed: scoreAfter <= -99000,
-  });
-  const current = moveInsights[ply];
-  if (!current) return;
-  const theme = String(current.theme ?? '').replace(/[.!?]+$/, '');
-  moveInsights[ply] = {
-    ...current,
-    grade,
-    detail: `${theme ? `${theme}. ` : ''}${grade.description}`,
-    evalWhite: applied.color === 'w' ? scoreAfter : -scoreAfter,
-  };
-  refreshMoveGradeDisplay(ply);
-}
-
-function refreshMoveGradeDisplay(ply) {
-  renderMoves();
-  updateEvalBar();
-  if (ply !== game.history().length - 1) return;
-  const badge = document.querySelector('.board-grade');
-  const grade = moveGradeFor(game.history(), game.history({ verbose: true }), ply)?.grade;
-  if (!badge || !grade) return;
-  const fresh = createGradeIcon(grade, 'board-grade', 'png');
-  fresh.title = `${grade.label}: ${grade.description ?? ''}`.trim();
-  badge.replaceWith(fresh);
-}
-
-function scheduleStockfishGrade({ ply, fenBefore, move, generation }) {
-  if (!isStandardQualitySearch()) return;
-  if (gradePending >= GRADE_MAX_PENDING) return;
-  gradePending += 1;
-  const run = async () => {
-    try {
-      if (generation !== insightGeneration) return;
-      const engine = getGradeEngine();
-      await engine.ready;
-      await gradeMoveWithStockfish(engine, { ply, fenBefore, move, generation });
-    } catch (error) {
-      console.error('Stockfish move review failed:', error);
-      if (gradeEngine) {
-        try {
-          gradeEngine.worker.terminate();
-        } catch (terminateError) {
-          console.error('Could not stop the move review engine:', terminateError);
-        }
-        gradeEngine = null;
-      }
-    } finally {
-      gradePending -= 1;
-      scheduleGradeEngineStop();
-    }
-  };
-  gradeQueue = gradeQueue.then(run, run);
 }
 
 function onSquareClick(square) {
@@ -4248,6 +3975,7 @@ function buildPremovePreviewGame() {
   const pieceIds = new Map(customPieceBySquare);
   const movements = new Map(customMovementBySquare);
   for (const move of premoveQueue) {
+    if (move.type === 'shot') continue;
     const piece = preview.get(move.from);
     if (!piece || piece.color !== playerColor) break;
     const target = preview.get(move.to);
@@ -4332,7 +4060,7 @@ function canQueuePremove() {
 }
 
 function queuePremove(from, to, promotion = 'q', customPromotionId = null) {
-  premoveQueue.push({ from, to, promotion, customPromotionId });
+  premoveQueue.push({ type: 'move', from, to, promotion, customPromotionId });
   fireMode = false;
   selectedSquare = null;
   legalTargets = [];
@@ -4347,11 +4075,23 @@ function queuePremoveShot(from, to) {
   const victim = game.get(to);
   if (!shooter || !victim || shooter.color !== playerColor || victim.color === playerColor) return;
   if (!pieceHasProjectile(from) || !projectileTargetSquares(from).has(to)) return;
-  premoveShot = { from, to };
-  fireMode = false;
+  const queuedShots = premoveQueue.filter((action) => action.type === 'shot');
+  if (queuedShots.some((shot) => shot.to === to)) {
+    fireMode = false;
+    selectedSquare = null;
+    legalTargets = [];
+    gameMessage.textContent = 'A premove shot already targets that piece. Choose another target.';
+    renderBoard();
+    return;
+  }
+  premoveQueue.push({ type: 'shot', from, to });
+  if (!canQueuePremove()) fireMode = false;
   selectedSquare = null;
   legalTargets = [];
-  gameMessage.textContent = 'Premove shot queued. It fires automatically when it is your turn.';
+  const shotCount = queuedShots.length + 1;
+  gameMessage.textContent = shotCount > 1
+    ? `${shotCount} premove shots queued. You can queue more shots or moves.`
+    : 'Premove shot queued. You can queue more shots or moves.';
   renderBoard();
 }
 
@@ -4456,8 +4196,7 @@ function playMove(from, to, promotion = 'q', customPromotionId = null) {
     noteBotMoveFromResult(appliedMove);
   }
   if (!applyingPremove) {
-    premoveQueue = [];
-    premoveShot = null;
+            premoveQueue = [];
   }
   selectedSquare = null;
   legalTargets = [];
@@ -4614,118 +4353,6 @@ function findBestMove(bot) {
   return bestMove?.move ?? moves[0] ?? null;
 }
 
-function reportStockfishFailure(error, bot, token) {
-  console.error('Stockfish could not complete its move:', error);
-  if (token !== gameToken || gameResult || isGameOver()) return;
-  if (!analysisMode && (game.turn() === playerColor || !aiThinking)) {
-    releaseBotTurn('The engine stopped because the turn changed. You have control.');
-    return;
-  }
-  const fallbackDepth = Math.max(1, Math.min(bot.depth || 2, 2));
-  let move;
-  try {
-    move = findBestMove({ depth: fallbackDepth, variety: 1 });
-  } catch (fallbackError) {
-    console.error('The local fallback could not find a move:', fallbackError);
-    aiThinking = false;
-    gameMessage.textContent = 'Stockfish and the local fallback both failed. Reload the page and start a new game.';
-    renderBoard();
-    return;
-  }
-  if (!move) {
-    aiThinking = false;
-    gameMessage.textContent = 'Stockfish failed and no legal fallback move is available. Start a new game.';
-    renderBoard();
-    return;
-  }
-  if (move.shot) {
-    if (botFireProjectile(move)) return;
-  }
-  try {
-    const quality = analyzeMoveQuality(move);
-    const appliedMove = makeGameMove(move);
-    recordMoveInsight(appliedMove, quality);
-    playMoveSound(appliedMove, 'opponent');
-    registerClockMove();
-    finishBotTurn();
-    const fallbackNote = `Stockfish couldn't load; the local fallback played ${appliedMove.san}.`;
-    gameMessage.textContent = gameResult
-      ? `${gameMessage.textContent} ${fallbackNote}`
-      : fallbackNote;
-  } catch (fallbackError) {
-    console.error('The local fallback move could not be applied:', fallbackError);
-    aiThinking = false;
-    gameMessage.textContent = 'Stockfish and the local fallback both failed. Reload the page and start a new game.';
-    renderBoard();
-  }
-}
-
-function stockfishCandidateValue(candidate) {
-  return candidate.scoreType === 'mate'
-    ? (candidate.scoreValue > 0
-      ? 100000 - candidate.scoreValue * 100
-      : -100000 + Math.abs(candidate.scoreValue) * 100)
-    : candidate.scoreValue;
-}
-
-function stockfishStyleBonus(bot, fen, uci) {
-  if (!['attacking', 'defensive', 'positional', 'tactical'].includes(bot?.style) || !uci) return 0;
-  const probe = new Chess();
-  if (!probe.load(fen)) return 0;
-  const move = probe.move({
-    from: uci.slice(0, 2),
-    to: uci.slice(2, 4),
-    ...(uci.length > 4 ? { promotion: uci[4] } : {}),
-  });
-  if (!move) return 0;
-  let bonus = 0;
-  if (bot.style === 'attacking') {
-    bonus += move.captured ? 14 : 0;
-    bonus += /[+#]/.test(move.san) ? 10 : 0;
-  } else if (bot.style === 'tactical') {
-    bonus += move.captured ? 22 : 0;
-    bonus += /[+#]/.test(move.san) ? 18 : 0;
-  } else if (bot.style === 'positional') {
-    const file = move.to.charCodeAt(0) - 97;
-    const rank = Number(move.to[1]) - 1;
-    bonus += Math.round((7 - Math.abs(3.5 - file) - Math.abs(3.5 - rank)) * 2);
-    if ((move.piece === 'n' || move.piece === 'b') && move.from.endsWith(move.color === 'w' ? '1' : '8')) bonus += 5;
-  } else if (bot.style === 'defensive') {
-    const values = { p: 100, n: 320, b: 335, r: 500, q: 900 };
-    const exposedMaterial = probe.moves({ verbose: true })
-      .filter((reply) => reply.captured)
-      .reduce((sum, reply) => sum + (values[reply.captured] || 0), 0);
-    bonus -= Math.min(exposedMaterial, 220) * 0.13;
-  }
-  return bonus;
-}
-
-function chooseStockfishMove(bot, fen, candidates, fallbackUci) {
-  const byDepth = new Map();
-  for (const candidate of candidates.values()) {
-    if (!candidate.uci || candidate.uci === '(none)' || candidate.uci === '0000') continue;
-    if (!byDepth.has(candidate.depth)) byDepth.set(candidate.depth, new Map());
-    byDepth.get(candidate.depth).set(candidate.uci, candidate);
-  }
-  if (!byDepth.size) return fallbackUci;
-  const depths = [...byDepth.keys()].sort((left, right) => right - left);
-  const chosenDepth = depths.find((depth) => byDepth.get(depth).size >= 2) ?? depths[0];
-  // UCI scores are from the engine's side, so the highest value is the best move.
-  const scored = [...byDepth.get(chosenDepth).values()]
-    .map((candidate) => ({ ...candidate, value: stockfishCandidateValue(candidate) + stockfishStyleBonus(bot, fen, candidate.uci) }))
-    .sort((left, right) => right.value - left.value);
-  if (bot.unrestricted) return scored[0]?.uci || fallbackUci || scored[0]?.uci;
-  const opening = game.history().length < 24;
-  const margin = botSearchMargin(bot, opening);
-  const bestValue = scored[0].value;
-  const pool = scored.filter((candidate) => candidate.value >= bestValue - margin);
-  if (!pool.length) return fallbackUci || scored[0].uci;
-  const counts = opening ? botOpeningCounts(bot, fen) : {};
-  const choice = pickWeightedEntry(pool, (candidate) => (opening ? botOpeningWeight(counts[candidate.uci] || 0) : 1)
-    * (0.75 + Math.random() * 0.5));
-  return choice?.uci || fallbackUci || scored[0].uci;
-}
-
 function requestBotMove(bot, token) {
   if (token !== gameToken || gameResult || !aiThinking) return;
   if (!analysisMode && game.turn() === playerColor) {
@@ -4758,164 +4385,10 @@ function requestBotMove(bot, token) {
       practiceOpeningOnBook = false;
     }
   }
-  const needsVariantSearch = activeBoardSize > 8 || hasMultipleKings() || customRules.customPieces.length > 0
-    || customPieceBySquare.size > 0 || customMovementBySquare.size > 0
-    || Object.entries(customRules.pieceMovements).some(([piece, sides]) => ['w', 'b'].some((color) => {
-      const movements = Array.isArray(sides) ? sides : sides?.[color] ?? [piece];
-      return movements.length !== 1 || movements[0] !== piece;
-    }));
-  if (needsVariantSearch) {
-    applyFallbackMove(bot, token);
-    return;
-  }
-  const positionFen = game.fen();
-  let worker;
-  try {
-    worker = new Worker(new URL('./stockfish/stockfish-19-single.js', document.baseURI));
-    activeWorker = worker;
-    let configured = false;
-    let searchStarted = false;
-    const engineCandidates = new Map();
-    const searchBudget = botSearchBudget(bot);
-    const requestedSearchMs = searchBudget.thinkMs;
-    const finishSearch = (uciMove) => {
-      clearActiveWorkerWatchdog();
-      if (activeWorker === worker) {
-        worker.terminate();
-        activeWorker = null;
-      }
-      if (token !== gameToken || isGameOver() || gameResult) {
-        return;
-      }
-      if (!analysisMode && (game.turn() === playerColor || !aiThinking)) {
-        releaseBotTurn('The engine stopped because the turn changed. You have control.');
-        return;
-      }
-      if (!uciMove || uciMove === '(none)' || uciMove === '0000') {
-        if (!isGameOver()) {
-          reportStockfishFailure(new Error('The engine returned no move for a non-terminal position.'), bot, token);
-        }
-        return;
-      }
-      const selectedUci = chooseStockfishMove(bot, positionFen, engineCandidates, uciMove);
-      const applyEngineUci = (candidateUci) => {
-        const move = { from: candidateUci.slice(0, 2), to: candidateUci.slice(2, 4) };
-        if (candidateUci.length > 4) move.promotion = candidateUci[4];
-        const quality = analyzeMoveQuality(move);
-        const appliedMove = makeGameMove(move);
-        recordMoveInsight(appliedMove, quality);
-        playMoveSound(appliedMove, 'opponent');
-      };
-      try {
-        applyEngineUci(selectedUci);
-      } catch (error) {
-        if (selectedUci === uciMove) {
-          reportStockfishFailure(new Error(`The engine returned an illegal move: ${error.message}`), bot, token);
-          return;
-        }
-        try {
-          applyEngineUci(uciMove);
-        } catch (fallbackError) {
-          reportStockfishFailure(new Error(`The engine returned an illegal move: ${fallbackError.message}`), bot, token);
-          return;
-        }
-      }
-      registerClockMove();
-      finishBotTurn();
-    };
-    worker.onmessage = ({ data }) => {
-      if (token !== gameToken || isGameOver() || gameResult) {
-        clearActiveWorkerWatchdog();
-        if (activeWorker === worker) {
-          worker.terminate();
-          activeWorker = null;
-        }
-        return;
-      }
-      const line = String(data).trim();
-      if (line === 'uciok' && !configured) {
-        configured = true;
-        worker.postMessage('setoption name Threads value 1');
-        worker.postMessage(`setoption name Hash value ${bot.unrestricted ? 256 : 32}`);
-        worker.postMessage('setoption name MultiPV value 3');
-        if (!bot.unrestricted) worker.postMessage(`setoption name Skill Level value ${stockfishSkillLevel(bot)}`);
-        worker.postMessage('isready');
-        return;
-      }
-      if (line === 'readyok' && !searchStarted) {
-        searchStarted = true;
-        engineCandidates.clear();
-        worker.postMessage(`position fen ${positionFen}`);
-        worker.postMessage(bot.unrestricted
-          ? `go depth 99 movetime ${searchBudget.thinkMs}`
-          : `go movetime ${searchBudget.thinkMs}`);
-        return;
-      }
-      if (line.startsWith('info ')) {
-        const depthMatch = line.match(/\bdepth (\d+)\b/);
-        const multipvMatch = line.match(/\bmultipv (\d+)\b/);
-        const scoreMatch = line.match(/\bscore (cp|mate) (-?\d+)\b/);
-        const pvMatch = line.match(/\bpv (\S+)/);
-        if (depthMatch && multipvMatch && scoreMatch && pvMatch
-          && !/\b(lowerbound|upperbound)\b/.test(line)) {
-          engineCandidates.set(`${depthMatch[1]}|${multipvMatch[1]}`, {
-            depth: Number(depthMatch[1]),
-            index: Number(multipvMatch[1]),
-            scoreType: scoreMatch[1],
-            scoreValue: Number(scoreMatch[2]),
-            uci: pvMatch[1],
-          });
-        }
-        const depth = depthMatch?.[1];
-        const nodes = line.match(/\bnodes (\d+)\b/)?.[1];
-        const nps = line.match(/\bnps (\d+)\b/)?.[1];
-        if (depth) {
-          gameMessage.textContent = `Stockfish search · depth ${depth}${nodes ? ` · ${Number(nodes).toLocaleString()} nodes` : ''}${nps ? ` · ${Number(nps).toLocaleString()} n/s` : ''}`;
-        }
-        return;
-      }
-      const bestMove = line.match(/^bestmove (\S+)/);
-      if (bestMove) finishSearch(bestMove[1]);
-    };
-    worker.onerror = (error) => {
-      clearActiveWorkerWatchdog();
-      if (activeWorker === worker) {
-        worker.terminate();
-        activeWorker = null;
-      }
-      if (token !== gameToken || isGameOver() || gameResult) return;
-      reportStockfishFailure(error, bot, token);
-    };
-    activeWorkerWatchdog = window.setTimeout(() => {
-      if (token !== gameToken || activeWorker !== worker || gameResult) {
-        clearActiveWorkerWatchdog();
-        return;
-      }
-      clearActiveWorkerWatchdog();
-      worker.terminate();
-      activeWorker = null;
-      gameMessage.textContent = 'Stockfish is taking longer than expected; switching to the local engine…';
-      renderBoard();
-      applyFallbackMove({
-        ...bot,
-        depth: Math.min(bot.depth || 2, 3),
-        thinkMs: 2500,
-        maxNodes: 30000,
-      }, token);
-    }, Math.max(15000, requestedSearchMs + 10000));
-    worker.postMessage('uci');
-  } catch (error) {
-    clearActiveWorkerWatchdog();
-    if (worker && activeWorker === worker) {
-      worker.terminate();
-      activeWorker = null;
-    }
-    reportStockfishFailure(error, bot, token);
-  }
+  // All supported board sizes use the local rules-aware search worker.
+  applyFallbackMove(bot, token);
 }
 
-// Normal Chess and Chess Wars use the same per-bot time and depth budget so
-// a bot thinks for the same amount of time in both game types.
 function botSearchBudget(bot) {
   const botElo = Number(bot?.elo) || 1200;
   const strongBot = bot?.unrestricted === true || botElo >= 2000;
@@ -4968,7 +4441,7 @@ function applyFallbackMove(bot, token) {
   if (activeBoardSize >= 6) {
     let worker;
     try {
-      worker = new Worker(new URL('./src/variant-engine-worker.js?v=5', document.baseURI));
+      worker = new Worker(new URL('./src/variant-engine-worker.js?v=6', document.baseURI));
       activeWorker = worker;
     } catch (error) {
       console.error('The local engine could not start:', error);
@@ -5325,63 +4798,73 @@ function finishBotTurn(message = '') {
   playPendingPremove();
 }
 
+function premoveShotIsAvailable(shot) {
+  const shooter = game.get(shot.from);
+  const victim = game.get(shot.to);
+  return Boolean(shooter && shooter.color === playerColor && victim && victim.color !== playerColor
+    && pieceHasProjectile(shot.from) && projectileTargetSquares(shot.from).has(shot.to));
+}
+
 function playPendingPremove() {
   if (game.turn() !== playerColor || isGameOver() || gameResult) {
-    if (premoveQueue.length || premoveShot) {
+    if (premoveQueue.length) {
       premoveQueue = [];
-      premoveShot = null;
       renderBoard();
     }
-    return;
-  }
-  if (premoveShot) {
-    const shot = premoveShot;
-    premoveShot = null;
-    applyingPremove = true;
-    let fired = false;
-    try {
-      fired = fireProjectile(shot.from, shot.to);
-    } finally {
-      applyingPremove = false;
-    }
-    if (!fired) {
-      premoveQueue = [];
-      gameMessage.textContent = 'Your premove shot was no longer legal and was cleared.';
-      renderBoard();
-      if (onlineMode) updateOnlineStatus('Premove shot cleared because it was no longer legal after your opponent’s move.');
-      return;
-    }
-    if (onlineMode) updateOnlineStatus(`Premove shot fired at ${shot.to}.`);
-    renderBoard();
     return;
   }
   if (!premoveQueue.length) return;
-  const premove = premoveQueue.shift();
-  const legalMove = getLegalMoves({ square: premove.from }).find((move) => move.to === premove.to
-    && (!move.promotion || move.promotion === premove.promotion));
-  if (!legalMove) {
-    premoveQueue = [];
-    gameMessage.textContent = 'Your premove was no longer legal and was cleared.';
+  let skippedAny = false;
+  while (premoveQueue.length) {
+    const action = premoveQueue.shift();
+    if (action.type === 'shot') {
+      if (!premoveShotIsAvailable(action)) {
+        skippedAny = true;
+        continue;
+      }
+      applyingPremove = true;
+      let fired = false;
+      try {
+        fired = fireProjectile(action.from, action.to);
+      } finally {
+        applyingPremove = false;
+      }
+      if (!fired) {
+        skippedAny = true;
+        continue;
+      }
+      if (onlineMode) updateOnlineStatus(`Premove shot fired at ${action.to}.`);
+      renderBoard();
+      return;
+    }
+    const legalMove = getLegalMoves({ square: action.from }).find((move) => move.to === action.to
+      && (!move.promotion || move.promotion === action.promotion));
+    if (!legalMove) {
+      skippedAny = true;
+      continue;
+    }
+    applyingPremove = true;
+    let playedMove = null;
+    try {
+      playedMove = playMove(legalMove.from, legalMove.to, action.promotion, action.customPromotionId ?? null);
+    } finally {
+      applyingPremove = false;
+    }
+    if (playedMove) {
+      const remaining = premoveQueue.length;
+      const nextNote = remaining
+        ? ` ${remaining} more premove${remaining === 1 ? '' : 's'} queued.`
+        : '';
+      if (onlineMode) updateOnlineStatus(`Premove played: ${playedMove.san}.${nextNote}`);
+      else gameMessage.textContent = `Premove played: ${playedMove.san}.${nextNote}`;
+      return;
+    }
+    skippedAny = true;
+  }
+  if (skippedAny) {
+    gameMessage.textContent = 'A premove was no longer legal and was skipped. Other premoves are kept.';
     renderBoard();
-    if (onlineMode) updateOnlineStatus('Premove cleared because it was no longer legal after your opponent’s move.');
-    return;
-  }
-  applyingPremove = true;
-  let playedMove = null;
-  try {
-    playedMove = playMove(legalMove.from, legalMove.to, premove.promotion, premove.customPromotionId ?? null);
-  } finally {
-    applyingPremove = false;
-  }
-  if (playedMove) {
-    const remaining = premoveQueue.length;
-    const nextNote = remaining
-      ? ` ${remaining} more premove${remaining === 1 ? '' : 's'} queued.`
-      : '';
-    if (onlineMode) updateOnlineStatus(`Premove played: ${playedMove.san}.${nextNote}`);
-    else gameMessage.textContent = `Premove played: ${playedMove.san}.${nextNote}`;
-  } else {
-    premoveQueue = [];
+    if (onlineMode) updateOnlineStatus('A premove was skipped because it was no longer legal.');
   }
 }
 
@@ -7488,8 +6971,8 @@ function botOpponentType(bot) {
 }
 function botEngineConfig(bot) {
   return {
-    engine: bot?.unrestricted ? 'stockfish-unrestricted' : (activeBoardSize === 8 ? 'stockfish-local' : 'variant-local-engine'),
-    skill: Number.isFinite(stockfishSkillLevel(bot)) && !bot?.unrestricted ? stockfishSkillLevel(bot) : 20,
+    engine: 'variant-local-engine',
+    skill: Number.isFinite(localEngineSkillLevel(bot)) && !bot?.unrestricted ? localEngineSkillLevel(bot) : 20,
     depth: Number(bot?.depth) || 0,
     thinkMs: Number(bot?.thinkMs) || 0,
     variety: Number(bot?.variety) || 1,
@@ -10050,7 +9533,6 @@ function setOnlineGameState(active, spectating = false, preserveVariant = false)
   if (active) suggestedMove = null;
   configureOnlineChat(active, onlineSpectating);
   premoveQueue = [];
-  premoveShot = null;
   selectedSquare = null;
   legalTargets = [];
   onlineReady = false;
@@ -10750,8 +10232,7 @@ function handleOnlineMessage(socket, message) {
     }
     onlineReady = false;
     updateOnlineSuggestionAvailability();
-    premoveQueue = [];
-    premoveShot = null;
+            premoveQueue = [];
     updateOnlineStatus(departureMessage);
     gameMessage.textContent = 'Your opponent disconnected.';
     renderBoard();
@@ -10765,8 +10246,7 @@ function handleOnlineMessage(socket, message) {
       renderBoard();
       return;
     }
-    premoveQueue = [];
-    premoveShot = null;
+            premoveQueue = [];
     const youResigned = message.color === playerColor;
     if (onlineMode && !onlineSpectating) persistCurrentOnlineGame({
       status: 'completed',
@@ -10923,8 +10403,7 @@ async function connectToOnlineRoom(action, roomCode = null, roomPassword = '', r
     }
     updateOnlineSuggestionAvailability();
     updateOnlineChatAvailability();
-    premoveQueue = [];
-    premoveShot = null;
+            premoveQueue = [];
     selectedSquare = null;
     legalTargets = [];
     if (!connectionFailed) updateOnlineStatus('The room server closed the connection. Check that the server is running and that the URL is correct.');
@@ -10964,7 +10443,6 @@ function finishDisconnectOnlineGame(socket = onlineSocket, preserveCompletedGame
   onlineIdentityVerified = false;
   onlinePendingRequest = null;
   premoveQueue = [];
-  premoveShot = null;
   localStorage.removeItem(onlineRoomStorageKey);
   setOnlineCreatePending(false);
   if (socket?.readyState === WebSocket.OPEN) socket.close(1000, 'Left the online lobby.');
@@ -11197,8 +10675,7 @@ function startNewGame(options = {}) {
     gameResult = false;
     resetMoveInsights();
     suggestedMove = null;
-    premoveQueue = [];
-    premoveShot = null;
+            premoveQueue = [];
     selectedSquare = null;
     legalTargets = [];
     aiThinking = false;
@@ -11232,7 +10709,6 @@ function startNewGame(options = {}) {
   resetMoveInsights();
   suggestedMove = null;
   premoveQueue = [];
-  premoveShot = null;
   selectedSquare = null;
   legalTargets = [];
   aiThinking = false;
@@ -11620,7 +11096,6 @@ document.querySelector('#undo').addEventListener('click', () => {
   const engineWasThinking = aiThinking;
   if (engineWasThinking) cancelBotTurn();
   premoveQueue = [];
-  premoveShot = null;
   const undoCount = engineWasThinking ? 1 : 2;
   for (let count = 0; count < undoCount && gameStateHistory.length; count += 1) {
     const undone = undoGameMove();
@@ -11819,36 +11294,51 @@ timeControlSelect.addEventListener('change', () => {
 const visualStyles = Array.isArray(window.OpenboardVisualStyles) && window.OpenboardVisualStyles.length
   ? window.OpenboardVisualStyles
   : [
-      { id: 'meadow', name: 'Meadow', category: 'Natural & Classic', light: '#e8e9d8', dark: '#78965f', frame: '#26342d', hue: '82', saturation: '1.55', texture: 'wood' },
-      { id: 'glacier', name: 'Glacier', category: 'Natural & Classic', light: '#e4e9ef', dark: '#7593ad', frame: '#263746', hue: '210', saturation: '1.7', texture: 'frost' },
-      { id: 'walnut', name: 'Walnut', category: 'Natural & Classic', light: '#ead9bd', dark: '#a76d45', frame: '#352820', hue: '28', saturation: '1.8', texture: 'wood' },
+      { id: 'imperial-gold', name: 'Imperial Gold', category: 'Royal & Elegant', light: '#e8d6b1', dark: '#30465a', frame: '#53361d', texture: 'metal' },
     ];
-const legacyBoardThemes = { classic: 'meadow', blue: 'glacier', walnut: 'walnut' };
+// Map saved IDs from earlier releases to the closest currently installed board texture.
+const legacyBoardThemes = {
+  classic: 'walnut-classic', blue: 'sapphire-regent', walnut: 'walnut-classic',
+  meadow: 'forest-spirit', glacier: 'arctic-glass', 'desert-sand': 'desert-sandstone',
+  'ancient-parchment': 'alabaster', 'forest-moss': 'mossy-ruins', 'nordic-rune': 'arctic-glass',
+  'golden-hour': 'imperial-gold', 'crimson-court': 'ruby-dynasty', 'obsidian-gold': 'obsidian-citadel',
+  'emerald-dynasty': 'emerald-court', 'ivory-marble': 'marble-palace', 'jade-temple': 'jade-pavilion',
+  'violet-nebula': 'celestial', 'royal-blue': 'sapphire-regent', 'midnight-neon': 'cyber-neon',
+  cyberpunk: 'synthwave', 'toxic-slime': 'forest-spirit', galaxy: 'celestial',
+  'electric-lime': 'cyber-neon', 'retro-arcade': 'pixel-arcade', 'solar-flare': 'phoenix-flame',
+  sapphire: 'sapphire-regent', 'ocean-depth': 'deep-sea', haunted: 'haunted-ivory',
+  'copper-forge': 'clockwork-copper', inferno: 'dragon-ember', 'lava-rock': 'volcanic-obsidian',
+  steampunk: 'steampunk-brass', 'dragon-scale': 'mossy-ruins', onyx: 'onyx-marble',
+  'silver-knight': 'titanium-forge', military: 'granite-monument', sakura: 'sakura-blossom',
+  'cherry-blossom': 'sakura-blossom', 'arctic-silver': 'arctic-glass', monochrome: 'monochrome-ink',
+  'bronze-age': 'steampunk-brass', pumpkin: 'terracotta', sunset: 'coral-reef',
+  'sapphire-mist': 'sapphire-regent'
+};
 function findVisualStyle(styleId) {
   const key = legacyBoardThemes[styleId] || styleId;
   return visualStyles.find((style) => style.id === key) || visualStyles[0];
 }
 const pieceCollectionFilters = { query: '', category: 'all' };
-function pieceAutoCollection() {
-  const autoId = pieceStyleCatalog.autoMap?.[boardThemeSelect?.value] || pieceStyleCollections[0]?.id;
-  return pieceStyleById.get(autoId) || pieceStyleCollections[0] || pieceStyleCatalog.original || null;
-}
 function pieceCollectionCategoryName(style) {
-  if (!style) return 'Collection';
-  if (style.id === 'supplied') return 'Default collection';
-  const category = (pieceStyleCatalog.categories || []).find((item) => item.id === style.category);
-  return category?.name || (style.source === 'themed-pack' ? 'Themed Piece Packs' : 'Piece collection');
+  if (!style) return 'Piece skin';
+  if (style.id === 'supplied') return 'Default pieces';
+  if (style.categoryName) return style.categoryName;
+  const category = (pieceStyleCatalog.categories || []).find((item) => (
+    typeof item === 'string' ? item === style.category : item.id === style.category
+  ));
+  return (typeof category === 'string' ? category : category?.name) || style.category || 'Piece skin';
 }
-function pieceCollectionThemeNames(style) {
-  return (style?.matchThemes || [])
-    .map((id) => visualStyles.find((theme) => theme.id === id)?.name)
-    .filter(Boolean);
+function pieceCollectionCategoryList() {
+  const names = [];
+  for (const style of pieceStyleCollections) {
+    const name = pieceCollectionCategoryName(style);
+    if (!names.includes(name)) names.push(name);
+  }
+  return names;
 }
 function pieceCollectionSampleUrls(style) {
   if (!style || !style.assetBase) return [];
-  const slugs = style.kind === 'partial' ? ['king', 'knight']
-    : style.source === 'material-skin' ? ['hound', 'archer', 'king', 'pawn']
-    : ['king', 'dragon'];
+  const slugs = ['king', 'queen', 'knight', 'rook'];
   const urls = [];
   for (const slug of slugs) {
     urls.push(pieceCollectionAssetUrl(style, 'White', 'white', slug, '3'));
@@ -11858,19 +11348,20 @@ function pieceCollectionSampleUrls(style) {
 }
 function pieceCollectionSearchText(style, extra = '') {
   return [
-    style.name,
-    style.id,
-    style.category,
+    style?.name,
+    style?.id,
+    style?.category,
     pieceCollectionCategoryName(style),
-    style.source,
-    style.description,
-    ...pieceCollectionThemeNames(style),
+    style?.material,
+    style?.description,
     extra,
   ].filter(Boolean).join(' ').toLowerCase();
 }
-function pieceCollectionPreviewTheme(style) {
-  const match = (style?.matchThemes || []).map((id) => visualStyles.find((theme) => theme.id === id)).find(Boolean);
-  return match || findVisualStyle(boardThemeSelect?.value);
+function pieceCollectionPreviewPalette(style) {
+  return {
+    light: style?.white || '#F2EBDD',
+    dark: style?.black || '#35404D',
+  };
 }
 function updatePieceCollectionCardStates() {
   const dialog = document.querySelector('#piece-collections-dialog');
@@ -11889,32 +11380,18 @@ function updateFeaturedPreview(value = pieceSetSelect.value, styleOverride = nul
   const name = document.querySelector('#piece-collection-preview-name');
   const desc = document.querySelector('#piece-collection-preview-desc');
   const meta = document.querySelector('#piece-collection-preview-meta');
-  const isAuto = value === 'auto' && !styleOverride;
-  const style = styleOverride || (isAuto ? pieceAutoCollection() : value === 'supplied' ? pieceStyleCatalog.original : pieceStyleById.get(value));
+  const isDefault = (value === 'supplied' || value === 'auto') && !styleOverride;
+  const style = styleOverride || (isDefault ? pieceStyleCatalog.original : pieceStyleById.get(value));
   if (!style) return;
-  preview.src = style.preview || '';
+  preview.src = style.preview || pieceStyleCatalog.original?.preview || '';
   preview.alt = `${style.name} preview`;
-  if (label) {
-    label.textContent = isAuto ? 'AUTO MATCH · BOARD THEME' : value === 'supplied' && !styleOverride
-      ? 'DEFAULT COLLECTION'
-      : `COLLECTION · ${pieceCollectionCategoryName(style).toUpperCase()}`;
-  }
-  if (name) name.textContent = isAuto ? `Auto · ${style.name}` : style.name;
-  if (desc) {
-    desc.textContent = style.description || 'Original Openboard chess artwork for every piece type.';
-  }
+  if (label) label.textContent = isDefault
+    ? 'DEFAULT PIECES'
+    : `PIECE SKIN · ${pieceCollectionCategoryName(style).toUpperCase()}`;
+  if (name) name.textContent = style.name;
+  if (desc) desc.textContent = style.description || 'A complete visual skin for all Openboard piece types.';
   if (meta) {
-    const boardName = findVisualStyle(boardThemeSelect.value).name;
-    if (isAuto) {
-      meta.textContent = `Follows the board style: ${boardName}. Manual picks stay fixed when you change the board.`;
-    } else if (style.id === 'supplied') {
-      meta.textContent = `${style.pieces.length} piece types · White and Black artwork · Default`;
-    } else if (style.kind === 'partial') {
-      meta.textContent = '12 core piece types in this style. Other piece types use the original artwork.';
-    } else {
-      const matchNames = pieceCollectionThemeNames(style);
-      meta.textContent = `${style.pieces.length} piece types · White and Black artwork${matchNames.length ? ` · Good with ${matchNames.slice(0, 3).join(', ')}` : ''}`;
-    }
+    meta.textContent = `${style.pieces.length} piece types · White and Black · Independent of board themes`;
   }
 }
 function applyPieceCollectionFilters() {
@@ -11940,9 +11417,8 @@ function renderPieceCollectionCategoryButtons() {
   wrap.replaceChildren();
   const filters = [
     { id: 'all', label: 'All' },
-    { id: 'auto', label: 'Auto match' },
-    { id: 'original', label: 'Original' },
-    ...(pieceStyleCatalog.categories || []).map((category) => ({ id: category.id, label: category.name })),
+    { id: 'original', label: 'Default' },
+    ...pieceCollectionCategoryList().map((name) => ({ id: name, label: name })),
   ];
   for (const filter of filters) {
     const button = document.createElement('button');
@@ -11970,8 +11446,8 @@ function buildPieceCollectionCard({ value, style, category, title, subtitle, ext
   card.dataset.search = pieceCollectionSearchText(style, `${title} ${subtitle} ${extraSearch}`);
   const samples = document.createElement('span');
   samples.className = 'piece-collection-samples';
-  const theme = value === 'auto' ? findVisualStyle(boardThemeSelect?.value) : pieceCollectionPreviewTheme(style);
-  samples.style.background = `linear-gradient(135deg, ${theme.light}, ${theme.dark})`;
+  const palette = pieceCollectionPreviewPalette(style);
+  samples.style.background = `linear-gradient(135deg, ${palette.light}, ${palette.dark})`;
   for (const url of pieceCollectionSampleUrls(style)) {
     const image = document.createElement('img');
     image.src = url;
@@ -11998,8 +11474,8 @@ function buildPieceCollectionCard({ value, style, category, title, subtitle, ext
     pieceSetSelect.value = value;
     pieceSetSelect.dispatchEvent(new Event('change', { bubbles: true }));
   });
-  card.addEventListener('mouseenter', () => updateFeaturedPreview(value, value === 'auto' ? null : style));
-  card.addEventListener('focus', () => updateFeaturedPreview(value, value === 'auto' ? null : style));
+  card.addEventListener('mouseenter', () => updateFeaturedPreview(value, value === 'supplied' ? null : style));
+  card.addEventListener('focus', () => updateFeaturedPreview(value, value === 'supplied' ? null : style));
   card.addEventListener('mouseleave', () => {
     if (document.querySelector('#piece-collections-dialog')?.open) updateFeaturedPreview();
   });
@@ -12012,32 +11488,24 @@ function renderPieceCollectionCards() {
   const grid = document.querySelector('#piece-collection-grid');
   if (!grid) return;
   grid.replaceChildren();
-  const original = pieceStyleCatalog.original || { id: 'supplied', name: 'Original Openboard Pieces', assetBase: './pieces', kind: 'complete', pieces: pieceStyleCatalog.pieces || [], preview: './piece-styles/previews/supplied.png', description: 'Original Openboard artwork for all 48 piece types.' };
-  const autoStyle = pieceAutoCollection();
-  const boardName = findVisualStyle(boardThemeSelect?.value).name;
+  const original = pieceStyleCatalog.original || {
+    id: 'supplied', name: 'Fresh Classic Pieces', assetBase: './pieces', kind: 'complete',
+    pieces: pieceStyleCatalog.pieceSlugs || [], preview: './piece-skins/previews/default.png',
+    description: 'The new Openboard sculpted set with clean ivory, graphite, and brass details.',
+  };
   grid.append(
     buildPieceCollectionCard({
-      value: 'auto',
-      style: autoStyle || original,
-      category: 'auto',
-      title: 'Auto · Match board theme',
-      subtitle: `Now: ${autoStyle?.name || original.name} for ${boardName}`,
-      extraSearch: 'auto automatic match board theme',
-    }),
-    buildPieceCollectionCard({
-      value: 'supplied',
-      style: original,
-      category: 'original',
-      title: original.name || 'Original Openboard Pieces',
-      subtitle: 'Default collection · 48 piece types',
-      extraSearch: 'supplied default original',
+      value: 'supplied', style: original, category: 'original',
+      title: original.name || 'Fresh Classic Pieces',
+      subtitle: 'Default set · 48 piece types',
+      extraSearch: 'default fresh classic original',
     }),
     ...pieceStyleCollections.map((style) => buildPieceCollectionCard({
       value: style.id,
       style,
-      category: style.category,
+      category: pieceCollectionCategoryName(style),
       title: style.name,
-      subtitle: `${pieceCollectionCategoryName(style)}${style.kind === 'partial' ? ' · 12 pieces + fallback' : ''}`,
+      subtitle: `${pieceCollectionCategoryName(style)} · 48 piece types · White and Black`,
     })),
   );
   applyPieceCollectionFilters();
@@ -12049,15 +11517,13 @@ function updatePieceCollectionSummary() {
   const selected = pieceSetSelect?.value || 'supplied';
   const style = selectedPieceCollection();
   if (!style) {
-    note.textContent = 'Browse and preview piece collections ↗';
+    note.textContent = 'Browse the 50 independent piece skins ↗';
     return;
   }
-  if (selected === 'auto') {
-    note.textContent = `Auto match: ${style.name} for ${findVisualStyle(boardThemeSelect.value).name} ↗`;
-  } else if (selected === 'supplied') {
-    note.textContent = 'Original Openboard Pieces · 48 piece types, White and Black ↗';
+  if (selected === 'supplied' || selected === 'auto') {
+    note.textContent = 'Fresh Classic Pieces · 48 piece types, White and Black ↗';
   } else {
-    note.textContent = `${style.name} · ${style.kind === 'partial' ? '12 core pieces + original fallback' : `${style.pieces.length} piece types, White and Black`} ↗`;
+    note.textContent = `${style.name} · 48 piece types, White and Black ↗`;
   }
 }
 function openPieceCollectionsDialog() {
@@ -12072,23 +11538,18 @@ function openPieceCollectionsDialog() {
   }
 }
 function populatePieceSetOptions() {
-  const categories = pieceStyleCatalog.categories || [];
+  const categories = pieceCollectionCategoryList();
   for (const select of [pieceSetSelect, document.querySelector('#dock-piece-set')]) {
     if (!select) continue;
     const previous = select.value;
     select.replaceChildren();
-    select.append(
-      new Option('Original Openboard Pieces', 'supplied'),
-      new Option('Auto · Match board theme', 'auto'),
-    );
+    select.append(new Option('Fresh Classic Pieces', 'supplied'));
     for (const category of categories) {
-      const styles = pieceStyleCollections.filter((style) => style.category === category.id);
+      const styles = pieceStyleCollections.filter((style) => pieceCollectionCategoryName(style) === category);
       if (!styles.length) continue;
       const group = document.createElement('optgroup');
-      group.label = category.name;
-      for (const style of styles) {
-        group.append(new Option(`${style.name}${style.kind === 'partial' ? ' · 12 pieces + fallback' : ''}`, style.id));
-      }
+      group.label = category;
+      for (const style of styles) group.append(new Option(style.name, style.id));
       select.append(group);
     }
     select.value = [...select.options].some((option) => option.value === previous) ? previous : 'supplied';
@@ -16993,15 +16454,10 @@ function requestMoveSuggestion() {
   suggestionPending = true;
   updateOnlineSuggestionAvailability();
   gameMessage.textContent = 'Searching for a move suggestion…';
-  // Standard chess uses the same Stockfish engine as the move grader, so a
-  // suggested move is not later marked as a blunder. Variant games use the
-  // custom engine at higher effort so it sees short forced mates.
-  const standardSearch = isStandardQualitySearch();
+  // Use the rules-aware local worker for every supported board.
   let worker;
   try {
-    worker = new Worker(new URL(standardSearch
-      ? './stockfish/stockfish-19-single.js'
-      : './src/variant-engine-worker.js?v=5', document.baseURI));
+    worker = new Worker(new URL('./src/variant-engine-worker.js?v=6', document.baseURI));
   } catch (error) {
     console.error('The suggestion engine could not start:', error);
     suggestionPending = false;
@@ -17040,66 +16496,6 @@ function requestMoveSuggestion() {
   watchdog = window.setTimeout(() => {
     finish('The move suggestion took too long. Please try again.', null);
   }, 12000);
-  if (standardSearch) {
-    let configured = false;
-    let searching = false;
-    worker.onmessage = ({ data }) => {
-      if (settled || requestId !== suggestionRequestId) return;
-      const line = String(data).trim();
-      if (!configured) {
-        if (line === 'uciok') {
-          configured = true;
-          worker.postMessage('setoption name Threads value 1');
-          worker.postMessage('setoption name Hash value 32');
-          worker.postMessage('setoption name MultiPV value 1');
-          worker.postMessage('isready');
-        }
-        return;
-      }
-      if (line === 'readyok' && !searching) {
-        searching = true;
-        worker.postMessage(`position fen ${requestedFen}`);
-        worker.postMessage('go depth 20 movetime 1600');
-        return;
-      }
-      if (line.startsWith('info ')) {
-        const depthMatch = line.match(/\bdepth (\d+)\b/);
-        if (depthMatch && /\bpv \S+/.test(line) && !/\b(lowerbound|upperbound)\b/.test(line)) {
-          showSearchDepth(depthMatch[1]);
-        }
-        return;
-      }
-      const bestMove = line.match(/^bestmove (\S+)/);
-      if (!bestMove) return;
-      const uciMove = bestMove[1];
-      if (!uciMove || uciMove === '(none)' || uciMove === '0000') {
-        fail();
-        return;
-      }
-      const from = uciMove.slice(0, 2);
-      const to = uciMove.slice(2, 4);
-      const promotion = uciMove.length > 4 ? uciMove[4] : undefined;
-      let legal = false;
-      try {
-        const check = new Chess(requestedFen);
-        legal = check.moves({ verbose: true })
-          .some((move) => move.from === from && move.to === to && (move.promotion ?? undefined) === promotion);
-      } catch (error) {
-        legal = false;
-      }
-      if (!legal) {
-        fail();
-        return;
-      }
-      finish(`Suggested move: ${from} to ${to}.`, { from, to });
-    };
-    try {
-      worker.postMessage('uci');
-    } catch (error) {
-      fail();
-    }
-    return;
-  }
   worker.onmessage = ({ data }) => {
     if (settled || requestId !== suggestionRequestId) return;
     if (data?.type === 'info') {

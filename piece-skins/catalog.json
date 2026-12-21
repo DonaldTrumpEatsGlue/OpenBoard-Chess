@@ -1,0 +1,418 @@
+{
+  "version": 3,
+  "generated_by": "scripts/generate_piece_skins.py",
+  "separation": "Piece skins are independent of the 50 board themes.",
+  "piece_type_count": 48,
+  "side_count": 2,
+  "skin_count": 50,
+  "assets_per_skin": 96,
+  "piece_slugs": [
+    "king",
+    "queen",
+    "rook",
+    "bishop",
+    "knight",
+    "pawn",
+    "archbishop",
+    "chancellor",
+    "paladin",
+    "star",
+    "dragon",
+    "pegasus",
+    "camel",
+    "elephant",
+    "unicorn",
+    "griffin",
+    "lion",
+    "hound",
+    "ram",
+    "centaur",
+    "catapult",
+    "cannon",
+    "automaton",
+    "clocktower",
+    "bastion",
+    "ship",
+    "anvil",
+    "chariot",
+    "clocktower_alt",
+    "ballista",
+    "spearpawn",
+    "witch",
+    "halberdier",
+    "astral_globe",
+    "archer",
+    "jester",
+    "noble",
+    "angel",
+    "phoenix",
+    "serpent",
+    "grim_reaper",
+    "monk",
+    "viking",
+    "sea_serpent",
+    "valkyrie",
+    "samurai",
+    "gargoyle",
+    "templar"
+  ],
+  "categories": [
+    "Ceramic & Enamel",
+    "Lacquer & Wood",
+    "Metal & Alloy",
+    "Modern & Art",
+    "Stone & Crystal"
+  ],
+  "skins": [
+    {
+      "id": "porcelain-regent",
+      "name": "Porcelain Regent",
+      "categoryName": "Metal & Alloy",
+      "material": "ceramic",
+      "description": "A smooth glazed ceramic finish with refined inset details."
+    },
+    {
+      "id": "sterling-atelier",
+      "name": "Sterling Atelier",
+      "categoryName": "Metal & Alloy",
+      "material": "metal",
+      "description": "A polished metal finish with engraved bevels and bright edge highlights."
+    },
+    {
+      "id": "rosewood-reserve",
+      "name": "Rosewood Reserve",
+      "categoryName": "Metal & Alloy",
+      "material": "wood",
+      "description": "A hand-finished wood look with warm grain lines and carved trim."
+    },
+    {
+      "id": "champagne-crest",
+      "name": "Champagne Crest",
+      "categoryName": "Metal & Alloy",
+      "material": "metal",
+      "description": "A polished metal finish with engraved bevels and bright edge highlights."
+    },
+    {
+      "id": "cobalt-inlay",
+      "name": "Cobalt Inlay",
+      "categoryName": "Metal & Alloy",
+      "material": "enamel",
+      "description": "A richly colored enamel finish with glossy accents and precise trim."
+    },
+    {
+      "id": "garnet-velvet",
+      "name": "Garnet Velvet",
+      "categoryName": "Metal & Alloy",
+      "material": "enamel",
+      "description": "A richly colored enamel finish with glossy accents and precise trim."
+    },
+    {
+      "id": "verdigris-relic",
+      "name": "Verdigris Relic",
+      "categoryName": "Metal & Alloy",
+      "material": "metal",
+      "description": "A polished metal finish with engraved bevels and bright edge highlights."
+    },
+    {
+      "id": "moonstone-glaze",
+      "name": "Moonstone Glaze",
+      "categoryName": "Metal & Alloy",
+      "material": "glass",
+      "description": "A luminous glass finish with crisp facets and small light-catching details."
+    },
+    {
+      "id": "amber-lacquer",
+      "name": "Amber Lacquer",
+      "categoryName": "Metal & Alloy",
+      "material": "lacquer",
+      "description": "A deep lacquer finish with layered gloss and elegant ornamental bands."
+    },
+    {
+      "id": "platinum-circuit",
+      "name": "Platinum Circuit",
+      "categoryName": "Metal & Alloy",
+      "material": "metal",
+      "description": "A polished metal finish with engraved bevels and bright edge highlights."
+    },
+    {
+      "id": "obsidian-alloy",
+      "name": "Obsidian Alloy",
+      "categoryName": "Stone & Crystal",
+      "material": "stone",
+      "description": "A cut-stone finish with mineral veins and sculpted edges."
+    },
+    {
+      "id": "copper-filigree",
+      "name": "Copper Filigree",
+      "categoryName": "Stone & Crystal",
+      "material": "metal",
+      "description": "A polished metal finish with engraved bevels and bright edge highlights."
+    },
+    {
+      "id": "celadon-court",
+      "name": "Celadon Court",
+      "categoryName": "Stone & Crystal",
+      "material": "ceramic",
+      "description": "A smooth glazed ceramic finish with refined inset details."
+    },
+    {
+      "id": "ruby-enamel",
+      "name": "Ruby Enamel",
+      "categoryName": "Stone & Crystal",
+      "material": "enamel",
+      "description": "A richly colored enamel finish with glossy accents and precise trim."
+    },
+    {
+      "id": "opal-sheen",
+      "name": "Opal Sheen",
+      "categoryName": "Stone & Crystal",
+      "material": "glass",
+      "description": "A luminous glass finish with crisp facets and small light-catching details."
+    },
+    {
+      "id": "graphite-satin",
+      "name": "Graphite Satin",
+      "categoryName": "Stone & Crystal",
+      "material": "metal",
+      "description": "A polished metal finish with engraved bevels and bright edge highlights."
+    },
+    {
+      "id": "brass-mechanica",
+      "name": "Brass Mechanica",
+      "categoryName": "Stone & Crystal",
+      "material": "metal",
+      "description": "A polished metal finish with engraved bevels and bright edge highlights."
+    },
+    {
+      "id": "violet-glass",
+      "name": "Violet Glass",
+      "categoryName": "Stone & Crystal",
+      "material": "glass",
+      "description": "A luminous glass finish with crisp facets and small light-catching details."
+    },
+    {
+      "id": "arctic-titanium",
+      "name": "Arctic Titanium",
+      "categoryName": "Stone & Crystal",
+      "material": "metal",
+      "description": "A polished metal finish with engraved bevels and bright edge highlights."
+    },
+    {
+      "id": "pearl-mosaic",
+      "name": "Pearl Mosaic",
+      "categoryName": "Stone & Crystal",
+      "material": "ceramic",
+      "description": "A smooth glazed ceramic finish with refined inset details."
+    },
+    {
+      "id": "mahogany-crown",
+      "name": "Mahogany Crown",
+      "categoryName": "Lacquer & Wood",
+      "material": "wood",
+      "description": "A hand-finished wood look with warm grain lines and carved trim."
+    },
+    {
+      "id": "jadeite-carving",
+      "name": "Jadeite Carving",
+      "categoryName": "Lacquer & Wood",
+      "material": "stone",
+      "description": "A cut-stone finish with mineral veins and sculpted edges."
+    },
+    {
+      "id": "azure-porcelain",
+      "name": "Azure Porcelain",
+      "categoryName": "Lacquer & Wood",
+      "material": "ceramic",
+      "description": "A smooth glazed ceramic finish with refined inset details."
+    },
+    {
+      "id": "smoky-quartz",
+      "name": "Smoky Quartz",
+      "categoryName": "Lacquer & Wood",
+      "material": "stone",
+      "description": "A cut-stone finish with mineral veins and sculpted edges."
+    },
+    {
+      "id": "coral-enamel",
+      "name": "Coral Enamel",
+      "categoryName": "Lacquer & Wood",
+      "material": "enamel",
+      "description": "A richly colored enamel finish with glossy accents and precise trim."
+    },
+    {
+      "id": "bronze-patina",
+      "name": "Bronze Patina",
+      "categoryName": "Lacquer & Wood",
+      "material": "metal",
+      "description": "A polished metal finish with engraved bevels and bright edge highlights."
+    },
+    {
+      "id": "amethyst-veil",
+      "name": "Amethyst Veil",
+      "categoryName": "Lacquer & Wood",
+      "material": "glass",
+      "description": "A luminous glass finish with crisp facets and small light-catching details."
+    },
+    {
+      "id": "carbon-weave",
+      "name": "Carbon Weave",
+      "categoryName": "Lacquer & Wood",
+      "material": "metal",
+      "description": "A polished metal finish with engraved bevels and bright edge highlights."
+    },
+    {
+      "id": "solar-brass",
+      "name": "Solar Brass",
+      "categoryName": "Lacquer & Wood",
+      "material": "metal",
+      "description": "A polished metal finish with engraved bevels and bright edge highlights."
+    },
+    {
+      "id": "glacier-chrome",
+      "name": "Glacier Chrome",
+      "categoryName": "Lacquer & Wood",
+      "material": "glass",
+      "description": "A luminous glass finish with crisp facets and small light-catching details."
+    },
+    {
+      "id": "ivory-damascus",
+      "name": "Ivory Damascus",
+      "categoryName": "Ceramic & Enamel",
+      "material": "metal",
+      "description": "A polished metal finish with engraved bevels and bright edge highlights."
+    },
+    {
+      "id": "peacock-alloy",
+      "name": "Peacock Alloy",
+      "categoryName": "Ceramic & Enamel",
+      "material": "metal",
+      "description": "A polished metal finish with engraved bevels and bright edge highlights."
+    },
+    {
+      "id": "scarlet-lacquer",
+      "name": "Scarlet Lacquer",
+      "categoryName": "Ceramic & Enamel",
+      "material": "lacquer",
+      "description": "A deep lacquer finish with layered gloss and elegant ornamental bands."
+    },
+    {
+      "id": "moss-agate",
+      "name": "Moss Agate",
+      "categoryName": "Ceramic & Enamel",
+      "material": "stone",
+      "description": "A cut-stone finish with mineral veins and sculpted edges."
+    },
+    {
+      "id": "crystal-prism",
+      "name": "Crystal Prism",
+      "categoryName": "Ceramic & Enamel",
+      "material": "glass",
+      "description": "A luminous glass finish with crisp facets and small light-catching details."
+    },
+    {
+      "id": "sepia-wood",
+      "name": "Sepia Wood",
+      "categoryName": "Ceramic & Enamel",
+      "material": "wood",
+      "description": "A hand-finished wood look with warm grain lines and carved trim."
+    },
+    {
+      "id": "rose-gold",
+      "name": "Rose Gold",
+      "categoryName": "Ceramic & Enamel",
+      "material": "metal",
+      "description": "A polished metal finish with engraved bevels and bright edge highlights."
+    },
+    {
+      "id": "deep-sapphire",
+      "name": "Deep Sapphire",
+      "categoryName": "Ceramic & Enamel",
+      "material": "enamel",
+      "description": "A richly colored enamel finish with glossy accents and precise trim."
+    },
+    {
+      "id": "frosted-platinum",
+      "name": "Frosted Platinum",
+      "categoryName": "Ceramic & Enamel",
+      "material": "metal",
+      "description": "A polished metal finish with engraved bevels and bright edge highlights."
+    },
+    {
+      "id": "onyx-filigree",
+      "name": "Onyx Filigree",
+      "categoryName": "Ceramic & Enamel",
+      "material": "lacquer",
+      "description": "A deep lacquer finish with layered gloss and elegant ornamental bands."
+    },
+    {
+      "id": "lavender-silk",
+      "name": "Lavender Silk",
+      "categoryName": "Modern & Art",
+      "material": "lacquer",
+      "description": "A deep lacquer finish with layered gloss and elegant ornamental bands."
+    },
+    {
+      "id": "copper-ember",
+      "name": "Copper Ember",
+      "categoryName": "Modern & Art",
+      "material": "metal",
+      "description": "A polished metal finish with engraved bevels and bright edge highlights."
+    },
+    {
+      "id": "lapis-ceramic",
+      "name": "Lapis Ceramic",
+      "categoryName": "Modern & Art",
+      "material": "ceramic",
+      "description": "A smooth glazed ceramic finish with refined inset details."
+    },
+    {
+      "id": "sandstone-relic",
+      "name": "Sandstone Relic",
+      "categoryName": "Modern & Art",
+      "material": "stone",
+      "description": "A cut-stone finish with mineral veins and sculpted edges."
+    },
+    {
+      "id": "emerald-cut",
+      "name": "Emerald Cut",
+      "categoryName": "Modern & Art",
+      "material": "glass",
+      "description": "A luminous glass finish with crisp facets and small light-catching details."
+    },
+    {
+      "id": "neon-circuit",
+      "name": "Neon Circuit",
+      "categoryName": "Modern & Art",
+      "material": "neon",
+      "description": "A modern luminous finish with bright circuit-inspired accent lines."
+    },
+    {
+      "id": "antique-pewter",
+      "name": "Antique Pewter",
+      "categoryName": "Modern & Art",
+      "material": "metal",
+      "description": "A polished metal finish with engraved bevels and bright edge highlights."
+    },
+    {
+      "id": "silver-birch",
+      "name": "Silver Birch",
+      "categoryName": "Modern & Art",
+      "material": "wood",
+      "description": "A hand-finished wood look with warm grain lines and carved trim."
+    },
+    {
+      "id": "obsidian-pearl",
+      "name": "Obsidian Pearl",
+      "categoryName": "Modern & Art",
+      "material": "glass",
+      "description": "A luminous glass finish with crisp facets and small light-catching details."
+    },
+    {
+      "id": "imperial-cinnabar",
+      "name": "Imperial Cinnabar",
+      "categoryName": "Modern & Art",
+      "material": "lacquer",
+      "description": "A deep lacquer finish with layered gloss and elegant ornamental bands."
+    }
+  ]
+}

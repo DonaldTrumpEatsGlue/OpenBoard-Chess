@@ -115,7 +115,7 @@ h1 { margin-bottom: 0; font-family: Manrope, sans-serif; font-size: clamp(25px, 
 .bot-profile-personality[hidden], .cat-bot-dialogue[hidden] { display: none; }
 .cat-bot-dialogue { position: relative; display: flex; align-items: center; gap: 12px; min-height: 84px; margin: 12px 0 18px; padding: 12px 14px 12px 12px; border: 1px solid #ffffff22; border-radius: 18px 18px 18px 8px; background: linear-gradient(110deg, #f4f7ee, #dfe9d3); box-shadow: 0 6px 16px #0000002e; animation: cat-dialogue-enter .24s ease-out; }
 .cat-bot-dialogue::after { position: absolute; bottom: -10px; left: 28px; width: 0; height: 0; border-top: 11px solid #dfe9d3; border-right: 13px solid transparent; content: ''; }
-.cat-bot-dialogue img { width: 60px; height: 60px; flex: 0 0 60px; border-radius: 50%; object-fit: cover; background: #1d2025; border: 2px solid #ffffffcc; }
+.cat-bot-reaction-icon { display: grid; width: 60px; height: 60px; flex: 0 0 60px; place-items: center; border-radius: 50%; color: #26352b; background: #ffffffc7; border: 2px solid #ffffffcc; font-size: 34px; line-height: 1; }
 .cat-bot-dialogue p { margin: 0; color: #1c2820; font-size: clamp(14px, 1vw, 16px); font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
 .cat-bot-dialogue[data-mood="check"], .cat-bot-dialogue[data-mood="mate"] { border-color: #e3b977aa; background: linear-gradient(110deg, #fff3d9, #f6dfb8); }
 .cat-bot-dialogue[data-mood="check"]::after, .cat-bot-dialogue[data-mood="mate"]::after { border-top-color: #f6dfb8; }
@@ -1615,7 +1615,7 @@ body[data-interface-theme="light"] .academy-move-note { color: #344539 !importan
 }
 
 
-/* 50 generated board-and-piece collections. Square textures are raster assets. */
+/* 50 independent board textures. Piece skins are selected separately. */
 body[data-board-theme="imperial-gold"] .square.light { background-color: #e8d6b1; background-image: url("../board-themes/imperial-gold-light.png"); background-size: 100% 100%; background-repeat: no-repeat; }
 body[data-board-theme="imperial-gold"] .square.dark { background-color: #30465a; background-image: url("../board-themes/imperial-gold-dark.png"); background-size: 100% 100%; background-repeat: no-repeat; }
 body[data-board-theme="imperial-gold"] .board-frame { background: linear-gradient(145deg, #53361d, #53361d 55%, #101820); border-color: #f8d78c66; }
