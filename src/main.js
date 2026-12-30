@@ -13851,7 +13851,7 @@ function setChessTypeState(state) {
   }
 }
 
-const chessWarsArmyVersion = 24;
+const chessWarsArmyVersion = 25;
 const chaosArmySize = 18;
 // The full Chess Wars preset roster. It stays in every mode's rules so custom
 // rules, pawn promotion, saved variants, and online rooms keep working.
@@ -13893,9 +13893,9 @@ const chessWarsModes = [
   },
   {
     id: 'war-conquest', key: 'conquest', name: 'Conquest', difficulty: 'Flagship', pace: 'Max',
-    boardSize: 18, piecesPerSide: 74, castling: 'KQkq',
-    customCount: 48, pawnCount: 18, centerGap: 8,
-    description: 'Flagship 18×18 battle. The centered original back rank, 48 special pieces in rows of 18, 18, and 12 centered, a full 18-pawn line on rank 5, and eight empty center ranks 6–13 give 74 pieces per side, 148 in total.',
+    boardSize: 18, piecesPerSide: 68, castling: 'KQkq',
+    customCount: 42, pawnCount: 18, centerGap: 8,
+    description: 'Flagship 18×18 battle. The centered original back rank, 42 special pieces in rows of 18, 18, and 6 centered, a full 18-pawn line on rank 5, and eight empty center ranks 6–13 give 68 pieces per side, 136 in total.',
   },
 ];
 const chessWarsModeById = new Map(chessWarsModes.map((mode) => [mode.id, mode]));

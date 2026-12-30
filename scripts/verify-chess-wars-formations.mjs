@@ -50,7 +50,7 @@ const modes = {
   'war-vanguard': { size: 12, custom: 12, rows: [12], pawnRank: 3, centerGap: 6, total: 32 },
   'war-battalion': { size: 14, custom: 16, rows: [14, 2], pawnRank: 4, centerGap: 6, total: 38 },
   'war-siege': { size: 16, custom: 24, rows: [16, 8], pawnRank: 4, centerGap: 8, total: 48 },
-  'war-conquest': { size: 18, custom: 48, rows: [18, 18, 12], pawnRank: 5, centerGap: 8, total: 74 },
+  'war-conquest': { size: 18, custom: 42, rows: [18, 18, 6], pawnRank: 5, centerGap: 8, total: 68 },
 };
 const report = {};
 for (const [mode, exp] of Object.entries(modes)) {

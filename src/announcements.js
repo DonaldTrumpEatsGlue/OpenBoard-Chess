@@ -2,6 +2,16 @@
 // Add a new entry at the top with a new id. A new id makes the popup show once.
 window.OpenboardAnnouncements = [
   {
+    id: '2026-12-30-conquest-no-duplicate-pieces',
+    date: 'December 30, 2026',
+    title: 'Conquest no longer has two copies of the same piece',
+    changes: [
+      'Conquest now starts with 42 special pieces in rows of 18, 18, and 6 centered on ranks 2–4.',
+      'Every custom piece type appears once per side. Before this fix, samurai, valkyrie, templar, paladin, chancellor, and archbishop appeared twice.',
+      'Conquest now has 68 pieces per side (136 total). Chess Wars resets its saved army once so the old copies are gone.',
+    ],
+  },
+  {
     id: '2026-12-21-fresh-independent-theme-libraries',
     date: 'December 21, 2026',
     title: '50 board themes and 50 fresh piece skins',
