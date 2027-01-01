@@ -20,7 +20,11 @@ const pieceStyleCollections = Array.isArray(pieceStyleCatalog.collections) ? pie
 const pieceStyleById = pieceStyleCatalog.byId instanceof Map ? pieceStyleCatalog.byId : new Map(pieceStyleCollections.map((style) => [style.id, style]));
 function selectedPieceCollection() {
   const selected = pieceSetSelect?.value || 'supplied';
-  if (selected === 'supplied' || selected === 'auto') return pieceStyleCatalog.original || null;
+  if (selected === 'supplied') return pieceStyleCatalog.original || null;
+  if (selected === 'auto') {
+    const matchedId = pieceStyleCatalog.autoMap?.[boardThemeSelect?.value];
+    return pieceStyleById.get(matchedId) || pieceStyleCatalog.original || null;
+  }
   return pieceStyleById.get(selected) || null;
 }
 function pieceCollectionAssetUrl(style, sideFolder, prefix, slug, version) {
@@ -11335,14 +11339,22 @@ function findVisualStyle(styleId) {
   return visualStyles.find((style) => style.id === key) || visualStyles[0];
 }
 const pieceCollectionFilters = { query: '', category: 'all' };
-function pieceCollectionCategoryName(style) {
+const PIECE_COLLECTION_GROUPS = {
+  board: 'Board-matching collections',
+  independent: 'Independent piece styles',
+};
+function pieceCollectionMaterialName(style) {
   if (!style) return 'Piece skin';
-  if (style.id === 'supplied') return 'Default pieces';
   if (style.categoryName) return style.categoryName;
   const category = (pieceStyleCatalog.categories || []).find((item) => (
     typeof item === 'string' ? item === style.category : item.id === style.category
   ));
   return (typeof category === 'string' ? category : category?.name) || style.category || 'Piece skin';
+}
+function pieceCollectionCategoryName(style) {
+  if (!style) return 'Piece skin';
+  if (style.id === 'supplied') return 'Default pieces';
+  return style.matchThemes?.length ? PIECE_COLLECTION_GROUPS.board : PIECE_COLLECTION_GROUPS.independent;
 }
 function pieceCollectionCategoryList() {
   const names = [];
@@ -11352,21 +11364,12 @@ function pieceCollectionCategoryList() {
   }
   return names;
 }
-function pieceCollectionSampleUrls(style) {
-  if (!style || !style.assetBase) return [];
-  const slugs = ['king', 'queen', 'knight', 'rook'];
-  const urls = [];
-  for (const slug of slugs) {
-    urls.push(pieceCollectionAssetUrl(style, 'White', 'white', slug, '3'));
-    urls.push(pieceCollectionAssetUrl(style, 'Black', 'black', slug, '3'));
-  }
-  return urls;
-}
 function pieceCollectionSearchText(style, extra = '') {
   return [
     style?.name,
     style?.id,
     style?.category,
+    pieceCollectionMaterialName(style),
     pieceCollectionCategoryName(style),
     style?.material,
     style?.description,
@@ -11390,24 +11393,24 @@ function updatePieceCollectionCardStates() {
   }
 }
 function updateFeaturedPreview(value = pieceSetSelect.value, styleOverride = null) {
-  const preview = document.querySelector('#piece-collection-preview-image');
-  if (!preview) return;
   const label = document.querySelector('#piece-collection-preview-category');
   const name = document.querySelector('#piece-collection-preview-name');
   const desc = document.querySelector('#piece-collection-preview-desc');
   const meta = document.querySelector('#piece-collection-preview-meta');
-  const isDefault = (value === 'supplied' || value === 'auto') && !styleOverride;
-  const style = styleOverride || (isDefault ? pieceStyleCatalog.original : pieceStyleById.get(value));
+  const isDefault = value === 'supplied' && !styleOverride;
+  const isAuto = value === 'auto';
+  const style = styleOverride || (isAuto ? selectedPieceCollection() : (isDefault ? pieceStyleCatalog.original : pieceStyleById.get(value)));
   if (!style) return;
-  preview.src = style.preview || pieceStyleCatalog.original?.preview || '';
-  preview.alt = `${style.name} preview`;
   if (label) label.textContent = isDefault
     ? 'DEFAULT PIECES'
-    : `PIECE SKIN · ${pieceCollectionCategoryName(style).toUpperCase()}`;
+    : isAuto ? `AUTO-MATCHED BOARD SKIN · ${findVisualStyle(boardThemeSelect.value).name.toUpperCase()}`
+    : `${pieceCollectionCategoryName(style).toUpperCase()} · ${pieceCollectionMaterialName(style).toUpperCase()}`;
   if (name) name.textContent = style.name;
   if (desc) desc.textContent = style.description || 'A complete visual skin for all Openboard piece types.';
   if (meta) {
-    meta.textContent = `${style.pieces.length} piece types · White and Black · Independent of board themes`;
+    meta.textContent = isAuto
+      ? `${style.pieces.length} piece types · White and Black · Matched to the selected board theme`
+      : `${style.pieces.length} piece types · White and Black · ${pieceCollectionCategoryName(style)}`;
   }
 }
 function applyPieceCollectionFilters() {
@@ -11460,19 +11463,11 @@ function buildPieceCollectionCard({ value, style, category, title, subtitle, ext
   card.dataset.collectionId = value;
   card.dataset.category = category;
   card.dataset.search = pieceCollectionSearchText(style, `${title} ${subtitle} ${extraSearch}`);
-  const samples = document.createElement('span');
-  samples.className = 'piece-collection-samples';
+  const paletteBar = document.createElement('span');
+  paletteBar.className = 'piece-collection-palette';
+  paletteBar.setAttribute('aria-hidden', 'true');
   const palette = pieceCollectionPreviewPalette(style);
-  samples.style.background = `linear-gradient(135deg, ${palette.light}, ${palette.dark})`;
-  for (const url of pieceCollectionSampleUrls(style)) {
-    const image = document.createElement('img');
-    image.src = url;
-    image.alt = '';
-    image.loading = 'lazy';
-    image.decoding = 'async';
-    image.draggable = false;
-    samples.append(image);
-  }
+  paletteBar.style.background = `linear-gradient(135deg, ${palette.light}, ${palette.dark})`;
   const copy = document.createElement('span');
   copy.className = 'piece-collection-card-copy';
   const strong = document.createElement('strong');
@@ -11481,7 +11476,7 @@ function buildPieceCollectionCard({ value, style, category, title, subtitle, ext
   meta.className = 'piece-collection-card-meta';
   meta.textContent = subtitle;
   copy.append(strong, meta);
-  card.append(samples, copy);
+  card.append(paletteBar, copy);
   card.addEventListener('click', () => {
     if (pieceSetSelect.value === value) {
       updateFeaturedPreview(value);
@@ -11506,10 +11501,17 @@ function renderPieceCollectionCards() {
   grid.replaceChildren();
   const original = pieceStyleCatalog.original || {
     id: 'supplied', name: 'Fresh Classic Pieces', assetBase: './pieces', kind: 'complete',
-    pieces: pieceStyleCatalog.pieceSlugs || [], preview: './piece-skins/previews/default.png',
+    pieces: pieceStyleCatalog.pieceSlugs || [],
     description: 'The new Openboard sculpted set with clean ivory, graphite, and brass details.',
   };
+  const autoStyle = pieceStyleById.get(pieceStyleCatalog.autoMap?.[boardThemeSelect.value]) || original;
   grid.append(
+    buildPieceCollectionCard({
+      value: 'auto', style: autoStyle, category: 'automatic',
+      title: 'Auto-match Board Theme',
+      subtitle: `Automatically uses ${autoStyle.name} for ${findVisualStyle(boardThemeSelect.value).name}` ,
+      extraSearch: 'automatic matching board theme',
+    }),
     buildPieceCollectionCard({
       value: 'supplied', style: original, category: 'original',
       title: original.name || 'Fresh Classic Pieces',
@@ -11521,7 +11523,7 @@ function renderPieceCollectionCards() {
       style,
       category: pieceCollectionCategoryName(style),
       title: style.name,
-      subtitle: `${pieceCollectionCategoryName(style)} · 48 piece types · White and Black`,
+      subtitle: `${pieceCollectionCategoryName(style)} · ${pieceCollectionMaterialName(style)} · 48 piece types`,
     })),
   );
   applyPieceCollectionFilters();
@@ -11532,11 +11534,15 @@ function updatePieceCollectionSummary() {
   if (!note) return;
   const selected = pieceSetSelect?.value || 'supplied';
   const style = selectedPieceCollection();
-  if (!style) {
-    note.textContent = 'Browse the 50 independent piece skins ↗';
+  if (selected === 'auto' && style) {
+    note.textContent = `Auto-match · ${findVisualStyle(boardThemeSelect.value).name} pieces ↗`;
     return;
   }
-  if (selected === 'supplied' || selected === 'auto') {
+  if (!style) {
+    note.textContent = `Browse all ${pieceStyleCollections.length} piece skins ↗`;
+    return;
+  }
+  if (selected === 'supplied') {
     note.textContent = 'Fresh Classic Pieces · 48 piece types, White and Black ↗';
   } else {
     note.textContent = `${style.name} · 48 piece types, White and Black ↗`;
@@ -11560,6 +11566,7 @@ function populatePieceSetOptions() {
     const previous = select.value;
     select.replaceChildren();
     select.append(new Option('Fresh Classic Pieces', 'supplied'));
+    select.append(new Option('Auto-match Board Theme', 'auto'));
     for (const category of categories) {
       const styles = pieceStyleCollections.filter((style) => pieceCollectionCategoryName(style) === category);
       if (!styles.length) continue;

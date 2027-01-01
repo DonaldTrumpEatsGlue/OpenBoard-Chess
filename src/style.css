@@ -1773,8 +1773,7 @@ body[data-board-theme="monochrome-ink"] .board-frame { background: linear-gradie
 .piece-collections-dialog::backdrop { background: #06100bd9; backdrop-filter: blur(3px); }
 .piece-collections-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .piece-collections-header h2 { margin: 2px 0 0; font-family: 'Manrope', sans-serif; font-size: clamp(20px, 3vw, 28px); }
-.piece-collections-featured { display: grid; grid-template-columns: minmax(220px, 380px) minmax(0, 1fr); gap: 16px; align-items: center; padding: 12px; border: 1px solid #ffffff14; border-radius: 12px; background: #ffffff08; }
-.piece-collections-featured img { display: block; width: 100%; max-height: 190px; object-fit: contain; border-radius: 8px; background: radial-gradient(circle at 50% 40%, #ffffff12, #0000 70%); }
+.piece-collections-featured { display: grid; grid-template-columns: 1fr; gap: 16px; align-items: center; padding: 12px; border: 1px solid #ffffff14; border-radius: 12px; background: #ffffff08; }
 .piece-collections-featured-copy h3 { margin: 4px 0 6px; font-family: 'Manrope', sans-serif; font-size: clamp(18px, 2.4vw, 23px); }
 .piece-collections-featured-copy p { margin: 0 0 4px; color: #c8d2cb; font-size: 13px; line-height: 1.45; }
 .piece-collections-featured-copy .eyebrow { color: var(--lime); letter-spacing: .12em; font-size: 10px; }
@@ -1792,8 +1791,7 @@ body[data-board-theme="monochrome-ink"] .board-frame { background: linear-gradie
 .piece-collection-card[hidden] { display: none; }
 .piece-collection-card:hover, .piece-collection-card:focus-visible { border-color: #ffffff52; background: #ffffff10; transform: translateY(-1px); outline: none; }
 .piece-collection-card.selected { border-color: var(--lime); box-shadow: 0 0 0 1px var(--lime), 0 10px 24px #0006; }
-.piece-collection-samples { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: center; gap: 2px; aspect-ratio: 3 / 1; padding: 4px; border-radius: 8px; overflow: hidden; }
-.piece-collection-samples img { display: block; width: 100%; height: 100%; max-height: 75px; object-fit: contain; filter: drop-shadow(0 2px 3px #0008); }
+.piece-collection-palette { display: block; height: 26px; border: 1px solid #ffffff1a; border-radius: 8px; }
 .piece-collection-card-copy { display: grid; gap: 2px; min-width: 0; }
 .piece-collection-card-copy strong { overflow: hidden; font-family: 'Manrope', sans-serif; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 .piece-collection-card-meta { overflow: hidden; color: var(--muted); font-size: 10.5px; text-overflow: ellipsis; white-space: nowrap; }
@@ -1808,7 +1806,6 @@ body[data-interface-theme="light"] .piece-collection-chip[aria-pressed="true"] {
 @media (max-width: 640px) {
   .piece-collections-dialog { padding: 12px; }
   .piece-collections-featured { grid-template-columns: 1fr; }
-  .piece-collections-featured img { max-height: 140px; }
   .piece-collection-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 }
 /* My Games page, top notification bell, toasts, and challenge popup */
