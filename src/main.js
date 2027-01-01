@@ -11372,6 +11372,8 @@ function pieceCollectionSearchText(style, extra = '') {
     pieceCollectionMaterialName(style),
     pieceCollectionCategoryName(style),
     style?.material,
+    style?.patternPrimary,
+    style?.patternSecondary,
     style?.description,
     extra,
   ].filter(Boolean).join(' ').toLowerCase();
@@ -11409,8 +11411,8 @@ function updateFeaturedPreview(value = pieceSetSelect.value, styleOverride = nul
   if (desc) desc.textContent = style.description || 'A complete visual skin for all Openboard piece types.';
   if (meta) {
     meta.textContent = isAuto
-      ? `${style.pieces.length} piece types · White and Black · Matched to the selected board theme`
-      : `${style.pieces.length} piece types · White and Black · ${pieceCollectionCategoryName(style)}`;
+      ? `${style.pieces.length} piece types · White and Black · ${style.material || 'custom finish'} · ${style.patternPrimary || 'gradient'} + ${style.patternSecondary || 'surface detail'} · Matched to the selected board theme`
+      : `${style.pieces.length} piece types · White and Black · ${style.material || 'custom finish'} · ${style.patternPrimary || 'gradient'} + ${style.patternSecondary || 'surface detail'}`;
   }
 }
 function applyPieceCollectionFilters() {
@@ -11523,7 +11525,7 @@ function renderPieceCollectionCards() {
       style,
       category: pieceCollectionCategoryName(style),
       title: style.name,
-      subtitle: `${pieceCollectionCategoryName(style)} · ${pieceCollectionMaterialName(style)} · 48 piece types`,
+      subtitle: `${pieceCollectionCategoryName(style)} · ${style.material || pieceCollectionMaterialName(style)} · ${style.patternPrimary || 'gradient'} + ${style.patternSecondary || 'surface detail'} · 48 piece types`,
     })),
   );
   applyPieceCollectionFilters();

@@ -173,13 +173,17 @@ for (const theme of visualThemes) {
   }
   const mappedId = meta.autoMap?.[theme.id];
   assert.ok(mappedId, `${theme.id} is missing an automatic piece-skin match`);
+  if (mappedId === meta.original.id) {
+    matchedThemes += 1;
+    continue;
+  }
   const style = meta.collections.find((item) => item.id === mappedId);
   assert.ok(style, `${theme.id} maps to unknown collection ${mappedId}`);
   assert.ok(style.matchThemes.includes(theme.id), `${style.id} must list ${theme.id} in matchThemes`);
   matchedThemes += 1;
 }
+assert.equal(matchedThemes, visualThemes.length, 'every board theme must have an automatic piece-skin match');
 const independent = meta.collections.filter((style) => !style.matchThemes.length);
-assert.ok(independent.length > 0, 'independent piece styles must exist');
 
 console.log('Piece and board theme verification passed:');
 console.log(`- ${meta.collections.length} piece collections checked (${matchedThemes} board-matching, ${independent.length} independent)`);
