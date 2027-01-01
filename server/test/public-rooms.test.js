@@ -2388,13 +2388,13 @@ test('optional lobby passwords block incorrect joins and allow the correct one',
       password: 'incorrect',
     });
     assert.match(deniedWatch.message, /password is incorrect/i);
-    const hostCount = once(host, 'message').then(([data]) => JSON.parse(data.toString()));
+    const hostCount = waitForMessage(host, (message) => message.type === 'spectator-count');
+    const watcherCount = waitForMessage(watcher, (message) => message.type === 'spectator-count');
     const allowedWatch = await request(watcher, {
       type: 'spectate-room',
       code: created.code,
       password: 'secret-room',
     });
-    const watcherCount = once(watcher, 'message').then(([data]) => JSON.parse(data.toString()));
     assert.equal(allowedWatch.type, 'spectator-start');
     assert.equal(allowedWatch.waiting, true);
     assert.deepEqual(await hostCount, { type: 'spectator-count', count: 1 });
@@ -2869,9 +2869,9 @@ test('spectators can watch live public games without taking player slots', async
 
   try {
     const created = await request(host, { type: 'create-public-room', lobbyName: 'Live Match' });
-    const hostCountUpdate = once(host, 'message').then(([data]) => JSON.parse(data.toString()));
+    const hostCountUpdate = waitForMessage(host, (message) => message.type === 'spectator-count');
+    const spectatorCountUpdate = waitForMessage(spectator, (message) => message.type === 'spectator-count');
     const initialWatch = await request(spectator, { type: 'spectate-room', code: created.code });
-    const spectatorCountUpdate = once(spectator, 'message').then(([data]) => JSON.parse(data.toString()));
     assert.equal(initialWatch.type, 'spectator-start');
     assert.equal(initialWatch.waiting, true);
     assert.equal(initialWatch.spectators, 1);
